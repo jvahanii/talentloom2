@@ -5,12 +5,18 @@ import { clerkSignOut } from "@/lib/clerk";
 import { useSession } from "@/lib/auth";
 import loomLogo from "@/assets/kawaii-loom-logo.png";
 
+const NAV_LINK =
+  "rounded-[8px] px-2 py-1 text-sm font-medium text-foreground/70 transition-colors hover:text-foreground";
+
 function HeaderActions() {
   const { user, loading } = useSession();
   const navigate = useNavigate();
   if (loading || !user) {
     return (
-      <Link to="/auth" className="btn-teal rounded-xl px-4 py-2 text-sm font-medium">
+      <Link
+        to="/auth"
+        className="rounded-[10px] border border-foreground/20 bg-card px-3.5 py-1.5 text-sm font-semibold text-foreground transition-colors hover:border-foreground/50"
+      >
         Sign in
       </Link>
     );
@@ -18,8 +24,8 @@ function HeaderActions() {
   const name = (user.user_metadata?.full_name as string | undefined) || user.email || "Account";
   const initial = name.trim().charAt(0).toUpperCase();
   return (
-    <div className="flex items-center gap-2 rounded-xl border-2 border-border bg-card px-2 py-1 shadow-[0_2px_0_var(--brand-mint)]">
-      <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 border-primary bg-primary/15 text-xs font-bold text-primary">
+    <div className="flex items-center gap-2 rounded-[10px] border border-border bg-card py-1 pl-1 pr-1.5">
+      <div className="grid h-7 w-7 shrink-0 place-items-center rounded-[8px] bg-primary/30 text-xs font-bold text-foreground">
         {initial}
       </div>
       <span
@@ -33,7 +39,7 @@ function HeaderActions() {
           await clerkSignOut();
           navigate({ to: "/" });
         }}
-        className="rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
+        className="rounded-[8px] p-1 text-foreground/60 hover:bg-secondary hover:text-foreground"
         title="Sign out"
         aria-label="Sign out"
       >
@@ -43,43 +49,75 @@ function HeaderActions() {
   );
 }
 
-export function MarketingShell({ children, badge }: { children: ReactNode; badge?: ReactNode }) {
+/**
+ * Header and footer for the public pages. `plain` gives the page a solid
+ * background instead of the app's polka-dot one (used by the landing page).
+ */
+export function MarketingShell({
+  children,
+  badge,
+  plain = false,
+}: {
+  children: ReactNode;
+  badge?: ReactNode;
+  plain?: boolean;
+}) {
   return (
-    <div className="min-h-screen">
-      <header className="sticky top-0 z-40 px-4 py-3 sm:px-6">
-        <nav className="glass mx-auto flex max-w-6xl items-center justify-between rounded-2xl px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-2">
-            <Link to="/" className="flex items-center gap-2">
-              <div className="wiggle-hover grid h-9 w-9 shrink-0 place-items-center rounded-2xl border-2 border-primary bg-white text-accent-foreground font-bold shadow-[0_3px_0_var(--brand-bubblegum)]">
-                <img
-                  src={loomLogo}
-                  alt="Talentloom logo"
-                  width={512}
-                  height={512}
-                  className="h-6 w-6"
-                />
-              </div>
-              <span className="font-display text-lg font-bold tracking-tight">Talentloom</span>
+    <div className={`flex min-h-screen flex-col ${plain ? "bg-background" : ""}`}>
+      <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-sm">
+        <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <Link to="/" className="flex items-center gap-2 rounded-[8px]">
+              <img src={loomLogo} alt="" width={512} height={512} className="h-8 w-8 shrink-0" />
+              <span className="text-lg font-semibold tracking-tight">Talentloom</span>
             </Link>
             {badge}
           </div>
-          <div className="flex items-center gap-1 sm:gap-3">
+          <div className="flex items-center gap-1 sm:gap-2">
+            <Link to="/docs" className={`${NAV_LINK} hidden md:inline-block`}>
+              User guide
+            </Link>
+            <Link to="/pulse" className={`${NAV_LINK} hidden md:inline-block`}>
+              Surveys
+            </Link>
+            <Link to="/apply" className={`${NAV_LINK} mr-2 hidden md:inline-block`}>
+              Find a job
+            </Link>
             <HeaderActions />
           </div>
         </nav>
       </header>
-      <main>{children}</main>
-      <footer className="mx-auto max-w-6xl px-6 py-10 text-center text-sm text-muted-foreground">
-        <p>
-          Talentloom — Better PeopleOps for everyone ·{" "}
-          <Link to="/pulse" className="underline hover:text-foreground">
-            Talentloom Pulse
-          </Link>{" "}
-          ·{" "}
-          <Link to="/docs" className="underline hover:text-foreground">
-            User guide
-          </Link>
-        </p>
+      <main className="flex-1">{children}</main>
+      <footer className="border-t border-border">
+        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <p className="text-foreground/65">
+            <span className="font-semibold text-foreground">Talentloom</span> — free PeopleOps
+            software
+          </p>
+          <ul className="flex flex-wrap gap-x-5 gap-y-2">
+            <li>
+              <Link to="/docs" className="text-foreground/70 hover:text-foreground hover:underline">
+                User guide
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/pulse"
+                className="text-foreground/70 hover:text-foreground hover:underline"
+              >
+                Talentloom Pulse
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/apply"
+                className="text-foreground/70 hover:text-foreground hover:underline"
+              >
+                Find a job
+              </Link>
+            </li>
+          </ul>
+        </div>
       </footer>
     </div>
   );
