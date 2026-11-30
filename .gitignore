@@ -33,3 +33,6 @@ supabase/.temp/
 *.njsproj
 *.sln
 *.sw?
+
+# Claude Code: local settings, scripts and worktrees
+.claude/
