@@ -138,8 +138,9 @@ function CareerMapPage() {
   const qc = useQueryClient();
   const { orgId } = useOrg();
   // Admins build the map and place people on it. Others see it, and where they
-  // and the people they manage stand on it (the database shows no one else's).
-  const { isAdmin } = useAccess();
+  // and the people they supervise stand on it (the database shows no one
+  // else's role). Everyone's skills are visible, so anyone's fit can be shown.
+  const { isAdmin, canSee } = useAccess();
   const levelNames = useSkillLevelNames();
   const careersQ = useQuery({
     queryKey: careersKey(orgId),
@@ -311,10 +312,20 @@ function CareerMapPage() {
                 ? "No moves up or sideways are set from here yet."
                 : "Their next options are outlined on the map."}
             </p>
-          ) : (
+          ) : !canSee(person.id) ? (
+            <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+              {person.name}'s role is shown only to them, their supervisors and Admins. Colours show
+              how their skills fit every role.
+            </p>
+          ) : isAdmin ? (
             <p className="min-w-0 flex-1 text-sm text-muted-foreground">
               {person.name} isn't in a role yet: click a role and choose{" "}
               <em>Place {person.name} here</em>. Colours show how their skills fit every role.
+            </p>
+          ) : (
+            <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+              {person.name} isn't in a role yet; an Admin places people on the map. Colours show how
+              their skills fit every role.
             </p>
           )
         ) : (
@@ -357,6 +368,7 @@ function CareerMapPage() {
           optionIds={optionIds}
           fitFor={fitFor}
           missingText={missingText}
+          canEdit={isAdmin}
           onOpen={(id) => setPanel({ mode: "view", stepId: id })}
           onAdd={(trackId, level) => setPanel({ mode: "edit", step: blankRole(trackId, level) })}
           onEditFamily={(id) => {
@@ -369,8 +381,9 @@ function CareerMapPage() {
       <Sheet open={!!panel} onOpenChange={(o) => !o && setPanel(null)}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
           {panel?.mode === "view" && stepById(panel.stepId) && (
-            <fieldset disabled={!isAdmin} className="min-w-0">
+            <div className="min-w-0">
               <RoleView
+                canEdit={isAdmin}
                 c={c}
                 step={stepById(panel.stepId)!}
                 levelName={levelName}
@@ -393,9 +406,9 @@ function CareerMapPage() {
                 onDeleteMove={(id) => run(() => deleteMove(id), "Removed the move")}
                 onOpen={(id) => setPanel({ mode: "view", stepId: id })}
               />
-            </fieldset>
+            </div>
           )}
-          {panel?.mode === "edit" && (
+          {panel?.mode === "edit" && isAdmin && (
             <RoleEditor
               key={panel.step.id ?? `new-${panel.step.track_id}-${panel.step.level}`}
               value={panel.step}
@@ -429,7 +442,7 @@ function CareerMapPage() {
         </SheetContent>
       </Sheet>
 
-      <Dialog open={!!family} onOpenChange={(o) => !o && setFamily(null)}>
+      <Dialog open={!!family && isAdmin} onOpenChange={(o) => !o && setFamily(null)}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{family?.id ? "Edit the job family" : "New job family"}</DialogTitle>
@@ -542,11 +555,14 @@ function CareerMap({
   optionIds,
   fitFor,
   missingText,
+  canEdit,
   onOpen,
   onAdd,
   onEditFamily,
 }: {
   c: Careers;
+  /** Admins edit families and add roles; others only look. */
+  canEdit: boolean;
   levels: { rank: number; name: string; description: string | null }[];
   viewAs: string | null;
   personStep: string | undefined;
@@ -639,18 +655,28 @@ function CareerMap({
         </svg>
         <div className="grid gap-x-3" style={{ gridTemplateColumns: cols }}>
           <div />
-          {c.tracks.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => onEditFamily(t.id)}
-              title={t.description ?? "Edit the family"}
-              className="group mb-2 flex items-center justify-center gap-1 rounded-xl bg-muted/60 px-2 py-2 text-sm font-semibold hover:bg-muted"
-            >
-              <span className="truncate">{t.name}</span>
-              <Pencil className="h-3 w-3 shrink-0 opacity-0 group-hover:opacity-60" />
-            </button>
-          ))}
+          {c.tracks.map((t) =>
+            canEdit ? (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => onEditFamily(t.id)}
+                title={t.description ?? "Edit the family"}
+                className="group mb-2 flex items-center justify-center gap-1 rounded-xl bg-muted/60 px-2 py-2 text-sm font-semibold hover:bg-muted"
+              >
+                <span className="truncate">{t.name}</span>
+                <Pencil className="h-3 w-3 shrink-0 opacity-0 group-hover:opacity-60" />
+              </button>
+            ) : (
+              <div
+                key={t.id}
+                title={t.description ?? undefined}
+                className="mb-2 flex items-center justify-center rounded-xl bg-muted/60 px-2 py-2 text-sm font-semibold"
+              >
+                <span className="truncate">{t.name}</span>
+              </div>
+            ),
+          )}
           {levels.map((l, li) => (
             <Row key={l.rank}>
               <div
@@ -730,19 +756,21 @@ function CareerMap({
                         </button>
                       );
                     })}
-                    <button
-                      type="button"
-                      onClick={() => onAdd(t.id, l.rank)}
-                      aria-label={`Add a role in ${t.name} at ${l.name}`}
-                      className={cn(
-                        "rounded-lg border border-dashed border-border px-2 py-1 text-xs text-muted-foreground transition hover:border-primary hover:text-foreground",
-                        roles.length
-                          ? "opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
-                          : "",
-                      )}
-                    >
-                      <Plus className="mr-0.5 inline h-3 w-3" /> Role
-                    </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={() => onAdd(t.id, l.rank)}
+                        aria-label={`Add a role in ${t.name} at ${l.name}`}
+                        className={cn(
+                          "rounded-lg border border-dashed border-border px-2 py-1 text-xs text-muted-foreground transition hover:border-primary hover:text-foreground",
+                          roles.length
+                            ? "opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
+                            : "",
+                        )}
+                      >
+                        <Plus className="mr-0.5 inline h-3 w-3" /> Role
+                      </button>
+                    )}
                   </div>
                 );
               })}
@@ -767,6 +795,7 @@ function Row({ children }: { children: ReactNode }) {
 // ---------------------------------------------------------------- one role
 
 function RoleView({
+  canEdit,
   c,
   step,
   levelName,
@@ -784,6 +813,8 @@ function RoleView({
   onDeleteMove,
   onOpen,
 }: {
+  /** Admins edit the role, place people and add moves; others only look. */
+  canEdit: boolean;
   c: Careers;
   step: Step;
   levelName: (rank: number) => string;
@@ -819,9 +850,11 @@ function RoleView({
       <SheetHeader>
         <SheetTitle className="flex items-center gap-2">
           {step.name}
-          <Button size="sm" variant="outline" className="ml-auto" onClick={() => onEdit(step)}>
-            <Pencil className="mr-1 h-3.5 w-3.5" /> Edit
-          </Button>
+          {canEdit && (
+            <Button size="sm" variant="outline" className="ml-auto" onClick={() => onEdit(step)}>
+              <Pencil className="mr-1 h-3.5 w-3.5" /> Edit
+            </Button>
+          )}
         </SheetTitle>
         <SheetDescription>
           {familyName(step.track_id)} · {levelName(step.level)}
@@ -839,16 +872,20 @@ function RoleView({
           {fit.r.missing.length > 0 && (
             <p className="text-sm text-muted-foreground">Missing: {missingText(fit.r)}.</p>
           )}
-          <Button size="sm" disabled={busy} onClick={() => onPlace(viewing.id, step.id)}>
-            <MapPin className="mr-1 h-3.5 w-3.5" /> Place {viewing.name} here
-          </Button>
+          {canEdit && (
+            <Button size="sm" disabled={busy} onClick={() => onPlace(viewing.id, step.id)}>
+              <MapPin className="mr-1 h-3.5 w-3.5" /> Place {viewing.name} here
+            </Button>
+          )}
         </section>
       )}
 
       <section className="space-y-1.5">
         <h3 className="text-sm font-semibold">Skills it asks for</h3>
         {asks.length === 0 ? (
-          <p className="text-sm text-muted-foreground">None yet: add them with Edit.</p>
+          <p className="text-sm text-muted-foreground">
+            {canEdit ? "None yet: add them with Edit." : "None yet."}
+          </p>
         ) : (
           <ul className="flex flex-wrap gap-1.5">
             {asks.map((k) => (
@@ -862,25 +899,32 @@ function RoleView({
 
       <section className="space-y-1.5">
         <h3 className="text-sm font-semibold">People in this role ({here.length})</h3>
+        {!canEdit && (
+          <p className="text-xs text-muted-foreground">
+            You see yourself and the people you supervise; others' roles are private.
+          </p>
+        )}
         <ul className="space-y-1">
           {here.map((a) => (
             <li key={a.person_id} className="flex items-center gap-2 text-sm">
               <UserRound className="h-3.5 w-3.5 text-muted-foreground" />
               <span className="flex-1">{nameOf(a.person_id)}</span>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-7 w-7"
-                disabled={busy}
-                aria-label={`Take ${nameOf(a.person_id)} off this role`}
-                onClick={() => onPlace(a.person_id, null)}
-              >
-                <X className="h-4 w-4" />
-              </Button>
+              {canEdit && (
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-7 w-7"
+                  disabled={busy}
+                  aria-label={`Take ${nameOf(a.person_id)} off this role`}
+                  onClick={() => onPlace(a.person_id, null)}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              )}
             </li>
           ))}
         </ul>
-        {notHere.length > 0 && (
+        {canEdit && notHere.length > 0 && (
           <Select value="" onValueChange={(v) => v && onPlace(v, step.id)}>
             <SelectTrigger className="h-8" aria-label="Place someone in this role">
               <SelectValue placeholder="Place someone in this role" />
@@ -912,21 +956,23 @@ function RoleView({
               >
                 {label(m.to_step)}
               </button>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-7 w-7"
-                disabled={busy}
-                aria-label={`Remove the move to ${label(m.to_step)}`}
-                onClick={() => onDeleteMove(m.id)}
-              >
-                <X className="h-4 w-4" />
-              </Button>
+              {canEdit && (
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-7 w-7"
+                  disabled={busy}
+                  aria-label={`Remove the move to ${label(m.to_step)}`}
+                  onClick={() => onDeleteMove(m.id)}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              )}
             </li>
           ))}
           {out.length === 0 && <li className="text-sm text-muted-foreground">None yet.</li>}
         </ul>
-        {targets.length > 0 && (
+        {canEdit && targets.length > 0 && (
           <Select value="" onValueChange={(v) => v && onAddMove(step.id, v)}>
             <SelectTrigger className="h-8" aria-label="Add a move sideways">
               <SelectValue placeholder="Add a move to another role" />
