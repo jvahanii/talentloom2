@@ -424,7 +424,7 @@ function Step1({
     {
       value: "candidate",
       title: "Candidate",
-      description: "Browse roles and keep track of your applications.",
+      description: "Browse positions and keep track of your applications.",
     },
   ];
   return (

@@ -35,7 +35,7 @@ const SORTS = [
 ] as const;
 
 // "Active", "Past" and "All" leave out what the visitor discarded; "All"
-// is open and closed roles together. Rated and Discarded need signing in.
+// is open and closed positions together. Rated and Discarded need signing in.
 const VIEWS = [
   { value: "active", label: "Active", signedIn: false },
   { value: "past", label: "Past", signedIn: false },
@@ -47,17 +47,17 @@ const VIEWS = [
 export const Route = createFileRoute("/apply/")({
   head: () => ({
     meta: [
-      { title: "Find your next role — Talentloom" },
+      { title: "Find your next position — Talentloom" },
       {
         name: "description",
         content:
-          "Explore roles from companies hiring on Talentloom. Find a great fit and apply without wasting your time.",
+          "Explore positions from companies hiring on Talentloom. Find a great fit and apply without wasting your time.",
       },
-      { property: "og:title", content: "Find your next role — Talentloom" },
+      { property: "og:title", content: "Find your next position — Talentloom" },
       {
         property: "og:description",
         content:
-          "Explore roles from companies hiring on Talentloom. Find a great fit and apply without wasting your time.",
+          "Explore positions from companies hiring on Talentloom. Find a great fit and apply without wasting your time.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -194,7 +194,7 @@ function JobBoard() {
       <section className="mx-auto max-w-4xl px-4 py-12 sm:px-6 sm:py-20">
         <div className="text-center">
           <h1 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">
-            Find a role worth your time
+            Find a position worth your time
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-muted-foreground">
             Browse clear, current opportunities and apply in minutes. No account needed — create one
@@ -289,7 +289,7 @@ function JobBoard() {
 
         {!isLoading && filtered.length > 0 && (
           <p className="mt-4 text-sm text-muted-foreground" aria-live="polite">
-            {filtered.length === 1 ? "1 role" : `${filtered.length} roles`}
+            {filtered.length === 1 ? "1 position" : `${filtered.length} positions`}
             {hiddenByExclude > 0 && `, ${hiddenByExclude} hidden by your excluded words`}
           </p>
         )}
@@ -307,14 +307,14 @@ function JobBoard() {
                 {all.length === 0
                   ? "Nothing open just yet"
                   : safeView === "past" && terms.length === 0 && !org
-                    ? "No past roles yet"
-                    : "No roles match that search"}
+                    ? "No past positions yet"
+                    : "No positions match that search"}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 {all.length === 0
-                  ? "New opportunities land here regularly. Check back soon — your next role could be on its way."
+                  ? "New opportunities land here regularly. Check back soon — your next position could be on its way."
                   : hiddenByExclude > 0
-                    ? `${hiddenByExclude === 1 ? "1 role is" : `${hiddenByExclude} roles are`} hidden by your excluded words. Remove some to see them.`
+                    ? `${hiddenByExclude === 1 ? "1 position is" : `${hiddenByExclude} positions are`} hidden by your excluded words. Remove some to see them.`
                     : "Try another keyword or broaden your company filter."}
               </p>
             </div>
@@ -375,7 +375,7 @@ function JobBoard() {
                   </span>
                 ) : (
                   <span className="text-sm font-semibold text-primary">
-                    See the role and apply →
+                    See the position and apply →
                   </span>
                 )}
                 <span className="flex items-center gap-2">

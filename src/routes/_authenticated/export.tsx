@@ -126,7 +126,7 @@ function ExportPage() {
         <div className="glass rounded-2xl p-6">
           <h3 className="font-display text-lg font-semibold">Positions</h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            Open roles with status, hiring manager, and start dates.
+            Open positions with status, hiring manager, and start dates.
           </p>
           <button
             onClick={exportReqs}

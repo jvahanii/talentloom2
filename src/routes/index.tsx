@@ -79,7 +79,7 @@ const MORE_CAPABILITIES: { title: string; text: string; to: SignedInRoute }[] = 
   {
     title: "Salaries",
     to: "/compensation",
-    text: "Pay ranges and salary history for every role and person, in one place.",
+    text: "Pay ranges and salary history for every career step and person, in one place.",
   },
   {
     title: "Bonus schemes",
@@ -561,7 +561,7 @@ function PulseSection() {
 
 const HIRING_STEPS = [
   {
-    t: "Publish the roles",
+    t: "Publish the positions",
     d: "Post open positions and their details for one organisation, or for several you manage.",
   },
   {
@@ -570,7 +570,7 @@ const HIRING_STEPS = [
   },
   {
     t: "Candidates keep track too",
-    d: "Job seekers find roles across many hiring organisations, apply in minutes, and follow their applications in one list.",
+    d: "Job seekers find positions across many hiring organisations, apply in minutes, and follow their applications in one list.",
   },
 ];
 

@@ -48,7 +48,7 @@ export const ensureMyProfile = createServerFn({ method: "POST" }).handler(async 
  *    opens the organisation they last used;
  * 2. otherwise people with Pulse surveys (their own, co-owned, or invited to
  *    answer) go to Pulse surveys;
- * 3. otherwise existing accounts go to the job board to explore open roles;
+ * 3. otherwise existing accounts go to the job board to explore open positions;
  * 4. brand-new accounts, and people part-way through setting up an
  *    organisation, go to onboarding (via the recruiter app).
  */

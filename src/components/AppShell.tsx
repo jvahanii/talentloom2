@@ -284,7 +284,7 @@ function OrgSwitcher() {
                     value: "candidate" as const,
                     icon: UserRound,
                     title: "Candidate",
-                    description: "Browse roles and keep track of your applications.",
+                    description: "Browse positions and keep track of your applications.",
                   },
                 ].map((option) => {
                   const active = accountType === option.value;

@@ -48,7 +48,9 @@ function AuthPage() {
   const searchMode = search.mode;
   // Checked again here: only a path on this site, never another site.
   const redirectTo = safeReturnPath(search.redirect);
-  const [mode, setMode] = useState<"signin" | "signup">(searchMode === "signup" ? "signup" : "signin");
+  const [mode, setMode] = useState<"signin" | "signup">(
+    searchMode === "signup" ? "signup" : "signin",
+  );
   const [invited, setInvited] = useState(false);
 
   useEffect(() => {
@@ -62,7 +64,6 @@ function AuthPage() {
       /* ignore */
     }
   }, [searchMode]);
-
 
   useEffect(() => {
     try {
@@ -81,7 +82,7 @@ function AuthPage() {
       await router.invalidate();
       if (cancelled) return;
       // One sign-in for everyone: invites and new organisations go to the recruiter
-      // app; otherwise the server picks an organisation, Pulse surveys or open roles.
+      // app; otherwise the server picks an organisation, Pulse surveys or open positions.
       let to: "/pipeline" | "/surveys" | "/apply" = "/pipeline";
       let joiningOrCreating = false;
       try {

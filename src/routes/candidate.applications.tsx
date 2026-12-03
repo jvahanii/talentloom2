@@ -100,7 +100,7 @@ function CandidatePortalPage() {
           </div>
           <div className="flex items-center gap-2">
             <Link to="/apply" className="btn-teal rounded-xl px-4 py-2 text-sm font-medium">
-              Find my next role
+              Find my next position
             </Link>
             <button
               onClick={async () => {
@@ -290,7 +290,7 @@ function DocumentsSection({ docs, loading }: { docs: CandidateDocument[]; loadin
           value={label}
           onChange={(e) => setLabel(e.target.value)}
           maxLength={120}
-          placeholder="Label, e.g. CV — Product roles"
+          placeholder="Label, e.g. CV — Product positions"
           className={inputCls}
         />
         <label className="glass flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-white/80">

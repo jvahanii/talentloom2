@@ -450,7 +450,7 @@ function PeoplePage() {
         .eq("id", p.memberId)
         .select("id");
       if (error) throw error;
-      if (!data?.length) throw new Error("Only an Admin can change roles");
+      if (!data?.length) throw new Error("Only an Admin can change people's access");
       toast.success(
         `${who} is now ${ROLE_LABELS[role] === "Admin" ? "an" : "a"} ${ROLE_LABELS[role]}`,
       );

@@ -16,12 +16,12 @@ import { RequiredIndicator } from "@/components/ui/label";
 export const Route = createFileRoute("/apply/$orgId")({
   head: () => ({
     meta: [
-      { title: "Apply for a role — Talentloom" },
+      { title: "Apply for a position — Talentloom" },
       {
         name: "description",
         content: "Apply in minutes with a clear, candidate-friendly application experience.",
       },
-      { property: "og:title", content: "Apply for a role" },
+      { property: "og:title", content: "Apply for a position" },
       {
         property: "og:description",
         content: "Submit your application, CV and cover letter in a couple of minutes.",
@@ -248,7 +248,7 @@ function ApplyPage() {
             className={inputCls}
           />
         </Field>
-        <Field label="Role">
+        <Field label="Position">
           <select value={reqId} onChange={(e) => setReqId(e.target.value)} className={inputCls}>
             <option value="">General application</option>
             {ctx.data.roles.map((r) => (

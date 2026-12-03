@@ -50,7 +50,7 @@ function PositionPage() {
           <div className="glass mt-6 rounded-2xl p-10 text-center">
             <h1 className="font-display text-2xl font-bold">Position not available</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              This role may have been filled or closed. Browse the other open positions instead.
+              This position may have been filled or closed. Browse the other open positions instead.
             </p>
           </div>
         )}

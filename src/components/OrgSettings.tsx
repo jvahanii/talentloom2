@@ -51,7 +51,7 @@ export function OrgSettings() {
       <h3 className="font-display font-semibold">Organisation</h3>
       <p className="mt-1 text-sm text-muted-foreground">
         Admins see and change everything in the organisation; Users see their own records and, as
-        supervisors in the org chart, those of the people below them. Your role here:{" "}
+        supervisors in the org chart, those of the people below them. Your access here:{" "}
         <span className="font-medium">
           {orgs.find((o) => o.org_id === orgId)?.viaSuperuser
             ? "Superuser (not a member)"

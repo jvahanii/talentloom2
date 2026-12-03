@@ -13,13 +13,13 @@ export const Route = createFileRoute("/_authenticated/candidates/")({
       {
         name: "description",
         content:
-          "Every candidate in your candidate flow with their stage and the role they're up for.",
+          "Every candidate in your candidate flow with their stage and the position they're up for.",
       },
       { property: "og:title", content: "Candidates — Talentloom" },
       {
         property: "og:description",
         content:
-          "Every candidate in your candidate flow with their stage and the role they're up for.",
+          "Every candidate in your candidate flow with their stage and the position they're up for.",
       },
     ],
   }),
@@ -76,8 +76,8 @@ function CandidatesPage() {
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search by name, role or source"
-            aria-label="Search candidates by name, role or source"
+            placeholder="Search by name, position or source"
+            aria-label="Search candidates by name, position or source"
             className="w-full rounded-xl border border-border bg-background py-2 pl-9 pr-3 text-sm"
           />
         </div>

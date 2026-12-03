@@ -59,7 +59,7 @@ function CandidateAuthPage() {
           <p className="mt-1 text-center text-sm text-muted-foreground">
             {mode === "signin"
               ? "Pick up where you left off, track your applications, and keep your documents ready."
-              : "Save your applications and documents in one place — so you can spend less time on admin and more time finding the right role."}
+              : "Save your applications and documents in one place — so you can spend less time on admin and more time finding the right position."}
           </p>
 
           <div className="mt-6">

@@ -65,11 +65,11 @@ export function Viewport({ turns }: { turns: ChatTurn[] }) {
                 Try asking
               </div>
               <ul className="mt-2 space-y-1.5 text-sm text-muted-foreground">
-                <li>· Who's stuck in interview for the Senior Engineer role?</li>
+                <li>· Who's stuck in interview for the Senior Engineer position?</li>
                 <li>· How's our candidate flow looking this week?</li>
                 <li>· Which source has the best offer conversion?</li>
                 <li>· Give me an update on Ava Thompson</li>
-                <li>· What roles are open and who's furthest along on each?</li>
+                <li>· What positions are open and who's furthest along on each?</li>
               </ul>
 
               <p className="mt-5 text-xs text-muted-foreground">
