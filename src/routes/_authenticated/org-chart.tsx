@@ -2449,7 +2449,8 @@ function OrgChartPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Make “{chart?.name}” the active chart?</AlertDialogTitle>
             <AlertDialogDescription>
-              The active chart is today's organisation: bonus schemes count people by its units.
+              The active chart is today's organisation: supervisor relationships follow it, and
+              bonus schemes count people by its units.
               {activeChart && activeChart.id !== chart?.id
                 ? ` “${activeChart.name}” becomes a past chart.`
                 : ""}

@@ -736,10 +736,11 @@ function Docs() {
                     icon: Sparkles,
                     text: (
                       <>
-                        Suggestions come from the active org chart: a unit's head supervises its
-                        members and is supervised by the head of the unit above. Accept them one by
-                        one, or select <strong>Accept all</strong>. Supervisor relationships can't
-                        go round in a circle, so those aren't offered.
+                        Supervisor relationships follow the active org chart by themselves: a unit's
+                        head supervises its members and is supervised by the head of the unit above.
+                        When the chart changes, or another chart becomes active, they change with
+                        it; to change one, change the chart. Admins can add more by hand.
+                        Relationships can't go round in a circle, so those aren't made.
                       </>
                     ),
                   },

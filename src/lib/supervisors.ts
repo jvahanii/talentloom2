@@ -1,19 +1,15 @@
 import { supabase } from "@/integrations/supabase/app-client";
-import {
-  fetchCharts,
-  fetchMembers,
-  fetchNodes,
-  type ChartMember,
-  type ChartNode,
-} from "@/lib/orgCharts";
 
 /**
  * Supervisor relationships, organisation-wide (person_supervisors): who
  * supervises whom. A person may have several supervisors. The database
  * refuses any relationship that would go round in a circle; the page also
- * offers only supervisors that don't. Suggestions come from the active org
- * chart: a unit's head supervises its members, and a unit's head is
- * supervised by the head of the unit it is part of. Every member may edit.
+ * offers only supervisors that don't.
+ *
+ * Most come from the active org chart, kept in step by the database whenever
+ * the chart changes (from_chart): a unit's head supervises its members, and a
+ * head is supervised by the head of the nearest unit above with a head. Admins
+ * may add more by hand. Everyone reads them; only Admins change them.
  */
 
 // The table lives in the external database; Lovable regenerates types.ts without it.
@@ -21,18 +17,19 @@ import {
 const db = supabase as any;
 
 export type Edge = { person_id: string; supervisor_id: string };
+/** A relationship as stored: from the active org chart, or made by hand. */
+export type SupervisorRow = Edge & { from_chart: boolean };
 
 export const supervisorsKey = (orgId: string | null) => ["person-supervisors", orgId];
-export const suggestionsKey = (orgId: string | null) => ["supervisor-suggestions", orgId];
 
-export async function fetchSupervisors(orgId: string): Promise<Edge[]> {
+export async function fetchSupervisors(orgId: string): Promise<SupervisorRow[]> {
   const { data, error } = await db
     .from("person_supervisors")
-    .select("person_id, supervisor_id")
+    .select("person_id, supervisor_id, from_chart")
     .eq("org_id", orgId)
     .order("created_at");
   if (error) throw error;
-  return (data ?? []) as Edge[];
+  return (data ?? []) as SupervisorRow[];
 }
 
 /** Adds relationships one at a time, so the circle check sees each before the next. */
@@ -69,45 +66,4 @@ export function wouldCycle(edges: Edge[], person: string, supervisor: string): b
     stack.push(...(up.get(id) ?? []));
   }
   return false;
-}
-
-/**
- * The supervisor relationships the org chart implies, for people picked from
- * People: a unit's members are supervised by its head; a head by the head of
- * the nearest unit above with a head of its own. A unit without a head
- * passes its members up to the nearest head above.
- */
-export function impliedSupervisors(nodes: ChartNode[], members: ChartMember[]): Edge[] {
-  const units = nodes.filter((n) => n.kind === "unit");
-  const byId = new Map(units.map((u) => [u.id, u]));
-  /** The nearest head at or above a unit, other than `except`. */
-  const headAbove = (unitId: string | null, except: string) => {
-    let u = unitId ? byId.get(unitId) : undefined;
-    for (let i = 0; u && i < 1000; i++) {
-      if (u.person_id && u.person_id !== except) return u.person_id;
-      u = u.parent_id ? byId.get(u.parent_id) : undefined;
-    }
-    return null;
-  };
-  const out = new Map<string, Edge>();
-  const add = (person: string, supervisor: string | null) => {
-    if (supervisor && supervisor !== person)
-      out.set(`${person}>${supervisor}`, { person_id: person, supervisor_id: supervisor });
-  };
-  for (const u of units) {
-    if (u.person_id) add(u.person_id, headAbove(u.parent_id, u.person_id));
-    for (const m of members)
-      if (m.node_id === u.id && m.person_id) add(m.person_id, headAbove(u.id, m.person_id));
-  }
-  return [...out.values()];
-}
-
-/** Suggestions from the organisation's active org chart (none without one). */
-export async function fetchSuggestions(
-  orgId: string,
-): Promise<{ chart: string | null; edges: Edge[] }> {
-  const active = (await fetchCharts(orgId)).find((c) => c.status === "active");
-  if (!active) return { chart: null, edges: [] };
-  const [nodes, members] = await Promise.all([fetchNodes(active.id), fetchMembers(active.id)]);
-  return { chart: active.name, edges: impliedSupervisors(nodes, members) };
 }

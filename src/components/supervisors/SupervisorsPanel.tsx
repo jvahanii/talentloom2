@@ -1,21 +1,17 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { AlertTriangle, Check, Network, Sparkles, X } from "lucide-react";
+import { AlertTriangle, Network, X } from "lucide-react";
 import { toast } from "sonner";
 import { useOrg } from "@/lib/org";
 import { cn } from "@/lib/utils";
-import { fetchOrgPeople, orgPeopleKey } from "@/lib/orgCharts";
+import { chartsKey, fetchCharts, fetchOrgPeople, orgPeopleKey } from "@/lib/orgCharts";
 import {
   addSupervisors,
-  fetchSuggestions,
   fetchSupervisors,
   removeSupervisor,
-  suggestionsKey,
   supervisorsKey,
   wouldCycle,
-  type Edge,
 } from "@/lib/supervisors";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -28,9 +24,10 @@ import {
 
 /**
  * The Supervisors tab of the Org chart & teams page: a table of everyone
- * and their supervisors. People without one are highlighted; for them the
- * active org chart's suggestions are filled in, to accept one by one or all
- * at once. Relationships that would go round in a circle can't be made.
+ * and their supervisors. Those from the active org chart follow it by
+ * themselves (the database keeps them in step); Admins may add more by hand.
+ * People without one are highlighted. Relationships that would go round in a
+ * circle can't be made.
  */
 export function SupervisorsPanel() {
   const qc = useQueryClient();
@@ -45,11 +42,12 @@ export function SupervisorsPanel() {
     enabled: !!orgId,
     queryFn: () => fetchSupervisors(orgId!),
   });
-  const suggestQ = useQuery({
-    queryKey: suggestionsKey(orgId),
+  const chartsQ = useQuery({
+    queryKey: chartsKey(orgId),
     enabled: !!orgId,
-    queryFn: () => fetchSuggestions(orgId!),
+    queryFn: () => fetchCharts(orgId!),
   });
+  const activeChart = (chartsQ.data ?? []).find((c) => c.status === "active")?.name ?? null;
   const [query, setQuery] = useState("");
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -63,14 +61,10 @@ export function SupervisorsPanel() {
   const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? "Someone";
   const supervisorsOf = (id: string) =>
     edges.filter((e) => e.person_id === id).map((e) => e.supervisor_id);
+  /** Whether this relationship comes from the active org chart. */
+  const fromChart = (person: string, supervisor: string) =>
+    edges.some((e) => e.person_id === person && e.supervisor_id === supervisor && e.from_chart);
   const supervises = (id: string) => edges.filter((e) => e.supervisor_id === id).length;
-  /** The chart's suggestions for someone who has no supervisor yet. */
-  const suggestionsFor = (id: string) =>
-    supervisorsOf(id).length
-      ? []
-      : (suggestQ.data?.edges ?? [])
-          .filter((e) => e.person_id === id && inOrg.has(e.supervisor_id))
-          .map((e) => e.supervisor_id);
 
   const run = async (action: () => Promise<void>, ok?: string) => {
     setBusy(true);
@@ -87,22 +81,7 @@ export function SupervisorsPanel() {
     }
   };
 
-  /** Adds relationships in order, skipping any that would close a circle with those before. */
-  const addSafely = (wanted: Edge[]) => {
-    const now = [...edges];
-    const ok: Edge[] = [];
-    for (const e of wanted)
-      if (!wouldCycle(now, e.person_id, e.supervisor_id)) {
-        now.push(e);
-        ok.push(e);
-      }
-    return { ok, skipped: wanted.length - ok.length };
-  };
-
   const missing = people.filter((p) => supervisorsOf(p.id).length === 0);
-  const allSuggested = missing.flatMap((p) =>
-    suggestionsFor(p.id).map((s) => ({ person_id: p.id, supervisor_id: s })),
-  );
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = people
     .filter((p) => !onlyMissing || supervisorsOf(p.id).length === 0)
@@ -131,27 +110,19 @@ export function SupervisorsPanel() {
             .
           </p>
           <p className="text-xs text-muted-foreground">
-            Someone can have several supervisors. Supervisor relationships can't go round in a
-            circle.{" "}
-            {suggestQ.data?.chart
-              ? `Suggestions come from the active org chart, ${suggestQ.data.chart}: a unit's head supervises its members, and is supervised by the head of the unit above.`
-              : "Make an org chart active to get suggestions from it."}
+            {activeChart ? (
+              <>
+                <Network className="inline h-3 w-3" /> Relationships follow the active org chart,{" "}
+                {activeChart}, by themselves: a unit's head supervises its members, and is
+                supervised by the head of the unit above. To change them, change the chart.{" "}
+              </>
+            ) : (
+              "Make an org chart active and supervisor relationships follow it by themselves. "
+            )}
+            Admins can add more by hand. Someone can have several supervisors; relationships can't
+            go round in a circle.
           </p>
         </div>
-        {allSuggested.length > 0 && (
-          <Button
-            disabled={busy}
-            onClick={() => {
-              const { ok, skipped } = addSafely(allSuggested);
-              void run(
-                () => addSupervisors(orgId, ok),
-                `Accepted ${ok.length} ${ok.length === 1 ? "suggestion" : "suggestions"}${skipped ? `; ${skipped} would have been circular` : ""}`,
-              );
-            }}
-          >
-            <Sparkles className="mr-1 h-4 w-4" /> Accept all {allSuggested.length} suggestions
-          </Button>
-        )}
       </div>
 
       <section className="space-y-3 rounded-2xl border-2 border-border bg-card p-4">
@@ -183,7 +154,6 @@ export function SupervisorsPanel() {
               <tbody>
                 {shown.map((p) => {
                   const sups = supervisorsOf(p.id);
-                  const suggested = suggestionsFor(p.id);
                   const none = sups.length === 0;
                   const options = people.filter((x) => x.id !== p.id && !sups.includes(x.id));
                   return (
@@ -209,72 +179,44 @@ export function SupervisorsPanel() {
                       </td>
                       <td className="py-2">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          {sups.map((s) => (
-                            <span
-                              key={s}
-                              className="flex items-center gap-1 rounded-full border-2 border-border bg-background py-0.5 pl-2.5 pr-1"
-                            >
-                              {nameOf(s)}
-                              <button
-                                type="button"
-                                disabled={busy}
-                                aria-label={`Remove ${nameOf(s)} as supervisor of ${p.name}`}
-                                onClick={() =>
-                                  run(
-                                    () =>
-                                      removeSupervisor(orgId, {
-                                        person_id: p.id,
-                                        supervisor_id: s,
-                                      }),
-                                    `${nameOf(s)} no longer supervises ${p.name}`,
-                                  )
-                                }
-                                className="rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                              >
-                                <X className="h-3.5 w-3.5" />
-                              </button>
-                            </span>
-                          ))}
-                          {suggested.map((s) => {
-                            const circular = wouldCycle(edges, p.id, s);
-                            return (
+                          {sups.map((s) =>
+                            fromChart(p.id, s) ? (
                               <span
                                 key={s}
-                                title={
-                                  circular
-                                    ? "From the org chart, but it would make a circle"
-                                    : "Suggested by the org chart"
-                                }
-                                className={cn(
-                                  "flex items-center gap-1 rounded-full border-2 border-dashed py-0.5 pl-2.5 pr-1",
-                                  circular
-                                    ? "border-border text-muted-foreground line-through"
-                                    : "border-primary/50 bg-primary/5",
-                                )}
+                                title="From the active org chart: change the chart to change this"
+                                className="flex items-center gap-1 rounded-full border-2 border-border bg-background py-0.5 pl-2 pr-2.5"
                               >
                                 <Network className="h-3 w-3 text-muted-foreground" />
                                 {nameOf(s)}
-                                {!circular && (
-                                  <button
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() =>
-                                      run(
-                                        () =>
-                                          addSupervisors(orgId, [
-                                            { person_id: p.id, supervisor_id: s },
-                                          ]),
-                                        `${nameOf(s)} supervises ${p.name}`,
-                                      )
-                                    }
-                                    className="flex items-center gap-0.5 rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground hover:opacity-90"
-                                  >
-                                    <Check className="h-3 w-3" /> Accept
-                                  </button>
-                                )}
                               </span>
-                            );
-                          })}
+                            ) : (
+                              <span
+                                key={s}
+                                title="Added by hand"
+                                className="flex items-center gap-1 rounded-full border-2 border-border bg-background py-0.5 pl-2.5 pr-1"
+                              >
+                                {nameOf(s)}
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  aria-label={`Remove ${nameOf(s)} as supervisor of ${p.name}`}
+                                  onClick={() =>
+                                    run(
+                                      () =>
+                                        removeSupervisor(orgId, {
+                                          person_id: p.id,
+                                          supervisor_id: s,
+                                        }),
+                                      `${nameOf(s)} no longer supervises ${p.name}`,
+                                    )
+                                  }
+                                  className="rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              </span>
+                            ),
+                          )}
                           <Select
                             value=""
                             disabled={busy}
