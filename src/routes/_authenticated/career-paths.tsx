@@ -239,7 +239,7 @@ function CareerMapPage() {
       )
       .join(", ");
 
-  const blankRole = (trackId: string, level: number): StepInput => ({
+  const blankStep = (trackId: string, level: number): StepInput => ({
     track_id: trackId,
     name: "",
     description: "",
@@ -248,7 +248,7 @@ function CareerMapPage() {
     salary_max: null,
     currency: "EUR",
     salary_period: "monthly",
-    // A new role starts from what the role below it in the family asks for.
+    // A new step starts from what the step below it in the family asks for.
     skills: (() => {
       const below = c.steps
         .filter((s) => s.track_id === trackId && s.level < level)
@@ -256,7 +256,7 @@ function CareerMapPage() {
       return below ? asks(below.id).map(({ skill, min_level }) => ({ skill, min_level })) : [];
     })(),
   });
-  const editRole = (s: Step): StepInput => ({
+  const editStep = (s: Step): StepInput => ({
     ...s,
     description: s.description ?? "",
     skills: asks(s.id).map(({ skill, min_level }) => ({ skill, min_level })),
@@ -364,7 +364,7 @@ function CareerMapPage() {
           missingText={missingText}
           canEdit={isAdmin}
           onOpen={(id) => setPanel({ mode: "view", stepId: id })}
-          onAdd={(trackId, level) => setPanel({ mode: "edit", step: blankRole(trackId, level) })}
+          onAdd={(trackId, level) => setPanel({ mode: "edit", step: blankStep(trackId, level) })}
           onEditFamily={(id) => {
             const t = c.tracks.find((x) => x.id === id)!;
             setFamily({ id, name: t.name, description: t.description ?? "" });
@@ -376,7 +376,7 @@ function CareerMapPage() {
         <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
           {panel?.mode === "view" && stepById(panel.stepId) && (
             <div className="min-w-0">
-              <RoleView
+              <StepView
                 canEdit={isAdmin}
                 canPlace={canManage}
                 c={c}
@@ -390,7 +390,7 @@ function CareerMapPage() {
                 fit={fitFor(panel.stepId)}
                 missingText={missingText}
                 busy={busy}
-                onEdit={(s) => setPanel({ mode: "edit", step: editRole(s) })}
+                onEdit={(s) => setPanel({ mode: "edit", step: editStep(s) })}
                 onPlace={(personId, stepId) =>
                   run(
                     () => assign(orgId, personId, stepId, new Date().toISOString().slice(0, 10)),
@@ -404,7 +404,7 @@ function CareerMapPage() {
             </div>
           )}
           {panel?.mode === "edit" && isAdmin && (
-            <RoleEditor
+            <StepEditor
               key={panel.step.id ?? `new-${panel.step.track_id}-${panel.step.level}`}
               value={panel.step}
               onChange={(step) => setPanel({ mode: "edit", step })}
@@ -573,7 +573,7 @@ function CareerMap({
   const [arrows, setArrows] = useState<{ id: string; d: string; strong: boolean }[]>([]);
   const [size, setSize] = useState({ w: 0, h: 0 });
 
-  // Draws the sideways moves as arrows between the role cards.
+  // Draws the sideways moves as arrows between the step cards.
   useLayoutEffect(() => {
     const el = wrap.current;
     if (!el) return;
@@ -685,7 +685,7 @@ function CareerMap({
                 <span className="text-[11px] text-muted-foreground">Level {l.rank}</span>
               </div>
               {c.tracks.map((t) => {
-                const roles = c.steps.filter((s) => s.track_id === t.id && s.level === l.rank);
+                const cellSteps = c.steps.filter((s) => s.track_id === t.id && s.level === l.rank);
                 return (
                   <div
                     key={t.id}
@@ -694,7 +694,7 @@ function CareerMap({
                       li === 0 && "border-t-0",
                     )}
                   >
-                    {roles.map((s) => {
+                    {cellSteps.map((s) => {
                       const f = fitFor(s.id);
                       const here = c.assignments.filter((a) => a.step_id === s.id).length;
                       const isNow = s.id === personStep;
@@ -758,7 +758,7 @@ function CareerMap({
                         aria-label={`Add a step in ${t.name} at ${l.name}`}
                         className={cn(
                           "rounded-lg border border-dashed border-border px-2 py-1 text-xs text-muted-foreground transition hover:border-primary hover:text-foreground",
-                          roles.length
+                          cellSteps.length
                             ? "opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
                             : "",
                         )}
@@ -787,9 +787,9 @@ function Row({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-// ---------------------------------------------------------------- one role
+// ---------------------------------------------------------------- one step
 
-function RoleView({
+function StepView({
   canEdit,
   canPlace,
   c,
@@ -1012,7 +1012,7 @@ function RoleView({
   );
 }
 
-function RoleEditor({
+function StepEditor({
   value: s,
   onChange,
   c,
@@ -1058,9 +1058,9 @@ function RoleEditor({
         <SheetDescription>A step in a job family, at a level.</SheetDescription>
       </SheetHeader>
       <div className="space-y-1.5">
-        <Label htmlFor="role-name">Name</Label>
+        <Label htmlFor="step-name">Name</Label>
         <Input
-          id="role-name"
+          id="step-name"
           autoFocus
           maxLength={MAX_NAME}
           placeholder="e.g. Senior developer"
@@ -1101,9 +1101,9 @@ function RoleEditor({
         </div>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="role-desc">What the step means (optional)</Label>
+        <Label htmlFor="step-desc">What the step means (optional)</Label>
         <Textarea
-          id="role-desc"
+          id="step-desc"
           rows={3}
           maxLength={MAX_DESCRIPTION}
           value={s.description}

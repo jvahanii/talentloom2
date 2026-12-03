@@ -4,15 +4,14 @@ import type { Skill } from "@/lib/skills";
 /**
  * Career paths, drawn as a career map: job families (career_tracks) are the
  * columns and levels shared by every family (career_levels) the rows. Each
- * role (career_steps) sits in a family at a level; going up a family is a
- * vertical move. Moves (career_moves) link a role to one elsewhere, usually
- * in another family: a horizontal move. A role asks for skills at least at
+ * step (career_steps) sits in a family at a level; going up a family is a
+ * vertical move. Moves (career_moves) link a step to one elsewhere, usually
+ * in another family: a horizontal move. A step asks for skills at least at
  * some level (career_step_skills, the levels of the Skills page) and may
- * have a salary range. Each person can be placed in one role
- * (career_assignments); how ready they are for a role is worked out from
+ * have a salary range. Each person can be placed on one step
+ * (career_assignments); how ready they are for a step is worked out from
  * their skills. Every member reads all of it; Admins edit the map, and Admins
- * and supervisors (for the people below them) place people on it. The UI
- * calls roles "steps".
+ * and supervisors (for the people below them) place people on it.
  */
 
 // The tables live in the external database; Lovable regenerates types.ts without them.
@@ -212,7 +211,7 @@ export function readiness(has: Skill[], asks: StepSkill[]): Readiness {
 }
 
 /**
- * The roles someone can go to from a role: up its family (every role on the
+ * The steps someone can go to from a step: up its family (every step on the
  * next level that has one), and the moves out of it.
  */
 export function nextSteps(c: Careers, stepId: string) {
@@ -234,7 +233,7 @@ export function nextSteps(c: Careers, stepId: string) {
 export const MAX_LEVEL_NAME = 60;
 
 /**
- * The map's rows, highest first: every named level and every level a role
+ * The map's rows, highest first: every named level and every level a step
  * sits on, with "Level n" for one not named yet.
  */
 export function mapLevels(c: Careers): Level[] {
