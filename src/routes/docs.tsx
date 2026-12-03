@@ -488,7 +488,9 @@ function Docs() {
                       <a href="#skills">skills</a> and who they're{" "}
                       <a href="#learning">learning with</a>, and their{" "}
                       <a href="#salaries">salary</a>. Search finds people by name, email, skill or
-                      level. On a phone each person shows as a card.
+                      level, and the sort menu orders the list by your reports first, name, role,
+                      newest or oldest. If you supervise people, they stand out with a blue edge. On
+                      a phone each person shows as a card.
                     </>
                   ),
                 },
@@ -513,14 +515,16 @@ function Docs() {
                       Everyone is a <strong>User</strong> or an <strong>Admin</strong>. An Admin
                       sees and manages everything: people and their roles, positions and candidates,
                       salaries, org charts, teams and settings. A User sees their own records, and
-                      records their own absences and skills. Skill levels are set only by an Admin
-                      or the person's supervisor. Someone who supervises others — that follows the
-                      active org chart, see <a href="#supervisors">Supervisors</a> — also sees the
-                      salaries, bonuses and vacation days of everyone below them, all the way down,
-                      records their salaries, absences, skills, skill levels and career steps, and
-                      may open positions. Everyone sees colleagues' names, roles, teams, the org
-                      chart, who supervises whom, their skills with levels and their absences with
-                      the kind and note. Whoever creates an organisation is its first Admin.
+                      records their own absences and adds or removes their own skills. Skill levels
+                      are set only by an Admin or the person's supervisor. Someone who supervises
+                      others — that follows the active org chart, see{" "}
+                      <a href="#supervisors">Supervisors</a> — also sees the salaries, bonuses and
+                      vacation days of everyone below them, all the way down, records their
+                      salaries, absences, skills, skill levels and career steps, and may open
+                      positions. Everyone sees colleagues' names, roles, teams, the org chart, who
+                      supervises whom, their skills with levels, their absences with the kind and
+                      note, and who is on which <a href="#careers">career step</a>. Whoever creates
+                      an organisation is its first Admin.
                     </>
                   ),
                 },
@@ -540,7 +544,9 @@ function Docs() {
                     <>
                       An Admin changes roles, names and teams and removes people; anyone can change
                       their own name and leave. An organisation always keeps at least one Admin, so
-                      the last Admin can't leave or become something else.
+                      the last Admin can't leave or become something else. A Talentloom superuser,
+                      marked <em>Superuser</em> on the People page, counts as an Admin; only another
+                      superuser can remove them or change their role.
                     </>
                   ),
                 },
@@ -625,8 +631,9 @@ function Docs() {
                       <>
                         A unit, such as Finance or Accounting, has a name, an optional head, its
                         members and a note. Pick people from People or type a name by hand. Someone
-                        is either a unit's head or one of its members, not both. Click a unit to
-                        edit it; <strong>+</strong> adds a unit within it.
+                        is either a unit's head or one of its members, not both. A unit lists all
+                        its members and grows as tall as they need. Click a unit to edit it;{" "}
+                        <strong>+</strong> adds a unit within it.
                       </>
                     ),
                   },
@@ -755,8 +762,8 @@ function Docs() {
                     text: (
                       <>
                         Only Admins change who supervises whom, since it decides what a supervisor
-                        sees and changes: the salaries, absences and skill levels of everyone below
-                        them here.
+                        sees and changes: the salaries, absences, skill levels and career steps of
+                        everyone below them here.
                       </>
                     ),
                   },
@@ -793,7 +800,7 @@ function Docs() {
                     text: (
                       <>
                         On the <strong>People</strong> page, each person's teams show under their
-                        title, with <strong>+ Team</strong> and × to change them.
+                        title; Admins change them with <strong>+ Team</strong> and ×.
                       </>
                     ),
                   },
@@ -875,9 +882,11 @@ function Docs() {
                   text: (
                     <>
                       <strong>Add an absence</strong>: pick the person, the kind of absence, the
-                      dates and an optional note. The dialog shows how many vacation days the person
-                      has left. A person can't have two absences on the same day: you are warned and
-                      offered the existing one to edit instead.
+                      dates and an optional note. You add and change your own absences, supervisors
+                      those of the people below them, and Admins everyone's. The dialog shows how
+                      many vacation days the person has left, when you may see their balance. A
+                      person can't have two absences on the same day: you are warned and offered the
+                      existing one to edit instead.
                     </>
                   ),
                 },
@@ -885,10 +894,11 @@ function Docs() {
                   icon: Palmtree,
                   text: (
                     <>
-                      <strong>Vacation days</strong> lists each person's days earned, used and left
-                      this vacation year. It is a demo calculation: by default 2.5 days for each
-                      month from 1 April. Open a person to set their own working week, hours,
-                      holidays and days a month, or enter earned and used days by hand.
+                      <strong>Vacation days</strong> lists the days earned, used and left this
+                      vacation year: your own, and as a supervisor or Admin those of the people you
+                      manage. It is a demo calculation: by default 2.5 days for each month from 1
+                      April. Open a person to set their own working week, hours, holidays and days a
+                      month, or enter earned and used days by hand.
                     </>
                   ),
                 },
@@ -948,7 +958,8 @@ function Docs() {
                       <>
                         List your skills in <strong>Settings → Profile</strong>: type a skill and
                         press Enter, or paste a comma-separated list, then{" "}
-                        <strong>Save profile</strong>. Remove one with × or Backspace.
+                        <strong>Save profile</strong>. Remove one with × or Backspace. The levels
+                        show there, but they are set by your supervisor or an Admin.
                       </>
                     ),
                   },
@@ -959,8 +970,9 @@ function Docs() {
                         Each organisation keeps its own skills and levels for you, so if you're in
                         several, you set your skills separately in each — Settings shows the
                         organisation you have selected; switch organisations at the top right. (
-                        <a href="#skills-connect">Connected organisations</a> share one list.)
-                        Anyone there can also edit your skills on the People and Skills pages.
+                        <a href="#skills-connect">Connected organisations</a> share one list.) Your
+                        supervisors and Admins can also edit your skills on the People and Skills
+                        pages.
                       </>
                     ),
                   },
@@ -977,7 +989,8 @@ function Docs() {
                       <>
                         Each skill can have a level, picked on its chip. By default there are four:{" "}
                         <strong>Novice, Basic, Advanced and Master</strong>; a new skill starts with
-                        no level.
+                        no level. Everyone sees everyone's levels, but only an Admin or the person's
+                        supervisor sets them — not the person themselves.
                       </>
                     ),
                   },
@@ -1044,9 +1057,10 @@ function Docs() {
                       <>
                         The <strong>Skills</strong> page in the side menu has a card for every skill
                         in the organisation, with who has it and at what level, most widely held
-                        first. Search finds both skills and people. The page has four tabs (Levels
-                        for Admins only) — <strong>Skills</strong>,{" "}
-                        <a href="#skills-levels">Levels</a>,{" "}
+                        first. Search finds both skills and people. If you supervise people, they
+                        stand out with a blue edge and a <em>your report</em> or <em>your line</em>{" "}
+                        badge. The page has four tabs (Levels for Admins only) —{" "}
+                        <strong>Skills</strong>, <a href="#skills-levels">Levels</a>,{" "}
                         <a href="#skills-development">Development</a> and the{" "}
                         <a href="#skills-topology">Org topology map</a> — and opens on the one you
                         used last.
@@ -1057,16 +1071,17 @@ function Docs() {
                     icon: Plus,
                     text: (
                       <>
-                        Add a skill to someone with <strong>Add a skill</strong> at the top, or{" "}
-                        <strong>+ Add person</strong> on a skill's card. Change a level or remove a
-                        skill right on the card. You can also add a skill nobody has yet — choose{" "}
-                        <strong>Nobody yet</strong> as the person — for example a skill the
-                        organisation wants people to learn. It gets a card of its own, and an empty
-                        card can be removed with its bin icon. The star on a card marks a skill{" "}
-                        <strong>strategic</strong> — one the organisation wants to build up.
-                        Strategic skills come first with a badge, the{" "}
-                        <strong>Strategic only</strong> filter shows just them, Development has a
-                        quick <strong>Strategic skills</strong> choice, and Teams stars them.
+                        Add a skill with <strong>Add a skill</strong> at the top, or{" "}
+                        <strong>+ Add person</strong> on a skill's card: to yourself, and as a
+                        supervisor or Admin to the people you manage. Remove a skill right on the
+                        card; Admins and supervisors also change levels there. Admins can add a
+                        skill nobody has yet — choose <strong>Nobody yet</strong> as the person —
+                        for example a skill the organisation wants people to learn. It gets a card
+                        of its own, and an empty card can be removed with its bin icon. Admins mark
+                        a skill <strong>strategic</strong> with the star on its card — one the
+                        organisation wants to build up. Strategic skills come first with a badge,
+                        the <strong>Strategic only</strong> filter shows just them, Development has
+                        a quick <strong>Strategic skills</strong> choice, and Teams stars them.
                       </>
                     ),
                   },
@@ -1163,13 +1178,14 @@ function Docs() {
                     icon: Merge,
                     text: (
                       <>
-                        At the top of the Skills page, Talentloom suggests skills that look like one
-                        thing written differently. It recognises other spellings and punctuation (
-                        <em>Project-management</em>), singular and plural (<em>Workshop</em> /{" "}
-                        <em>Workshops</em>), the same word in another form (<em>Ratsastaminen</em> /{" "}
-                        <em>Ratsastus</em>, <em>Mentoring</em> / <em>Mentorointi</em>), small typos,
-                        abbreviations (<em>PM</em> / <em>Project management</em>) and <em>.js</em>{" "}
-                        variants. It doesn't know synonyms or translations.
+                        At the top of the Skills page, Talentloom suggests to Admins skills that
+                        look like one thing written differently. It recognises other spellings and
+                        punctuation (<em>Project-management</em>), singular and plural (
+                        <em>Workshop</em> / <em>Workshops</em>), the same word in another form (
+                        <em>Ratsastaminen</em> / <em>Ratsastus</em>, <em>Mentoring</em> /{" "}
+                        <em>Mentorointi</em>), small typos, abbreviations (<em>PM</em> /{" "}
+                        <em>Project management</em>) and <em>.js</em> variants. It doesn't know
+                        synonyms or translations.
                       </>
                     ),
                   },
@@ -1221,8 +1237,9 @@ function Docs() {
                         choose <strong>Where we are</strong> or <strong>Where we're heading</strong>
                         , then drag the team from the list onto the map or click any spot on it;
                         drag a dot to move it. A dot can sit anywhere within its square, and an
-                        arrow joins where the team is to where it's heading. Anyone in the
-                        organisation can place any team. It's based on the Org Topologies™ model
+                        arrow joins where the team is to where it's heading. A team is placed by its
+                        own members and by Admins; everyone else sees the map and can pick a team to
+                        see where it is. It's based on the Org Topologies™ model
                         (orgtopologies.com).
                       </>
                     ),
@@ -1267,8 +1284,8 @@ function Docs() {
                     icon: KeyRound,
                     text: (
                       <>
-                        Someone opens <strong>Settings → Connected organisations</strong> and
-                        selects <strong>Create a connection code</strong>. Someone in the other
+                        An Admin opens <strong>Settings → Connected organisations</strong> and
+                        selects <strong>Create a connection code</strong>. An Admin of the other
                         organisation enters it under <strong>Connect with a code</strong>. A code
                         works once, for 7 days.
                       </>
@@ -1288,7 +1305,7 @@ function Docs() {
                     icon: Trash2,
                     text: (
                       <>
-                        Anyone can <strong>disconnect</strong> their organisation. It keeps a copy
+                        An Admin can <strong>disconnect</strong> their organisation. It keeps a copy
                         of the shared skill list, level names and its people's skills, and from then
                         on they're separate again.
                       </>
@@ -1891,7 +1908,8 @@ function Docs() {
                   icon: Building2,
                   text: (
                     <>
-                      The <strong>Organisation</strong> panel is where you rename the organisation,
+                      The <strong>Organisation</strong> panel, for Admins, is where you rename the
+                      organisation,
                       <a href="#skills-connect">connect organisations</a>, and delete the
                       organisation. People, invites and teams are managed on their own pages — see{" "}
                       <a href="#organisations">Organisations & people</a> and{" "}
@@ -1901,7 +1919,12 @@ function Docs() {
                 },
                 {
                   icon: Sparkles,
-                  text: <>Clear sample candidates and positions without affecting your own data.</>,
+                  text: (
+                    <>
+                      Admins can clear sample candidates and positions without affecting your own
+                      data.
+                    </>
+                  ),
                 },
                 {
                   icon: Clock3,
