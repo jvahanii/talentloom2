@@ -516,11 +516,11 @@ function Docs() {
                       records their own absences and skills. Skill levels are set only by an Admin
                       or the person's supervisor. Someone who supervises others — that follows the
                       active org chart, see <a href="#supervisors">Supervisors</a> — also sees the
-                      salaries, bonuses, absences, vacation days and career steps of everyone below
-                      them, all the way down, records their salaries, absences, skills and skill
-                      levels, and may open positions. Everyone sees colleagues' names, roles, teams,
-                      the org chart, who supervises whom, their skills with levels and when they are
-                      away (without the reason). Whoever creates an organisation is its first Admin.
+                      salaries, bonuses, vacation days and career steps of everyone below them, all
+                      the way down, records their salaries, absences, skills and skill levels, and
+                      may open positions. Everyone sees colleagues' names, roles, teams, the org
+                      chart, who supervises whom, their skills with levels and their absences with
+                      the kind and note. Whoever creates an organisation is its first Admin.
                     </>
                   ),
                 },
@@ -851,11 +851,11 @@ function Docs() {
           >
             <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
               <strong>Work and vacations</strong> in the side menu covers the organisation's working
-              time and everyone's absences. Everyone sees when colleagues are away; the kind of
-              absence, notes and vacation days only for themselves and, for supervisors, the people
-              below them. Admins set the working time, holidays and kinds of absence. Dates, month
-              and day names and the first day of the week follow your own browser's settings, for
-              example 20.11.2026 with Monday first in Finland.
+              time and everyone's absences. Everyone sees everyone's absences in full, with the kind
+              and note, and each person's working days; vacation balances only for themselves and,
+              for supervisors, the people below them. Admins set the working time, holidays and
+              kinds of absence. Dates, month and day names and the first day of the week follow your
+              own browser's settings, for example 20.11.2026 with Monday first in Finland.
             </p>
             <StepList
               steps={[

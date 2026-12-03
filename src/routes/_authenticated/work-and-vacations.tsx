@@ -1119,7 +1119,9 @@ function DayInspector({
                 const isSelected = selectedSet.has(personId);
                 const country = ctx.countryOf(personId);
                 const workDays = ctx.workDaysOf(personId);
-                const balance = isSelected ? ctx.balanceOf(personId) : null;
+                // Balances are the person's, their supervisors' and Admins' only.
+                const balance =
+                  isSelected && ctx.canSeePerson(personId) ? ctx.balanceOf(personId) : null;
                 const currentIds = new Set(items.map((a) => a.id));
                 const otherMonthAbsences = isSelected
                   ? allAbsences.filter(

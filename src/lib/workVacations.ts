@@ -133,9 +133,14 @@ export const personSettingsKey = (orgId: string | null) => ["work-person-setting
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
+/**
+ * Everyone's schedule (country, working days, hours), for the calendar. The
+ * vacation balance fields come back null for people the viewer may not see
+ * (only the person, their supervisors and Admins may).
+ */
 export async function fetchPersonSettings(orgId: string): Promise<PersonSettings[]> {
   const { data, error } = await db
-    .from("work_person_settings")
+    .from("work_person_settings_visible")
     .select(
       "person_id, country, work_days, hours_per_day, accrual_per_month, accrued_override, used_override",
     )
@@ -173,17 +178,17 @@ export type Absence = {
 };
 
 /**
- * The kind shown for a colleague's absence whose kind and note the viewer may
- * not see (only the person, their managers and Admins may).
+ * The kind shown for an absence whose kind the viewer may not see. Since
+ * migration 20261203090000 everyone sees every absence in full, so the view
+ * no longer hides any; kept for older rows and caches.
  */
 export const HIDDEN_KIND = "hidden";
 
 export const absencesKey = (orgId: string | null) => ["work-absences", orgId];
 
 /**
- * Everyone's absences in the organisation. Read from absences_visible, which
- * gives colleagues' dates but hides their kind and note unless the viewer is the
- * person, their manager or an Admin.
+ * Everyone's absences in the organisation, with kind and note: every member
+ * sees them all (absences_visible).
  */
 export async function fetchAbsences(orgId: string): Promise<Absence[]> {
   const { data, error } = await db
