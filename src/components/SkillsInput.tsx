@@ -183,11 +183,14 @@ export function SkillsInput({
   value,
   onChange,
   disabled,
+  levelsDisabled = false,
   placeholder = "Add a skill and press Enter",
 }: {
   value: Skill[];
   onChange: (next: Skill[]) => void;
   disabled?: boolean;
+  /** Skills can be added and removed, but levels only shown (set by an Admin or supervisor). */
+  levelsDisabled?: boolean;
   placeholder?: string;
 }) {
   const [draft, setDraft] = useState("");
@@ -217,7 +220,8 @@ export function SkillsInput({
           {s.name}
           <select
             value={displayLevel(s.level, levelNames.length) ?? ""}
-            disabled={disabled}
+            disabled={disabled || levelsDisabled}
+            title={levelsDisabled ? "Levels are set by an Admin or your supervisor" : undefined}
             onChange={(e) =>
               setLevel(s.name, e.target.value ? (Number(e.target.value) as SkillLevel) : null)
             }

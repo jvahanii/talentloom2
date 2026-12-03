@@ -770,6 +770,7 @@ function PeoplePage() {
                       onChange={(next) => saveSkills(p, next)}
                       placeholder="Add a skill"
                       disabled={!(p.isSelf || access.canManage(p.userId))}
+                      levelsDisabled={!access.canManage(p.userId)}
                     />
                   </div>
                   <div className="min-w-0">

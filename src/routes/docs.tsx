@@ -513,11 +513,12 @@ function Docs() {
                       Everyone is a <strong>User</strong> or an <strong>Admin</strong>. An Admin
                       sees and manages everything: people and their roles, positions and candidates,
                       salaries, org charts, teams and settings. A User sees their own records, and
-                      records their own absences and skills. Someone who supervises others — that
-                      follows the active org chart, see <a href="#supervisors">Supervisors</a> —
-                      also sees the salaries, bonuses, absences, vacation days and career steps of
-                      everyone below them, all the way down, records their salaries, absences and
-                      skills, and may open positions. Everyone sees colleagues' names, roles, teams,
+                      records their own absences and skills. Skill levels are set only by an Admin
+                      or the person's supervisor. Someone who supervises others — that follows the
+                      active org chart, see <a href="#supervisors">Supervisors</a> — also sees the
+                      salaries, bonuses, absences, vacation days and career steps of everyone below
+                      them, all the way down, records their salaries, absences, skills and skill
+                      levels, and may open positions. Everyone sees colleagues' names, roles, teams,
                       the org chart, who supervises whom, their skills with levels and when they are
                       away (without the reason). Whoever creates an organisation is its first Admin.
                     </>

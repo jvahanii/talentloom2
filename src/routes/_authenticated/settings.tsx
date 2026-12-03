@@ -130,10 +130,15 @@ function Settings() {
               </span>
               {levelOrg ? (
                 <>
-                  <SkillsInput value={form.skills} onChange={(skills) => patch({ skills })} />
+                  <SkillsInput
+                    value={form.skills}
+                    onChange={(skills) => patch({ skills })}
+                    levelsDisabled={!isAdmin}
+                  />
                   <span className="mt-1 block text-xs text-muted-foreground">
                     Each organisation keeps its own skills and levels. To set them for another
                     organisation, switch to it from the menu at the top right.
+                    {!isAdmin && " Levels are set by an Admin or your supervisor."}
                   </span>
                 </>
               ) : (

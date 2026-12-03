@@ -87,7 +87,10 @@ function SkillsPage() {
   // them, Admins everyone's. The organisation's skill list, strategic skills,
   // merging and level names are Admins'.
   const access = useAccess();
+  // People add and remove their own skills; levels are set by an Admin or the
+  // person's supervisor.
   const canEditSkills = (userId: string) => userId === access.me || access.canManage(userId);
+  const canSetLevel = (userId: string) => access.canManage(userId);
   // Everyone sees everyone's skills and levels; my reporting line stands out.
   const myLine = useMyReportingLine();
   const personForNew = newPerson || (access.isAdmin ? "" : (access.me ?? ""));
@@ -422,7 +425,8 @@ function SkillsPage() {
                 if (await addToList(name)) setNewSkill("");
                 return;
               }
-              if (await addSkill(personForNew, name, toLevel(newLevel))) {
+              const level = canSetLevel(personForNew) ? toLevel(newLevel) : null;
+              if (await addSkill(personForNew, name, level)) {
                 setNewSkill("");
                 setNewLevel("");
               }
@@ -452,8 +456,14 @@ function SkillsPage() {
             </select>
             <select
               className={selectCls}
-              value={newLevel}
+              value={personForNew && !canSetLevel(personForNew) ? "" : newLevel}
               onChange={(e) => setNewLevel(e.target.value)}
+              disabled={!!personForNew && !canSetLevel(personForNew)}
+              title={
+                personForNew && !canSetLevel(personForNew)
+                  ? "Levels are set by an Admin or your supervisor"
+                  : undefined
+              }
               aria-label="Level"
             >
               <option value="">No level</option>
@@ -674,20 +684,36 @@ function SkillsPage() {
                           )
                         ) : (
                           <span className="flex shrink-0 items-center gap-1">
-                            <select
-                              className={`rounded-full border-0 px-2.5 py-0.5 text-xs font-medium ${skillLevelColor(p.level, levelNames.length)}`}
-                              value={displayLevel(p.level, levelNames.length) ?? ""}
-                              disabled={busy}
-                              onChange={(e) => setLevel(p.userId, g.name, toLevel(e.target.value))}
-                              aria-label={`${p.label} level in ${g.name}`}
-                            >
-                              <option value="">no level</option>
-                              {skillLevelValues(levelNames).map((l) => (
-                                <option key={l} value={l}>
-                                  {skillLevelLabel(l, levelNames)}
-                                </option>
-                              ))}
-                            </select>
+                            {!canSetLevel(p.userId) ? (
+                              p.level != null && (
+                                <span
+                                  className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${skillLevelColor(p.level, levelNames.length)}`}
+                                  title="Levels are set by an Admin or your supervisor"
+                                >
+                                  {skillLevelLabel(
+                                    displayLevel(p.level, levelNames.length)!,
+                                    levelNames,
+                                  )}
+                                </span>
+                              )
+                            ) : (
+                              <select
+                                className={`rounded-full border-0 px-2.5 py-0.5 text-xs font-medium ${skillLevelColor(p.level, levelNames.length)}`}
+                                value={displayLevel(p.level, levelNames.length) ?? ""}
+                                disabled={busy}
+                                onChange={(e) =>
+                                  setLevel(p.userId, g.name, toLevel(e.target.value))
+                                }
+                                aria-label={`${p.label} level in ${g.name}`}
+                              >
+                                <option value="">no level</option>
+                                {skillLevelValues(levelNames).map((l) => (
+                                  <option key={l} value={l}>
+                                    {skillLevelLabel(l, levelNames)}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
                             <button
                               type="button"
                               disabled={busy}

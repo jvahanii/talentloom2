@@ -167,7 +167,11 @@ export const updatePersonName = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Replaces a member's skills and levels: your own, or as an Admin or their supervisor. */
+/**
+ * Replaces a member's skills and levels: your own, or as an Admin or their
+ * supervisor. Levels are set only by an Admin or the person's supervisor: on
+ * your own list you add and remove skills, and their levels stay as they are.
+ */
 export const updatePersonSkills = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { orgId: string; userId: string; skills: Skill[] }) =>
@@ -219,6 +223,17 @@ export const updatePersonSkills = createServerFn({ method: "POST" })
       ),
     );
     const rows = writeSkills(data.skills);
+    const { data: mayLevel, error: lError } = await (context.supabase as Loose).rpc(
+      "can_manage_person",
+      { _org: data.orgId, _me: context.userId, _person: data.userId },
+    );
+    if (lError) throw new Error(lError.message);
+    if (mayLevel !== true)
+      for (const r of rows) {
+        const was = current.get(r.skill.toLowerCase());
+        if ((r.level ?? null) !== (was?.level ?? null))
+          throw new Error("Only an Admin or your supervisor can set skill levels");
+      }
     const wanted = new Set(rows.map((r) => r.skill.toLowerCase()));
     const gone = [...current.values()].filter((r) => !wanted.has(r.skill.toLowerCase()));
     if (gone.length) {
