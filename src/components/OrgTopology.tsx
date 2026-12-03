@@ -2,6 +2,7 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { getMyProfileId } from "@/lib/auth";
+import { useAccess } from "@/lib/access";
 import { fetchTeams, teamsKey, type Team } from "@/lib/teams";
 import {
   cellOf,
@@ -74,6 +75,7 @@ const where = (s: Spot | null) => {
 
 export function OrgTopology({ orgId }: { orgId: string }) {
   const qc = useQueryClient();
+  const access = useAccess();
   const me = useQuery({ queryKey: ["topology-me"], queryFn: () => getMyProfileId() });
   const teams = useQuery({ queryKey: teamsKey(orgId), queryFn: () => fetchTeams(orgId) });
   const placements = useQuery({
@@ -109,7 +111,12 @@ export function OrgTopology({ orgId }: { orgId: string }) {
   };
   const placeOf = (id: string): TeamPlacement =>
     placements.data?.find((p) => p.teamId === id) ?? { teamId: id, now: null, target: null };
-  const chosen = list.find((t) => t.id === selected) ?? null;
+  // A team is placed by its own members and by Admins (as the database allows).
+  const myId = access.me ?? me.data ?? null;
+  const canPlace = (t: Team) => access.isAdmin || (!!myId && t.members.includes(myId));
+  const placeableCount = list.filter(canPlace).length;
+  const chosenTeam = list.find((t) => t.id === selected) ?? null;
+  const chosen = chosenTeam && canPlace(chosenTeam) ? chosenTeam : null;
 
   /** The spot under a pointer, or null when it's outside the map. */
   const spotAt = (clientX: number, clientY: number, clampToMap = false): Spot | null => {
@@ -168,7 +175,7 @@ export function OrgTopology({ orgId }: { orgId: string }) {
   const startDrag = (e: ReactPointerEvent, m: Marker) => {
     e.stopPropagation();
     setSelected(m.team.id);
-    if (busy) return;
+    if (busy || !canPlace(m.team)) return;
     svgRef.current?.setPointerCapture(e.pointerId);
     const p = placeOf(m.team.id);
     const spot = (m.kind === "now" ? p.now : p.target) ?? { x: 2, y: 2 };
@@ -202,6 +209,10 @@ export function OrgTopology({ orgId }: { orgId: string }) {
           Teams place themselves by the scope of their skills mandate and of their work mandate:
           where they are now, and where they're heading. Drag a team from the list onto the map, or
           pick it and click a spot; drag a dot to move it.
+          {!access.isAdmin &&
+            (placeableCount
+              ? " You can place the teams you're in; the others are placed by their members."
+              : " Teams are placed by their own members and Admins; you're not in a team yet.")}
         </p>
       </div>
 
@@ -379,10 +390,12 @@ export function OrgTopology({ orgId }: { orgId: string }) {
               return (
                 <g
                   key={`${m.team.id}-${m.kind}`}
-                  className="cursor-grab active:cursor-grabbing"
+                  className={
+                    canPlace(m.team) ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"
+                  }
                   onPointerDown={(e) => startDrag(e, m)}
                 >
-                  <title>{`${m.team.name}: ${m.kind === "now" ? "now" : "heading"} — drag to move`}</title>
+                  <title>{`${m.team.name}: ${m.kind === "now" ? "now" : "heading"}${canPlace(m.team) ? " — drag to move" : ""}`}</title>
                   {isChosen && (
                     <circle
                       cx={m.x}
@@ -444,12 +457,13 @@ export function OrgTopology({ orgId }: { orgId: string }) {
               {list.map((t) => {
                 const p = placeOf(t.id);
                 const on = t.id === selected;
+                const mine = canPlace(t);
                 return (
                   <li
                     key={t.id}
-                    className="cursor-grab active:cursor-grabbing"
+                    className={mine ? "cursor-grab active:cursor-grabbing" : ""}
                     onPointerDown={(e) => {
-                      if (e.button !== 0) return;
+                      if (e.button !== 0 || !mine) return;
                       // On touch, only the badge drags, so the list still scrolls.
                       if (
                         e.pointerType !== "mouse" &&
@@ -504,7 +518,11 @@ export function OrgTopology({ orgId }: { orgId: string }) {
                       className={`w-full rounded-xl border-2 p-2 text-left text-sm ${
                         on ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"
                       }`}
-                      title="Drag onto the map, or click to pick"
+                      title={
+                        mine
+                          ? "Drag onto the map, or click to pick"
+                          : "Placed by the team's members and Admins"
+                      }
                     >
                       <span className="flex items-center gap-2 font-medium">
                         <span
@@ -524,22 +542,28 @@ export function OrgTopology({ orgId }: { orgId: string }) {
                     </button>
                     {on && (
                       <div className="mt-1 flex flex-wrap items-center gap-2 px-1 text-xs">
-                        <>
+                        {!mine ? (
                           <span className="text-muted-foreground">
-                            Click the map to set{" "}
-                            {placing === "now" ? "where you are" : "where you're heading"}.
+                            Only the team's own members and Admins can place {t.name}.
                           </span>
-                          {(p.now || p.target) && (
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => save(t, null, null)}
-                              className="font-medium text-destructive underline-offset-4 hover:underline"
-                            >
-                              Take off the map
-                            </button>
-                          )}
-                        </>
+                        ) : (
+                          <>
+                            <span className="text-muted-foreground">
+                              Click the map to set{" "}
+                              {placing === "now" ? "where you are" : "where you're heading"}.
+                            </span>
+                            {(p.now || p.target) && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => save(t, null, null)}
+                                className="font-medium text-destructive underline-offset-4 hover:underline"
+                              >
+                                Take off the map
+                              </button>
+                            )}
+                          </>
+                        )}
                       </div>
                     )}
                   </li>
