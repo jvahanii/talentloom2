@@ -4184,11 +4184,14 @@ function AlsoUnder({ names }: { names: string[] }) {
   if (!names.length) return null;
   return (
     <span
-      className="flex max-w-full items-center gap-1 text-[10px] font-normal text-muted-foreground"
+      className="flex max-w-full items-start gap-1 text-left text-[10px] font-normal text-muted-foreground"
       title={`Also supervised by ${names.join(", ")}: added by hand on the Supervisors tab`}
     >
-      <Hand className="h-3 w-3 shrink-0" />
-      <span className="truncate">also under {names.join(", ")}</span>
+      <Hand className="mt-px h-3 w-3 shrink-0" />
+      {/* Every name in full: the text wraps instead of being cut. */}
+      <span className="min-w-0 whitespace-normal break-words">
+        also under {names.join(", ")}
+      </span>
     </span>
   );
 }
