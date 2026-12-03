@@ -2,8 +2,9 @@
  * A person's skills and levels are kept per organisation in `org_member_skills`
  * (in the person's order), so someone in several organisations sets their
  * skills separately in each. (`profiles.skills`, `profiles.skill_levels` and
- * `org_skill_levels` are no longer read; they hold the data from before the
- * split, which was copied to every organisation the person was in.)
+ * `org_skill_levels` are no longer read. The data from before the split was
+ * copied to every organisation the person was in; the profile columns were
+ * emptied on 2026-12-03 so colleagues can't read levels through them.)
  *
  * Levels are just numbers. Each organisation decides how many it uses (2–7)
  * and what they're called, in `organizations.skill_level_names` (null means the
