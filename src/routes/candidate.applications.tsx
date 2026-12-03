@@ -124,7 +124,7 @@ function CandidatePortalPage() {
               <p className="mt-3 text-sm text-muted-foreground">
                 No applications yet.{" "}
                 <Link to="/apply" className="text-teal-700 hover:underline">
-                  Explore open roles
+                  Explore open positions
                 </Link>{" "}
                 and make your next move.
               </p>

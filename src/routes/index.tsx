@@ -178,8 +178,8 @@ function Landing() {
             <ToolItem
               n="04"
               title="Find a job"
-              text="Looking for work? Find open roles, apply in minutes, and keep track of your applications."
-              link={{ to: "/apply", label: "Explore open roles" }}
+              text="Looking for work? Find open positions, apply in minutes, and keep track of your applications."
+              link={{ to: "/apply", label: "Explore open positions" }}
             />
           </ol>
 
@@ -598,7 +598,7 @@ function HiringSection({
               <ArrowRight className="h-3.5 w-3.5" aria-hidden />
             </Link>
             <Link to="/apply" className={TEXT_LINK}>
-              Explore open roles
+              Explore open positions
               <ArrowRight className="h-3.5 w-3.5" aria-hidden />
             </Link>
           </div>

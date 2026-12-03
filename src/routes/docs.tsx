@@ -68,7 +68,7 @@ export const Route = createFileRoute("/docs")({
       {
         name: "description",
         content:
-          "Learn how to find roles, run your hiring organisation, organise and pay your people, and follow them over time with Talentloom Pulse surveys.",
+          "Learn how to find positions, run your hiring organisation, organise and pay your people, and follow them over time with Talentloom Pulse surveys.",
       },
     ],
   }),
@@ -208,8 +208,8 @@ function Docs() {
             Talentloom <span className="text-duotone">user guide</span>
           </h1>
           <p className="mx-auto mt-3 max-w-md text-muted-foreground">
-            Everything you need to find a role, run a clear hiring process, organise and pay your
-            people, or follow how they feel over time with Pulse — explained step by step.
+            Everything you need to find a position, run a clear hiring process, organise and pay
+            your people, or follow how they feel over time with Pulse — explained step by step.
           </p>
           <nav aria-label="Contents" className="mt-6 flex flex-wrap justify-center gap-2">
             {CONTENTS.map((c) => (
@@ -268,7 +268,7 @@ function Docs() {
                     <>
                       After signing in you land where you belong: the organisation you last used, if
                       you're in one; otherwise your surveys, if you have any; otherwise the job
-                      board to explore open roles. Brand-new accounts are first asked whether
+                      board to explore open positions. Brand-new accounts are first asked whether
                       they're a recruiter or a candidate.
                     </>
                   ),
@@ -291,7 +291,7 @@ function Docs() {
             id="candidates"
             icon={Search}
             title="For candidates"
-            blurb="From browsing to landing the role."
+            blurb="From browsing to landing the position."
           >
             <StepList
               steps={[
@@ -299,11 +299,11 @@ function Docs() {
                   icon: Search,
                   text: (
                     <>
-                      Select <strong>Explore open roles</strong> to browse the job board: positions
-                      posted on Talentloom and job ads imported every morning from public lists.
-                      Every matching role is listed, with a count above the list, and each card
-                      shows the day it was added. An imported ad opens the original ad on its own
-                      site.
+                      Select <strong>Explore open positions</strong> to browse the job board:
+                      positions posted on Talentloom and job ads imported every morning from public
+                      lists. Every matching position is listed, with a count above the list, and
+                      each card shows the day it was added. An imported ad opens the original ad on
+                      its own site.
                     </>
                   ),
                 },
@@ -312,7 +312,7 @@ function Docs() {
                   text: (
                     <>
                       Search by title, department or company. Separate several titles with commas —{" "}
-                      <em>designer, product manager</em> shows roles matching either. Words in{" "}
+                      <em>designer, product manager</em> shows positions matching either. Words in{" "}
                       <strong>Exclude</strong>, such as <em>senior, intern</em>, hide every ad that
                       contains them, and the count says how many were hidden. Filter by company and
                       sort by newest, rating, deadline or company.
@@ -323,8 +323,8 @@ function Docs() {
                   icon: History,
                   text: (
                     <>
-                      <strong>Active</strong> shows open roles, <strong>Past</strong> closed ones
-                      (deadline passed, or no longer listed), and <strong>All</strong> both.
+                      <strong>Active</strong> shows open positions, <strong>Past</strong> closed
+                      ones (deadline passed, or no longer listed), and <strong>All</strong> both.
                     </>
                   ),
                 },
@@ -362,7 +362,7 @@ function Docs() {
                       Rate positions with the stars. Signed out, your rating is kept in this browser
                       for an hour and saved to your account when you select <strong>Sign in</strong>
                       . Signed in, sort by your ratings, see them under <strong>Rated</strong>, and
-                      discard roles you're not interested in (they move to{" "}
+                      discard positions you're not interested in (they move to{" "}
                       <strong>Discarded</strong>). Your search, exclusions and filters are
                       remembered.
                     </>
