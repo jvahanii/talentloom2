@@ -3947,10 +3947,10 @@ function BoxCard({ n, view }: { n: ChartNode; view: View }) {
               <p className="text-xs text-muted-foreground">No members yet</p>
             ) : (
               // Not ul/li: the chart's tree lines are drawn on every list inside it.
-              // Every member is listed; a long list scrolls inside the box.
+              // Every member is listed; the box grows as tall as they need.
               <div
                 role="list"
-                className="flex max-h-72 flex-wrap justify-center gap-1 overflow-y-auto overflow-x-hidden overscroll-contain print:max-h-none print:overflow-visible"
+                className="flex flex-wrap justify-center gap-1 overflow-hidden print:overflow-visible"
                 aria-label={`Members of ${n.role}`}
               >
                 {shown.map((m) => (
