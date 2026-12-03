@@ -361,19 +361,20 @@ function SkillsPage() {
         </p>
       </div>
 
-      <Tabs value={tab} onValueChange={chooseTab}>
+      {/* Naming the skill levels is an organisation setting: only Admins see the tab. */}
+      <Tabs value={tab === "levels" && !access.isAdmin ? "skills" : tab} onValueChange={chooseTab}>
         <TabsList className="flex-wrap">
           <TabsTrigger value="skills">Skills ({groups.length})</TabsTrigger>
-          <TabsTrigger value="levels">Levels</TabsTrigger>
+          {access.isAdmin && <TabsTrigger value="levels">Levels</TabsTrigger>}
           <TabsTrigger value="development">Development</TabsTrigger>
           <TabsTrigger value="topology">Org topology map</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="levels">
-          <fieldset disabled={!access.isAdmin} className="min-w-0">
+        {access.isAdmin && (
+          <TabsContent value="levels">
             <SkillLevelsPanel orgId={orgId} />
-          </fieldset>
-        </TabsContent>
+          </TabsContent>
+        )}
 
         <TabsContent value="topology">
           <OrgTopology orgId={orgId} />

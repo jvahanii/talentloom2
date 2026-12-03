@@ -987,11 +987,11 @@ function Docs() {
                     icon: Settings2,
                     text: (
                       <>
-                        Anyone in the organisation can choose how many levels it uses — from 2 to 7
-                        — and what they're called on the <strong>Levels</strong> tab of the Skills
-                        page, for example in Finnish, or reset them. If the organisation lowers the
-                        number of levels, anyone above it shows at the highest level until it's
-                        raised again.
+                        Admins choose how many levels the organisation uses — from 2 to 7 — and what
+                        they're called on the <strong>Levels</strong> tab of the Skills page, for
+                        example in Finnish, or reset them; the tab shows only to Admins. If the
+                        organisation lowers the number of levels, anyone above it shows at the
+                        highest level until it's raised again.
                       </>
                     ),
                   },
@@ -1036,8 +1036,9 @@ function Docs() {
                       <>
                         The <strong>Skills</strong> page in the side menu has a card for every skill
                         in the organisation, with who has it and at what level, most widely held
-                        first. Search finds both skills and people. The page has four tabs —{" "}
-                        <strong>Skills</strong>, <a href="#skills-levels">Levels</a>,{" "}
+                        first. Search finds both skills and people. The page has four tabs (Levels
+                        for Admins only) — <strong>Skills</strong>,{" "}
+                        <a href="#skills-levels">Levels</a>,{" "}
                         <a href="#skills-development">Development</a> and the{" "}
                         <a href="#skills-topology">Org topology map</a> — and opens on the one you
                         used last.
