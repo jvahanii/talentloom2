@@ -313,6 +313,10 @@ type View = {
   flash: string | null;
   /** Whether salary costs are shown on the chart. */
   showCosts: boolean;
+  /** Whether unit and company totals are shown (Admins: they see everyone's pay). */
+  showTotals: boolean;
+  /** Someone whose details I may change: the People page opens on them. */
+  canEditPerson: (personId: string | null) => boolean;
   /** Monthly & annual salary for one employee (by People user_id), or null if unset. */
   personCost: (personId: string | null) => CurrencyCost | null;
   /** On a past or planned chart, for those who may change pay: plan someone's pay. */
@@ -341,7 +345,8 @@ const boxDomId = (key: string) => `org-box-${key}`;
 function OrgChartPage() {
   const qc = useQueryClient();
   const { orgId, orgs } = useOrg();
-  const { isAdmin } = useAccess();
+  const access = useAccess();
+  const { isAdmin, isSupervisor } = access;
   const orgName = orgs.find((o) => o.org_id === orgId)?.name ?? "your organisation";
   const [remembered, remember] = useRememberedChart(orgId);
 
@@ -488,8 +493,11 @@ function OrgChartPage() {
   );
   const showSalariesKey = orgId ? `talentloom:org-chart:show-salaries:${orgId}` : null;
   const [showCostsPref, setShowCosts] = useState(true);
-  // Salary costs add up everyone's pay, so only Admins see them.
-  const showCosts = showCostsPref && isAdmin;
+  // Admins see everyone's pay and the totals; a supervisor the pay of the people
+  // below them (the database gives them no one else's), without totals, which
+  // would leave out what they can't see.
+  const showCosts = showCostsPref && (isAdmin || isSupervisor);
+  const showTotals = showCosts && isAdmin;
   useEffect(() => {
     if (!showSalariesKey) return;
     try {
@@ -1518,6 +1526,8 @@ function OrgChartPage() {
     onOpen: isAdmin ? openBox : () => {},
     onAdd: isAdmin ? addBelow : () => {},
     showCosts,
+    showTotals,
+    canEditPerson: (id) => !!id && access.canManage(id),
     personCost,
     onEditPay: planning && isAdmin ? (id, name) => setPayPerson({ id, name }) : undefined,
     hasPlan: (id) => !!id && plans.some((p) => p.user_id === id),
@@ -1631,7 +1641,7 @@ function OrgChartPage() {
               </p>
             )}
             <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-              {chart && isAdmin && (
+              {chart && (isAdmin || isSupervisor) && (
                 <label
                   htmlFor="org-chart-show-salaries"
                   className="flex cursor-pointer select-none items-center gap-2 rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted/60"
@@ -1804,7 +1814,7 @@ function OrgChartPage() {
                           planning={planning}
                         />
                       )}
-                      {showCosts && (
+                      {showTotals && (
                         <CompanyCostsBanner
                           orgName={orgName}
                           companyCost={companyCost}
@@ -3414,7 +3424,7 @@ function OutlineList({ parentKey, view, depth }: { parentKey: string; view: View
         const notes = view.conflictsOf(n.id);
         const kidsHere =
           (view.kids.get(n.id) ?? []).length + (view.implied.get(n.id) ?? []).length > 0;
-        const unitCosts = unit && view.showCosts ? view.unitCost(n.id) : null;
+        const unitCosts = unit && view.showTotals ? view.unitCost(n.id) : null;
         const headCost = view.showCosts ? view.personCost(n.person_id) : null;
         const unitMembers = unit ? view.membersOf(n.id) : [];
         return row(
@@ -3700,7 +3710,7 @@ function BoxCard({ n, view }: { n: ChartNode; view: View }) {
   const dimmed = finding && !view.found.has(n.id) && !view.foundChain.has(n.id);
   const headCost = view.showCosts ? view.personCost(n.person_id) : null;
   const headPreviewDelta = view.showCosts ? view.personPreviewDelta(n.person_id) : null;
-  const unitCosts = unit && view.showCosts ? view.unitCost(n.id) : null;
+  const unitCosts = unit && view.showTotals ? view.unitCost(n.id) : null;
 
   return (
     <div
@@ -3877,7 +3887,11 @@ function BoxCard({ n, view }: { n: ChartNode; view: View }) {
               title={n.person_id ? "From People" : undefined}
             >
               {n.person_id ? (
-                <Link2 className="h-3 w-3 shrink-0 text-primary" />
+                <PersonLink
+                  personId={n.person_id}
+                  name={view.nameOf(n) ?? ""}
+                  canEdit={view.canEditPerson(n.person_id)}
+                />
               ) : (
                 <UserRound className="h-3 w-3 shrink-0" />
               )}
@@ -3936,7 +3950,7 @@ function BoxCard({ n, view }: { n: ChartNode; view: View }) {
               // Every member is listed; a long list scrolls inside the box.
               <div
                 role="list"
-                className="flex max-h-72 flex-wrap justify-center gap-1 overflow-y-auto overscroll-contain print:max-h-none print:overflow-visible"
+                className="flex max-h-72 flex-wrap justify-center gap-1 overflow-y-auto overflow-x-hidden overscroll-contain print:max-h-none print:overflow-visible"
                 aria-label={`Members of ${n.role}`}
               >
                 {shown.map((m) => (
@@ -3951,6 +3965,7 @@ function BoxCard({ n, view }: { n: ChartNode; view: View }) {
                     onRemove={() => view.onRemoveMember(m, n)}
                     planned={view.hasPlan(m.person_id)}
                     alsoUnder={view.alsoUnder(m.person_id)}
+                    canEdit={view.canEditPerson(m.person_id)}
                     onEditPay={
                       view.onEditPay && m.person_id
                         ? () => view.onEditPay!(m.person_id!, view.memberName(m))
@@ -4135,6 +4150,35 @@ function RemoveButton({ label, onClick }: { label: string; onClick: () => void }
 }
 
 /** Someone in a unit's box; drag them onto another unit to move them there. */
+/**
+ * The link icon of someone from People. For someone whose details I may change
+ * (my reports; everyone for an Admin) it opens them on the People page.
+ */
+function PersonLink({
+  personId,
+  name,
+  canEdit,
+  className = "",
+}: {
+  personId: string;
+  name: string;
+  canEdit: boolean;
+  className?: string;
+}) {
+  if (!canEdit) return <Link2 className="h-3 w-3 shrink-0 text-primary" />;
+  return (
+    <Link
+      to="/people"
+      search={{ person: personId }}
+      title={`Open ${name} on People to change their details`}
+      aria-label={`Open ${name} on People`}
+      className={"shrink-0 rounded text-primary hover:text-primary/70 " + className}
+    >
+      <Link2 className="h-3 w-3" />
+    </Link>
+  );
+}
+
 /** Supervisors someone has that were added by hand, beside those the chart makes. */
 function AlsoUnder({ names }: { names: string[] }) {
   if (!names.length) return null;
@@ -4159,6 +4203,7 @@ function MemberChip({
   onRemove,
   planned = false,
   alsoUnder = [],
+  canEdit = false,
   onEditPay,
 }: {
   m: ChartMember;
@@ -4172,6 +4217,8 @@ function MemberChip({
   planned?: boolean;
   /** Supervisors added by hand, by name. */
   alsoUnder?: string[];
+  /** Whether I may change this person's details: the link icon opens them on People. */
+  canEdit?: boolean;
   /** On a past or planned chart: plan this person's pay. */
   onEditPay?: () => void;
 }) {
@@ -4205,6 +4252,14 @@ function MemberChip({
         (drag.isDragging ? " opacity-40" : "")
       }
     >
+      {m.person_id && canEdit && (
+        <PersonLink
+          personId={m.person_id}
+          name={name}
+          canEdit
+          className={cost || tall ? "mr-1 self-start mt-0.5" : "ml-1.5"}
+        />
+      )}
       <button
         type="button"
         {...drag.listeners}
@@ -4218,7 +4273,7 @@ function MemberChip({
         }
       >
         <span className="flex max-w-full items-center gap-1">
-          {m.person_id && <Link2 className="h-3 w-3 shrink-0 text-primary" />}
+          {m.person_id && !canEdit && <Link2 className="h-3 w-3 shrink-0 text-primary" />}
           <span className="truncate font-medium text-foreground">{name}</span>
         </span>
         <AlsoUnder names={alsoUnder} />

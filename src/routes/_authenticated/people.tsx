@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Copy, History, Link2, Mail, Plus, Trash2, UserPlus, X } from "lucide-react";
@@ -45,6 +45,9 @@ import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/_authenticated/people")({
   head: () => ({ meta: [{ title: "People — Talentloom" }] }),
+  // ?person=<id> shows just that person, e.g. from their link on the org chart.
+  validateSearch: (search: Record<string, unknown>): { person?: string } =>
+    typeof search.person === "string" && search.person ? { person: search.person } : {},
   component: PeoplePage,
 });
 
@@ -93,6 +96,7 @@ const cellLabel = "mb-1 text-xs font-semibold text-muted-foreground lg:hidden";
 
 function PeoplePage() {
   const qc = useQueryClient();
+  const { person: onlyPerson } = Route.useSearch();
   const { orgId, orgs, refresh } = useOrg();
   // Admins add, remove and give roles; everyone edits their own name and skills,
   // supervisors also the skills and salaries of the people below them.
@@ -594,6 +598,19 @@ function PeoplePage() {
         </div>
       )}
 
+      {onlyPerson && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/40 bg-primary/5 px-3 py-2 text-sm">
+          Showing{" "}
+          <strong>
+            {(people.data ?? []).find((p) => p.userId === onlyPerson)?.name ?? "one person"}
+          </strong>{" "}
+          only.
+          <Link to="/people" search={{}} className="font-medium text-primary underline">
+            Show everyone
+          </Link>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
         <Input
           value={filter}
@@ -637,6 +654,7 @@ function PeoplePage() {
         <ul className="divide-y divide-border">
           {people.isLoading && <li className="p-3 text-sm">Loading…</li>}
           {(people.data ?? [])
+            .filter((p) => !onlyPerson || p.userId === onlyPerson)
             .filter((p) => {
               const q = filter.trim().toLowerCase();
               if (!q) return true;

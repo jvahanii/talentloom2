@@ -687,7 +687,10 @@ function Docs() {
                         Turn on <strong>Show salaries</strong> to see salary costs a month and a
                         year: for the whole company, for each unit, and for each unit together with
                         the units within it. Someone in several units is counted once. Salaries come
-                        from <a href="#salaries">People</a>.
+                        from <a href="#salaries">People</a>. Admins see everyone's pay and the
+                        totals; a supervisor sees the pay of the people below them, without totals.
+                        The link icon by the name of someone whose details you may change opens them
+                        on the People page.
                       </>
                     ),
                   },
