@@ -121,9 +121,9 @@ export async function fetchSkillHistory(
 
 /**
  * Skills in the organisation's space by person; pass ids to fetch only those
- * people. Read from member_skills_visible: everyone sees colleagues' skills, but
- * a level only for themselves, the people they manage and as an Admin (null
- * otherwise, like a skill with no level).
+ * people. Read from member_skills_visible: everyone in the skill space sees
+ * everyone's skills and levels (changing them is for yourself, your reporting
+ * line's supervisors and Admins).
  */
 export async function fetchMemberSkills(
   orgId: string,

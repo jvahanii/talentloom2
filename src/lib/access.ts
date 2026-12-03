@@ -27,7 +27,7 @@ export type Access = {
   canOpenPositions: boolean;
   /** Records of this person (salary, absences, work settings) may be changed by me. */
   canManage: (userId: string) => boolean;
-  /** This person's personal records (salary, absence reasons, skill levels) are visible to me. */
+  /** This person's personal records (salary, absence reasons) are visible to me. */
   canSee: (userId: string) => boolean;
   /** Still finding out (role or supervisors). */
   loading: boolean;
@@ -58,5 +58,32 @@ export function useAccess(): Access {
     canManage,
     canSee: (userId: string) => userId === me || canManage(userId),
     loading: orgLoading || (!isAdmin && !!role && supervisors.isLoading),
+  };
+}
+
+/** How someone's row marks a person in my reporting line, the same on every page. */
+export const REPORT_ROW = "border-l-4 border-l-sky-500 bg-sky-50 dark:bg-sky-950/40";
+
+/**
+ * My reporting line, whatever my role (an Admin's too): who reports to me
+ * directly, and everyone below me. `rank` is 2 for a direct report, 1 for
+ * someone further down, 0 otherwise.
+ */
+export function useMyReportingLine() {
+  const { orgId } = useOrg();
+  const { user } = useSession();
+  const me = user?.id ?? null;
+  const supervisors = useQuery({
+    queryKey: supervisorsKey(orgId),
+    queryFn: () => fetchSupervisors(orgId as string),
+    enabled: !!orgId,
+  });
+  const edges = supervisors.data ?? [];
+  const direct = new Set(edges.filter((e) => e.supervisor_id === me).map((e) => e.person_id));
+  const all = me ? reportsBelow(edges, me) : new Set<string>();
+  return {
+    direct,
+    all,
+    rank: (userId: string) => (direct.has(userId) ? 2 : all.has(userId) ? 1 : 0),
   };
 }

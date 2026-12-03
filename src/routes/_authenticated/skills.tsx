@@ -23,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/app-client";
 import { useOrg } from "@/lib/org";
-import { useAccess } from "@/lib/access";
+import { REPORT_ROW, useAccess, useMyReportingLine } from "@/lib/access";
 import {
   skillLevelLabel,
   skillLevelColor,
@@ -88,6 +88,8 @@ function SkillsPage() {
   // merging and level names are Admins'.
   const access = useAccess();
   const canEditSkills = (userId: string) => userId === access.me || access.canManage(userId);
+  // Everyone sees everyone's skills and levels; my reporting line stands out.
+  const myLine = useMyReportingLine();
   const personForNew = newPerson || (access.isAdmin ? "" : (access.me ?? ""));
   const [newLevel, setNewLevel] = useState("");
   const [addTo, setAddTo] = useState<Record<string, { person: string; level: string }>>({});
@@ -383,12 +385,10 @@ function SkillsPage() {
         <TabsContent value="development">
           <SkillDevelopment
             orgId={orgId}
-            people={(people.data ?? [])
-              .filter((p) => access.canSee(p.userId))
-              .map((p) => ({
-                userId: p.userId,
-                label: p.name || p.email || "Unnamed",
-              }))}
+            people={(people.data ?? []).map((p) => ({
+              userId: p.userId,
+              label: p.name || p.email || "Unnamed",
+            }))}
             levelNames={levelNames}
           />
         </TabsContent>
@@ -488,6 +488,13 @@ function SkillsPage() {
               <Star className={`h-4 w-4 ${strategicOnly ? "fill-current" : ""}`} />
               Strategic only{strategicCount ? ` (${strategicCount})` : ""}
             </button>
+            {myLine.all.size > 0 && (
+              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span className={"h-3 w-3 rounded-sm " + REPORT_ROW} />
+                Your reports ({myLine.direct.size} direct
+                {myLine.all.size > myLine.direct.size && `, ${myLine.all.size} in all`})
+              </span>
+            )}
           </div>
 
           {people.isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
@@ -571,6 +578,7 @@ function SkillsPage() {
                       (dragging?.skill === g.name && dragging.userId !== p.userId) ||
                       (picked?.skill === g.name && picked.userId !== p.userId);
                     const together = groupOf(learningGroups, g.name, p.userId);
+                    const rank = myLine.rank(p.userId);
                     return (
                       <li
                         key={p.userId}
@@ -607,7 +615,14 @@ function SkillsPage() {
                               : canDrop
                                 ? "hover:bg-primary/10"
                                 : ""
-                        }`}
+                        }${rank ? ` ${REPORT_ROW} rounded-l-none` : ""}`}
+                        title={
+                          rank === 2
+                            ? `${p.label} reports to you`
+                            : rank === 1
+                              ? `${p.label} is in your reporting line`
+                              : undefined
+                        }
                       >
                         <button
                           type="button"
@@ -627,7 +642,14 @@ function SkillsPage() {
                           aria-pressed={isPicked}
                         >
                           <GripVertical className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
-                          <span className="truncate">{p.label}</span>
+                          <span className={"truncate" + (rank ? " font-semibold" : "")}>
+                            {p.label}
+                          </span>
+                          {rank > 0 && (
+                            <span className="shrink-0 rounded-full bg-sky-100 px-1.5 text-[10px] font-semibold text-sky-800 dark:bg-sky-900 dark:text-sky-200">
+                              {rank === 2 ? "your report" : "your line"}
+                            </span>
+                          )}
                           {together && (
                             <span
                               className="shrink-0 rounded-full bg-primary/15 px-1.5 text-[10px] font-semibold text-primary"

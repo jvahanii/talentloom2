@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/app-client";
 import { useOrg } from "@/lib/org";
 import { asOrgRole, ORG_ROLES, ROLE_DESCRIPTIONS, ROLE_LABELS, type OrgRole } from "@/lib/roles";
-import { useAccess } from "@/lib/access";
+import { REPORT_ROW, useAccess, useMyReportingLine } from "@/lib/access";
 import { getMyProfileId } from "@/lib/auth";
 import { formatDate } from "@/lib/utils";
 import { addPersonToOrg, updatePersonName, updatePersonSkills } from "@/lib/people.functions";
@@ -37,8 +37,6 @@ import {
 } from "@/lib/salaries";
 import { sendInviteEmail } from "@/lib/invite.functions";
 import { amISuperuser } from "@/lib/admin.functions";
-import { fetchSupervisors, supervisorsKey } from "@/lib/supervisors";
-import { reportsBelow } from "@/lib/reportingLine";
 import { useRememberedTab } from "@/hooks/useRememberedTab";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -247,20 +245,8 @@ function PeoplePage() {
   const [sort, chooseSort] = useRememberedTab("people-sort", SORT_KEYS, "reports");
 
   // My reporting line (whatever my role): highlighted, and first in "My reports first".
-  const supervisors = useQuery({
-    queryKey: supervisorsKey(orgId),
-    enabled: !!orgId,
-    queryFn: () => fetchSupervisors(orgId!),
-  });
-  const myLine = useMemo(() => {
-    const me = access.me;
-    const edges = supervisors.data ?? [];
-    const direct = new Set(edges.filter((e) => e.supervisor_id === me).map((e) => e.person_id));
-    return { direct, all: me ? reportsBelow(edges, me) : new Set<string>() };
-  }, [supervisors.data, access.me]);
-  /** 2: reports to me directly, 1: further down my line, 0: neither. */
-  const lineRank = (p: Person) =>
-    myLine.direct.has(p.userId) ? 2 : myLine.all.has(p.userId) ? 1 : 0;
+  const myLine = useMyReportingLine();
+  const lineRank = (p: Person) => myLine.rank(p.userId);
   const byName = (a: Person, b: Person) =>
     (a.name || a.email || "").localeCompare(b.name || b.email || "", undefined, {
       sensitivity: "base",
@@ -538,11 +524,11 @@ function PeoplePage() {
           <p className="font-medium">Add or invite a person</p>
           <p className="text-xs text-muted-foreground">
             Pick a role. A User sees their own records and colleagues' basic details, and as
-            someone's supervisor in the org chart also the salaries, absences and skill levels of
-            the people below them; an Admin sees and manages everything. If the email already has a
-            Talentloom account, they're added straight away. Otherwise they're emailed an invite
-            link that works once, only for that email address, and expires in 7 days. They are not
-            added to any organisation until they open the link and sign in.
+            someone's supervisor in the org chart also the salaries and absences of the people below
+            them, whose skills they can change too; an Admin sees and manages everything. If the
+            email already has a Talentloom account, they're added straight away. Otherwise they're
+            emailed an invite link that works once, only for that email address, and expires in 7
+            days. They are not added to any organisation until they open the link and sign in.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Input
@@ -636,7 +622,7 @@ function PeoplePage() {
         </label>
         {myLine.all.size > 0 && (
           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span className="h-3 w-3 rounded-sm border-l-4 border-l-primary bg-primary/10" />
+            <span className={"h-3 w-3 rounded-sm " + REPORT_ROW} />
             Your reports ({myLine.direct.size} direct
             {myLine.all.size > myLine.direct.size && `, ${myLine.all.size} in all`})
           </span>
@@ -674,8 +660,7 @@ function PeoplePage() {
                 <li
                   key={p.memberId}
                   className={
-                    `grid gap-3 p-3 sm:grid-cols-2 ${rowGrid}` +
-                    (rank ? " border-l-4 border-l-primary bg-primary/5 pl-2" : "")
+                    `grid gap-3 p-3 sm:grid-cols-2 ${rowGrid}` + (rank ? ` ${REPORT_ROW} pl-2` : "")
                   }
                 >
                   <div className="min-w-0 space-y-1">
@@ -729,7 +714,7 @@ function PeoplePage() {
                       {p.isSelf && <span className="ml-1 text-xs">(you)</span>}
                     </p>
                     {rank > 0 && (
-                      <p className="text-xs font-medium text-primary">
+                      <p className="text-xs font-medium text-sky-700 dark:text-sky-300">
                         {rank === 2 ? "Reports to you" : "In your reporting line"}
                       </p>
                     )}

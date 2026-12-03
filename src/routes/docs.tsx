@@ -515,12 +515,11 @@ function Docs() {
                       salaries, org charts, teams and settings. A User sees their own records, and
                       records their own absences and skills. Someone who supervises others — that
                       follows the active org chart, see <a href="#supervisors">Supervisors</a> —
-                      also sees the salaries, bonuses, absences, vacation days, skill levels and
-                      career steps of everyone below them, all the way down, records their salaries,
-                      absences and skills, and may open positions. Everyone sees colleagues' names,
-                      roles, teams, the org chart, who supervises whom, their skills (without
-                      levels) and when they are away (without the reason). Whoever creates an
-                      organisation is its first Admin.
+                      also sees the salaries, bonuses, absences, vacation days and career steps of
+                      everyone below them, all the way down, records their salaries, absences and
+                      skills, and may open positions. Everyone sees colleagues' names, roles, teams,
+                      the org chart, who supervises whom, their skills with levels and when they are
+                      away (without the reason). Whoever creates an organisation is its first Admin.
                     </>
                   ),
                 },
@@ -755,7 +754,8 @@ function Docs() {
                     text: (
                       <>
                         Only Admins change who supervises whom, since it decides what a supervisor
-                        sees: the salaries, absences and skill levels of everyone below them here.
+                        sees and changes: the salaries, absences and skill levels of everyone below
+                        them here.
                       </>
                     ),
                   },
