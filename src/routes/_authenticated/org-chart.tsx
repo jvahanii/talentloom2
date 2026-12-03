@@ -4189,9 +4189,7 @@ function AlsoUnder({ names }: { names: string[] }) {
     >
       <Hand className="mt-px h-3 w-3 shrink-0" />
       {/* Every name in full: the text wraps instead of being cut. */}
-      <span className="min-w-0 whitespace-normal break-words">
-        also under {names.join(", ")}
-      </span>
+      <span className="min-w-0 whitespace-normal break-words">also under {names.join(", ")}</span>
     </span>
   );
 }
