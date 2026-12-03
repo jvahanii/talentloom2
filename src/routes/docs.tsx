@@ -740,7 +740,8 @@ function Docs() {
                         Supervisor relationships follow the active org chart by themselves: a unit's
                         head supervises its members and is supervised by the head of the unit above.
                         When the chart changes, or another chart becomes active, they change with
-                        it; to change one, change the chart. Admins can add more by hand.
+                        it; to change one, change the chart. Admins can add more by hand; those show
+                        on the active chart under the person's name as <em>also under</em>.
                         Relationships can't go round in a circle, so those aren't made.
                       </>
                     ),

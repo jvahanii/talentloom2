@@ -28,6 +28,7 @@ import {
   Eye,
   GitCompare,
   GripVertical,
+  Hand,
   Link2,
   List,
   Maximize2,
@@ -75,6 +76,7 @@ import { BulkSalaryAdjustDialog } from "@/components/BulkSalaryAdjustDialog";
 import { TeamsPanel } from "@/components/teams/TeamsPanel";
 import { PlannedPayDialog } from "@/components/PlannedPayDialog";
 import { SupervisorsPanel } from "@/components/supervisors/SupervisorsPanel";
+import { fetchSupervisors, supervisorsKey } from "@/lib/supervisors";
 import {
   addSalaryPlans,
   chartSalaryPlansKey,
@@ -317,6 +319,8 @@ type View = {
   onEditPay?: (personId: string, name: string) => void;
   /** Whether this chart has planned pay for someone. */
   hasPlan: (personId: string | null) => boolean;
+  /** On the active chart: the supervisors someone has that were added by hand, by name. */
+  alsoUnder: (personId: string | null) => string[];
   /** Signed monthly/annual delta for one employee during live salary preview, or null. */
   personPreviewDelta: (personId: string | null) => CurrencyCost | null;
   /** Direct and subtree-rolled-up salary costs for a unit (plus optional live preview deltas). */
@@ -432,6 +436,22 @@ function OrgChartPage() {
   });
   const people = useMemo(() => peopleQuery.data ?? [], [peopleQuery.data]);
   const personById = new Map(people.map((p) => [p.id, p]));
+
+  // Supervisor relationships added by hand on the Supervisors tab, beside the
+  // ones the chart makes: shown on the active chart as "also under".
+  const supervisorsQuery = useQuery({
+    queryKey: supervisorsKey(orgId),
+    enabled: !!orgId,
+    queryFn: () => fetchSupervisors(orgId!),
+  });
+  const handSupervisors = new Map<string, string[]>();
+  if (chart?.status === "active")
+    for (const e of supervisorsQuery.data ?? [])
+      if (!e.from_chart)
+        handSupervisors.set(e.person_id, [
+          ...(handSupervisors.get(e.person_id) ?? []),
+          personById.get(e.supervisor_id)?.name ?? "Someone",
+        ]);
 
   const salariesQuery = useQuery({
     queryKey: orgSalariesKey(orgId),
@@ -1501,6 +1521,7 @@ function OrgChartPage() {
     personCost,
     onEditPay: planning && isAdmin ? (id, name) => setPayPerson({ id, name }) : undefined,
     hasPlan: (id) => !!id && plans.some((p) => p.user_id === id),
+    alsoUnder: (id) => (id ? (handSupervisors.get(id) ?? []) : []),
     personPreviewDelta,
     unitCost,
   };
@@ -1537,8 +1558,10 @@ function OrgChartPage() {
           )}{" "}
           Keep as many charts as you like, for example today's and a planned one. Everyone in the
           organisation sees them; Admins change them. <strong>Supervisors</strong> lists who
-          supervises whom, which also decides whose salaries and absences a supervisor sees, and{" "}
-          <strong>Teams</strong> the organisation's teams and who is in each.
+          supervises whom, which also decides whose salaries and absences a supervisor sees (it
+          follows the active chart; a supervisor added there by hand shows on the chart as{" "}
+          <Hand className="inline h-3 w-3" /> <em>also under</em>), and <strong>Teams</strong> the
+          organisation's teams and who is in each.
         </p>
       </div>
 
@@ -3875,6 +3898,11 @@ function BoxCard({ n, view }: { n: ChartNode; view: View }) {
                 onClick={() => view.onRemoveHead(n)}
               />
             </div>
+            {view.alsoUnder(n.person_id).length > 0 && (
+              <div className="flex justify-center">
+                <AlsoUnder names={view.alsoUnder(n.person_id)} />
+              </div>
+            )}
             {headCost && (
               <p className="mt-0.5 text-[11px] font-medium tabular-nums text-foreground/85">
                 {formatCostMoney(headCost.monthly, headCost.currency)}/mo ·{" "}
@@ -3921,6 +3949,7 @@ function BoxCard({ n, view }: { n: ChartNode; view: View }) {
                     onOpen={() => view.onOpen(n)}
                     onRemove={() => view.onRemoveMember(m, n)}
                     planned={view.hasPlan(m.person_id)}
+                    alsoUnder={view.alsoUnder(m.person_id)}
                     onEditPay={
                       view.onEditPay && m.person_id
                         ? () => view.onEditPay!(m.person_id!, view.memberName(m))
@@ -4105,6 +4134,20 @@ function RemoveButton({ label, onClick }: { label: string; onClick: () => void }
 }
 
 /** Someone in a unit's box; drag them onto another unit to move them there. */
+/** Supervisors someone has that were added by hand, beside those the chart makes. */
+function AlsoUnder({ names }: { names: string[] }) {
+  if (!names.length) return null;
+  return (
+    <span
+      className="flex max-w-full items-center gap-1 text-[10px] font-normal text-muted-foreground"
+      title={`Also supervised by ${names.join(", ")}: added by hand on the Supervisors tab`}
+    >
+      <Hand className="h-3 w-3 shrink-0" />
+      <span className="truncate">also under {names.join(", ")}</span>
+    </span>
+  );
+}
+
 function MemberChip({
   m,
   name,
@@ -4114,6 +4157,7 @@ function MemberChip({
   onOpen,
   onRemove,
   planned = false,
+  alsoUnder = [],
   onEditPay,
 }: {
   m: ChartMember;
@@ -4125,9 +4169,12 @@ function MemberChip({
   onRemove: () => void;
   /** The pay shown comes from this chart's plan. */
   planned?: boolean;
+  /** Supervisors added by hand, by name. */
+  alsoUnder?: string[];
   /** On a past or planned chart: plan this person's pay. */
   onEditPay?: () => void;
 }) {
+  const tall = !!cost || alsoUnder.length > 0;
   const drag = useDraggable({
     id: `member:${m.id}`,
     data: {
@@ -4151,7 +4198,9 @@ function MemberChip({
           : "border-border ") +
         (cost
           ? "w-full justify-between rounded-xl px-2 py-1 text-left"
-          : "max-w-44 rounded-full pr-0.5") +
+          : tall
+            ? "max-w-44 rounded-xl py-0.5 pl-2 pr-0.5 text-left"
+            : "max-w-44 rounded-full pr-0.5") +
         (drag.isDragging ? " opacity-40" : "")
       }
     >
@@ -4162,7 +4211,7 @@ function MemberChip({
         title={`${name}: drag onto another unit to move`}
         className={
           "flex min-w-0 cursor-grab touch-manipulation active:cursor-grabbing " +
-          (cost
+          (tall
             ? "flex-1 flex-col items-start gap-0.5"
             : "items-center gap-1 rounded-full py-0.5 pl-2 pr-0.5")
         }
@@ -4171,6 +4220,7 @@ function MemberChip({
           {m.person_id && <Link2 className="h-3 w-3 shrink-0 text-primary" />}
           <span className="truncate font-medium text-foreground">{name}</span>
         </span>
+        <AlsoUnder names={alsoUnder} />
         {cost && (
           <span className="text-[11px] font-normal tabular-nums text-foreground/80">
             {formatCostMoney(cost.monthly, cost.currency)}/mo ·{" "}

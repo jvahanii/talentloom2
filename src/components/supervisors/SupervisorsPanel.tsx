@@ -119,8 +119,8 @@ export function SupervisorsPanel() {
             ) : (
               "Make an org chart active and supervisor relationships follow it by themselves. "
             )}
-            Admins can add more by hand. Someone can have several supervisors; relationships can't
-            go round in a circle.
+            Admins can add more by hand; the chart shows them as "also under". Someone can have
+            several supervisors; relationships can't go round in a circle.
           </p>
         </div>
       </div>
