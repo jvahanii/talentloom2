@@ -99,7 +99,7 @@ const PER: Record<SalaryPeriod, string> = {
   hourly: "/ hour",
 };
 
-/** How the map colours a role for someone; none: the role asks for no skills to compare. */
+/** How the map colours a step for someone; none: the step asks for no skills to compare. */
 type MapFit = Fit | "none";
 
 const FIT_STYLE: Record<MapFit, string> = {
@@ -137,10 +137,9 @@ type FamilyDialog = { id?: string; name: string; description: string } | null;
 function CareerMapPage() {
   const qc = useQueryClient();
   const { orgId } = useOrg();
-  // Admins build the map and place people on it. Others see it, and where they
-  // and the people they supervise stand on it (the database shows no one
-  // else's role). Everyone's skills are visible, so anyone's fit can be shown.
-  const { isAdmin, canSee } = useAccess();
+  // Admins build the map. Admins place everyone on it, supervisors the people
+  // below them. Everyone sees the map and who is on which step.
+  const { isAdmin, canManage } = useAccess();
   const levelNames = useSkillLevelNames();
   const careersQ = useQuery({
     queryKey: careersKey(orgId),
@@ -271,7 +270,7 @@ function CareerMapPage() {
           <p className="text-sm text-muted-foreground">
             The career map: job families side by side, levels from bottom to top. Moving up a column
             is a promotion; an arrow is a move sideways to another family. Pick a person to see
-            where they are and which roles they are ready for.
+            where they are and which steps they are ready for.
           </p>
         </div>
         {isAdmin && (
@@ -312,25 +311,20 @@ function CareerMapPage() {
                 ? "No moves up or sideways are set from here yet."
                 : "Their next options are outlined on the map."}
             </p>
-          ) : !canSee(person.id) ? (
+          ) : canManage(person.id) ? (
             <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-              {person.name}'s role is shown only to them, their supervisors and Admins. Colours show
-              how their skills fit every role.
-            </p>
-          ) : isAdmin ? (
-            <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-              {person.name} isn't in a role yet: click a role and choose{" "}
-              <em>Place {person.name} here</em>. Colours show how their skills fit every role.
+              {person.name} isn't on a step yet: click a step and choose{" "}
+              <em>Place {person.name} here</em>. Colours show how their skills fit every step.
             </p>
           ) : (
             <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-              {person.name} isn't in a role yet; an Admin places people on the map. Colours show how
-              their skills fit every role.
+              {person.name} isn't on a step yet; an Admin or their supervisor places them. Colours
+              show how their skills fit every step.
             </p>
           )
         ) : (
           <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-            Pick a person to colour the map by how their skills fit each role.
+            Pick a person to colour the map by how their skills fit each step.
           </p>
         )}
         {person && (
@@ -351,7 +345,7 @@ function CareerMapPage() {
           <RouteIcon className="mx-auto h-8 w-8 text-muted-foreground" />
           <h2 className="mt-3 text-lg font-semibold">Start the career map</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Add a job family, such as Engineering or Sales, then its roles level by level.
+            Add a job family, such as Engineering or Sales, then its steps level by level.
           </p>
           {isAdmin && (
             <Button className="mt-4" onClick={() => setFamily({ name: "", description: "" })}>
@@ -384,6 +378,7 @@ function CareerMapPage() {
             <div className="min-w-0">
               <RoleView
                 canEdit={isAdmin}
+                canPlace={canManage}
                 c={c}
                 step={stepById(panel.stepId)!}
                 levelName={levelName}
@@ -424,7 +419,7 @@ function CareerMapPage() {
               onSave={async (s) => {
                 const ok = await run(
                   () => saveStep(orgId, s),
-                  s.id ? "Saved the role" : `Added ${s.name.trim()}`,
+                  s.id ? "Saved the step" : `Added ${s.name.trim()}`,
                 );
                 if (ok) setPanel(s.id ? { mode: "view", stepId: s.id } : null);
               }}
@@ -433,7 +428,7 @@ function CareerMapPage() {
                   title: `Delete ${s.name}?`,
                   text: "Its moves are deleted too, and the people in it are taken off the map. This can't be undone.",
                   action: async () => {
-                    if (await run(() => deleteStep(s.id!), "Deleted the role")) setPanel(null);
+                    if (await run(() => deleteStep(s.id!), "Deleted the step")) setPanel(null);
                   },
                 })
               }
@@ -495,7 +490,7 @@ function CareerMapPage() {
                       const id = family.id!;
                       setConfirm({
                         title: `Delete ${family.name}?`,
-                        text: "Its roles and their moves are deleted too, and the people in them are taken off the map. This can't be undone.",
+                        text: "Its steps and their moves are deleted too, and the people in them are taken off the map. This can't be undone.",
                         action: async () => {
                           if (await run(() => deleteTrack(id), "Deleted the family"))
                             setFamily(null);
@@ -561,7 +556,7 @@ function CareerMap({
   onEditFamily,
 }: {
   c: Careers;
-  /** Admins edit families and add roles; others only look. */
+  /** Admins edit families and add steps; others only look. */
   canEdit: boolean;
   levels: { rank: number; name: string; description: string | null }[];
   viewAs: string | null;
@@ -760,7 +755,7 @@ function CareerMap({
                       <button
                         type="button"
                         onClick={() => onAdd(t.id, l.rank)}
-                        aria-label={`Add a role in ${t.name} at ${l.name}`}
+                        aria-label={`Add a step in ${t.name} at ${l.name}`}
                         className={cn(
                           "rounded-lg border border-dashed border-border px-2 py-1 text-xs text-muted-foreground transition hover:border-primary hover:text-foreground",
                           roles.length
@@ -768,7 +763,7 @@ function CareerMap({
                             : "",
                         )}
                       >
-                        <Plus className="mr-0.5 inline h-3 w-3" /> Role
+                        <Plus className="mr-0.5 inline h-3 w-3" /> Step
                       </button>
                     )}
                   </div>
@@ -781,7 +776,7 @@ function CareerMap({
       <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
         <ArrowUp className="inline h-3 w-3" /> Up a column: promotion ·{" "}
         <span className="text-sky-600 dark:text-sky-400">- - →</span> a move sideways to another
-        family · Click a role for its details, people and moves.
+        family · Click a step for its details, people and moves.
       </p>
     </div>
   );
@@ -796,6 +791,7 @@ function Row({ children }: { children: ReactNode }) {
 
 function RoleView({
   canEdit,
+  canPlace,
   c,
   step,
   levelName,
@@ -813,8 +809,10 @@ function RoleView({
   onDeleteMove,
   onOpen,
 }: {
-  /** Admins edit the role, place people and add moves; others only look. */
+  /** Admins edit the step, place people and add moves; others only look. */
   canEdit: boolean;
+  /** Admins place everyone; supervisors the people below them. */
+  canPlace: (personId: string) => boolean;
   c: Careers;
   step: Step;
   levelName: (rank: number) => string;
@@ -842,7 +840,7 @@ function RoleView({
   };
   const viewing = viewAs ? people.find((p) => p.id === viewAs) : undefined;
   const viewingHere = here.some((a) => a.person_id === viewAs);
-  const notHere = people.filter((p) => !here.some((a) => a.person_id === p.id));
+  const notHere = people.filter((p) => canPlace(p.id) && !here.some((a) => a.person_id === p.id));
   const targets = c.steps.filter((s) => s.id !== step.id && !out.some((m) => m.to_step === s.id));
 
   return (
@@ -867,12 +865,12 @@ function RoleView({
         <section className={cn("space-y-2 rounded-xl border-2 p-3", FIT_STYLE[fit.fit])}>
           <p className="text-sm font-semibold">
             {viewing.name}: {FIT_LABEL[fit.fit].toLowerCase()} —{" "}
-            {fit.r.total ? `${fit.r.met} of ${fit.r.total} skills` : "this role asks for no skills"}
+            {fit.r.total ? `${fit.r.met} of ${fit.r.total} skills` : "this step asks for no skills"}
           </p>
           {fit.r.missing.length > 0 && (
             <p className="text-sm text-muted-foreground">Missing: {missingText(fit.r)}.</p>
           )}
-          {canEdit && (
+          {canPlace(viewing.id) && (
             <Button size="sm" disabled={busy} onClick={() => onPlace(viewing.id, step.id)}>
               <MapPin className="mr-1 h-3.5 w-3.5" /> Place {viewing.name} here
             </Button>
@@ -898,24 +896,19 @@ function RoleView({
       </section>
 
       <section className="space-y-1.5">
-        <h3 className="text-sm font-semibold">People in this role ({here.length})</h3>
-        {!canEdit && (
-          <p className="text-xs text-muted-foreground">
-            You see yourself and the people you supervise; others' roles are private.
-          </p>
-        )}
+        <h3 className="text-sm font-semibold">People on this step ({here.length})</h3>
         <ul className="space-y-1">
           {here.map((a) => (
             <li key={a.person_id} className="flex items-center gap-2 text-sm">
               <UserRound className="h-3.5 w-3.5 text-muted-foreground" />
               <span className="flex-1">{nameOf(a.person_id)}</span>
-              {canEdit && (
+              {canPlace(a.person_id) && (
                 <Button
                   size="icon"
                   variant="ghost"
                   className="h-7 w-7"
                   disabled={busy}
-                  aria-label={`Take ${nameOf(a.person_id)} off this role`}
+                  aria-label={`Take ${nameOf(a.person_id)} off this step`}
                   onClick={() => onPlace(a.person_id, null)}
                 >
                   <X className="h-4 w-4" />
@@ -924,17 +917,17 @@ function RoleView({
             </li>
           ))}
         </ul>
-        {canEdit && notHere.length > 0 && (
+        {notHere.length > 0 && (
           <Select value="" onValueChange={(v) => v && onPlace(v, step.id)}>
-            <SelectTrigger className="h-8" aria-label="Place someone in this role">
-              <SelectValue placeholder="Place someone in this role" />
+            <SelectTrigger className="h-8" aria-label="Place someone on this step">
+              <SelectValue placeholder="Place someone on this step" />
             </SelectTrigger>
             <SelectContent>
               {notHere.map((p) => (
                 <SelectItem key={p.id} value={p.id}>
                   {p.name}
                   {c.assignments.some((a) => a.person_id === p.id)
-                    ? " (moves from their role)"
+                    ? " (moves from their step)"
                     : ""}
                 </SelectItem>
               ))}
@@ -975,7 +968,7 @@ function RoleView({
         {canEdit && targets.length > 0 && (
           <Select value="" onValueChange={(v) => v && onAddMove(step.id, v)}>
             <SelectTrigger className="h-8" aria-label="Add a move sideways">
-              <SelectValue placeholder="Add a move to another role" />
+              <SelectValue placeholder="Add a move to another step" />
             </SelectTrigger>
             <SelectContent>
               {c.tracks.map((t) => {
@@ -1061,8 +1054,8 @@ function RoleEditor({
       }}
     >
       <SheetHeader>
-        <SheetTitle>{s.id ? `Edit ${s.name || "the role"}` : "New role"}</SheetTitle>
-        <SheetDescription>A role in a job family, at a level.</SheetDescription>
+        <SheetTitle>{s.id ? `Edit ${s.name || "the step"}` : "New step"}</SheetTitle>
+        <SheetDescription>A step in a job family, at a level.</SheetDescription>
       </SheetHeader>
       <div className="space-y-1.5">
         <Label htmlFor="role-name">Name</Label>
@@ -1108,7 +1101,7 @@ function RoleEditor({
         </div>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="role-desc">What the role means (optional)</Label>
+        <Label htmlFor="role-desc">What the step means (optional)</Label>
         <Textarea
           id="role-desc"
           rows={3}
@@ -1306,7 +1299,7 @@ function LevelsDialog({
                 variant="ghost"
                 disabled={used.has(l.rank)}
                 title={
-                  used.has(l.rank) ? "Roles sit on this level; move them first" : "Remove the level"
+                  used.has(l.rank) ? "Steps sit on this level; move them first" : "Remove the level"
                 }
                 aria-label={`Remove level ${l.rank}`}
                 onClick={() => setDraft(draft.filter((_, j) => j !== i))}

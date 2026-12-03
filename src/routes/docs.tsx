@@ -516,8 +516,8 @@ function Docs() {
                       records their own absences and skills. Skill levels are set only by an Admin
                       or the person's supervisor. Someone who supervises others — that follows the
                       active org chart, see <a href="#supervisors">Supervisors</a> — also sees the
-                      salaries, bonuses, vacation days and career steps of everyone below them, all
-                      the way down, records their salaries, absences, skills and skill levels, and
+                      salaries, bonuses and vacation days of everyone below them, all the way down,
+                      records their salaries, absences, skills, skill levels and career steps, and
                       may open positions. Everyone sees colleagues' names, roles, teams, the org
                       chart, who supervises whom, their skills with levels and their absences with
                       the kind and note. Whoever creates an organisation is its first Admin.
@@ -1375,7 +1375,7 @@ function Docs() {
                       <strong>Career paths</strong> in the side menu is a career map. Job families,
                       such as Engineering or Sales, are columns, and levels go from bottom to top.
                       Moving up a column is a promotion; an arrow is a move sideways to another
-                      family. Start with <strong>Job family</strong>, then add its roles level by
+                      family. Start with <strong>Job family</strong>, then add its steps level by
                       level. <strong>Levels</strong> names the levels.
                     </>
                   ),
@@ -1384,10 +1384,11 @@ function Docs() {
                   icon: Sparkles,
                   text: (
                     <>
-                      A role has a name, a family, a level, an optional description and salary
+                      A step has a name, a family, a level, an optional description and salary
                       range, and the <a href="#skills">skills</a> it asks for, each at a level.
-                      Click a role to see its skills, its people and its moves sideways. You can
-                      also edit it, place someone in it, or add a move to another role there.
+                      Click a step to see its skills, the people on it and its moves sideways. There
+                      you can also place someone on it, and Admins edit it or add a move to another
+                      step.
                     </>
                   ),
                 },
@@ -1396,10 +1397,10 @@ function Docs() {
                   text: (
                     <>
                       Pick a person in <strong>Show the map for</strong> to see where they are and
-                      what's next. Every role is coloured by how their skills fit:{" "}
+                      what's next. Every step is coloured by how their skills fit:{" "}
                       <strong>Ready</strong> when they meet every skill it asks for,{" "}
                       <strong>Close</strong> when they meet at least half, and{" "}
-                      <strong>Further</strong> otherwise. Their next options are outlined. A role
+                      <strong>Further</strong> otherwise. Their next options are outlined. A step
                       that asks for no skills stays neutral.
                     </>
                   ),
@@ -1408,8 +1409,8 @@ function Docs() {
                   icon: ShieldCheck,
                   text: (
                     <>
-                      Admins build the career map and place people on it. Everyone sees the map; who
-                      stands where only for themselves and the people they manage.
+                      Admins build the career map. Admins place anyone on it, and supervisors the
+                      people below them. Everyone sees the map and who is on which step.
                     </>
                   ),
                 },

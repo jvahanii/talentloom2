@@ -74,7 +74,7 @@ const MORE_CAPABILITIES: { title: string; text: string; to: SignedInRoute }[] = 
   {
     title: "Career paths",
     to: "/career-paths",
-    text: "The next steps each role can lead to, and the skills that get people there.",
+    text: "The next steps each career step can lead to, and the skills that get people there.",
   },
   {
     title: "Salaries",

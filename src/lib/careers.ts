@@ -10,7 +10,9 @@ import type { Skill } from "@/lib/skills";
  * some level (career_step_skills, the levels of the Skills page) and may
  * have a salary range. Each person can be placed in one role
  * (career_assignments); how ready they are for a role is worked out from
- * their skills. Every member may read and edit everything for now.
+ * their skills. Every member reads all of it; Admins edit the map, and Admins
+ * and supervisors (for the people below them) place people on it. The UI
+ * calls roles "steps".
  */
 
 // The tables live in the external database; Lovable regenerates types.ts without them.
