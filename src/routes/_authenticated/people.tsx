@@ -36,6 +36,7 @@ import {
   type SalaryEntry,
 } from "@/lib/salaries";
 import { sendInviteEmail } from "@/lib/invite.functions";
+import { amISuperuser } from "@/lib/admin.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -55,6 +56,8 @@ type Person = {
   joinedAt: string;
   accountCreatedAt: string | null;
   isSelf: boolean;
+  /** A superuser: only a superuser may remove them or change their role. */
+  isSuperuser: boolean;
 };
 
 const selectCls =
@@ -99,6 +102,14 @@ function PeoplePage() {
     queryFn: () => fetchOrgSalaries(orgId!),
   });
   const salariesByUser = useMemo(() => groupSalariesByUser(salaries.data ?? []), [salaries.data]);
+  const { data: meSuper } = useQuery({
+    queryKey: ["am-i-superuser"],
+    queryFn: () => amISuperuser(),
+    staleTime: Infinity,
+    retry: false,
+  });
+  /** A superuser's membership and role are only a superuser's to change. */
+  const protectedRow = (p: Person) => p.isSuperuser && !p.isSelf && meSuper?.superuser !== true;
   const [salaryPersonId, setSalaryPersonId] = useState<string | null>(null);
   const orgName = orgs.find((o) => o.org_id === orgId)?.name ?? "this organisation";
 
@@ -107,6 +118,13 @@ function PeoplePage() {
     enabled: !!orgId,
     queryFn: async (): Promise<Person[]> => {
       const me = await getMyProfileId();
+      const { data: superusers } = await (
+        supabase.rpc as unknown as (
+          fn: string,
+          args: object,
+        ) => Promise<{ data: string[] | null; error: unknown }>
+      )("org_superuser_members", { _org: orgId });
+      const superuserIds = new Set(superusers ?? []);
       const { data: rows, error } = await supabase
         .from("organization_members")
         .select("id, user_id, role, created_at, organization_titles(name)")
@@ -145,6 +163,7 @@ function PeoplePage() {
           joinedAt: r.created_at as string,
           accountCreatedAt: p?.created_at ?? null,
           isSelf: r.user_id === me,
+          isSuperuser: superuserIds.has(r.user_id),
         };
       });
     },
@@ -464,12 +483,12 @@ function PeoplePage() {
         <div className="space-y-2 rounded-2xl border-2 border-border bg-card p-4">
           <p className="font-medium">Add or invite a person</p>
           <p className="text-xs text-muted-foreground">
-            Pick a role. A User sees their own records and colleagues' basic details, and as someone's
-            supervisor in the org chart also the salaries, absences and skill levels of the people
-            below them; an Admin sees and manages everything. If the email already has a Talentloom account, they're added
-            straight away. Otherwise they're emailed an invite link that works once, only for that
-            email address, and expires in 7 days. They are not added to any organisation until they
-            open the link and sign in.
+            Pick a role. A User sees their own records and colleagues' basic details, and as
+            someone's supervisor in the org chart also the salaries, absences and skill levels of
+            the people below them; an Admin sees and manages everything. If the email already has a
+            Talentloom account, they're added straight away. Otherwise they're emailed an invite
+            link that works once, only for that email address, and expires in 7 days. They are not
+            added to any organisation until they open the link and sign in.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Input
@@ -587,7 +606,7 @@ function PeoplePage() {
                       ) : (
                         <p className="min-w-0 flex-1 truncate font-medium">{p.name || "No name"}</p>
                       )}
-                      {(isAdmin || p.isSelf) && (
+                      {(isAdmin || p.isSelf) && !protectedRow(p) && (
                         <Button
                           size="icon"
                           variant="ghost"
@@ -616,7 +635,7 @@ function PeoplePage() {
                   </div>
                   <div className="min-w-0">
                     <p className={cellLabel}>Role & teams</p>
-                    {isAdmin ? (
+                    {isAdmin && !protectedRow(p) ? (
                       <select
                         className={selectCls}
                         value={p.role}
@@ -634,6 +653,14 @@ function PeoplePage() {
                     ) : (
                       <p className="text-sm" title={ROLE_DESCRIPTIONS[p.role]}>
                         {ROLE_LABELS[p.role]}
+                        {p.isSuperuser && (
+                          <span
+                            className="ml-1 text-xs text-muted-foreground"
+                            title="Only a superuser can remove a superuser or change their role"
+                          >
+                            · Superuser
+                          </span>
+                        )}
                       </p>
                     )}
                     {p.titleName && p.titleName !== "Admin" && (

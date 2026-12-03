@@ -17,4 +17,5 @@
 - Supervisor relationships (person_supervisors) follow the active org chart: the database keeps the from_chart rows in step (sync_chart_supervisors, triggers on org_charts, org_chart_nodes, org_chart_members and organization_members; supabase/migrations/20261203020000_supervisors_from_chart.sql). Admins may add more by hand. Only Admins edit charts, so only they decide who manages whom.
 - Pulse survey deletion: a survey linked to organisations (pulse_survey_orgs) cannot be deleted by a creator who is no longer an Admin of any of them; only an Admin of a linked org may delete it (checked in deletePulseSurvey via supabaseAdmin).
 - Schema changes for app data go to the external Supabase database (EXT_SUPABASE_*) via psql, not the managed Cloud instance.
+- Only a superuser can remove a superuser from an organisation or change their role (trigger protect_superuser_membership, migration 20261203050000); org_superuser_members() lists them for the People page.
 - Superuser organisation assignment is additive and server-authorized via is_superuser; conflict-ignoring inserts preserve existing membership titles and use each destination's system Admin title.
