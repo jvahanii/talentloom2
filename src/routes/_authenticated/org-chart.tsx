@@ -187,8 +187,6 @@ export const Route = createFileRoute("/_authenticated/org-chart")({
 });
 
 const TOP = "__top__";
-/** How many of a unit's members its box lists before "+N more". */
-const MEMBERS_SHOWN = 6;
 
 /**
  * Whether the Reporting lines tab shows. Set to false to hide it: then only
@@ -3906,12 +3904,13 @@ function BoxCard({ n, view }: { n: ChartNode; view: View }) {
               <p className="text-xs text-muted-foreground">No members yet</p>
             ) : (
               // Not ul/li: the chart's tree lines are drawn on every list inside it.
+              // Every member is listed; a long list scrolls inside the box.
               <div
                 role="list"
-                className="flex flex-wrap justify-center gap-1"
+                className="flex max-h-72 flex-wrap justify-center gap-1 overflow-y-auto overscroll-contain print:max-h-none print:overflow-visible"
                 aria-label={`Members of ${n.role}`}
               >
-                {shown.slice(0, MEMBERS_SHOWN).map((m) => (
+                {shown.map((m) => (
                   <MemberChip
                     key={m.id}
                     m={m}
@@ -3929,17 +3928,6 @@ function BoxCard({ n, view }: { n: ChartNode; view: View }) {
                     }
                   />
                 ))}
-                {shown.length > MEMBERS_SHOWN && (
-                  <div role="listitem">
-                    <button
-                      type="button"
-                      onClick={() => view.onOpen(n)}
-                      className="rounded-full px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-background"
-                    >
-                      +{shown.length - MEMBERS_SHOWN} more
-                    </button>
-                  </div>
-                )}
               </div>
             )}
           </div>
