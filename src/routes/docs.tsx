@@ -465,7 +465,7 @@ function Docs() {
             id="organisations"
             icon={Users}
             title="Organisations & people"
-            blurb="Who is in, and what their role lets them see."
+            blurb="Who is in, and what their access rights let them see and do."
           >
             <StepList
               steps={[
@@ -484,13 +484,13 @@ function Docs() {
                   text: (
                     <>
                       The <strong>People</strong> page lists everyone in the organisation: name,
-                      email, when they joined, their role and <a href="#teams">teams</a>, their{" "}
+                      email, when they joined, their access and <a href="#teams">teams</a>, their{" "}
                       <a href="#skills">skills</a> and who they're{" "}
                       <a href="#learning">learning with</a>, and their{" "}
                       <a href="#salaries">salary</a>. Search finds people by name, email, skill or
-                      level, and the sort menu orders the list by your reports first, name, role,
-                      newest or oldest. If you supervise people, they stand out with a blue edge. On
-                      a phone each person shows as a card.
+                      level, and the sort menu orders the list by your reports first, name, Admins
+                      first, newest or oldest. If you supervise people, they stand out with a blue
+                      edge. On a phone each person shows as a card.
                     </>
                   ),
                 },
@@ -499,7 +499,7 @@ function Docs() {
                   text: (
                     <>
                       To bring someone in, an Admin enters their email on the People page and picks
-                      their role (User unless chosen otherwise). Someone who already has an account
+                      their access: User, unless Admin is chosen. Someone who already has an account
                       is added straight away; anyone else gets an invitation email that only they
                       can use, once. Or share an invite link: anyone who opens it can create an
                       account, but they join only when someone adds them from{" "}
@@ -512,19 +512,21 @@ function Docs() {
                   icon: KeyRound,
                   text: (
                     <>
-                      Everyone is a <strong>User</strong> or an <strong>Admin</strong>. An Admin
-                      sees and manages everything: people and their roles, positions and candidates,
-                      salaries, org charts, teams and settings. A User sees their own records, and
-                      records their own absences and adds or removes their own skills. Skill levels
-                      are set only by an Admin or the person's supervisor. Someone who supervises
-                      others — that follows the active org chart, see{" "}
-                      <a href="#supervisors">Supervisors</a> — also sees the salaries, bonuses and
-                      vacation days of everyone below them, all the way down, records their
-                      salaries, absences, skills, skill levels and career steps, and may open
-                      positions. Everyone sees colleagues' names, roles, teams, the org chart, who
-                      supervises whom, their skills with levels, their absences with the kind and
-                      note, and who is on which <a href="#careers">career step</a>. Whoever creates
-                      an organisation is its first Admin.
+                      What you may see and do comes from your <strong>access rights</strong>, which
+                      build up in three layers. <strong>Every user</strong> sees their own records,
+                      records their own absences and adds or removes their own skills, and sees
+                      colleagues' names, access, teams, the org chart, who supervises whom, their
+                      skills with levels, their absences with the kind and note, and who is on which{" "}
+                      <a href="#careers">career step</a>. <strong>Supervising someone</strong> adds
+                      rights over the people below you, all the way down — who supervises whom
+                      follows the active org chart, see <a href="#supervisors">Supervisors</a>: you
+                      see their salaries, bonuses and vacation days, record their salaries,
+                      absences, skills, skill levels and career steps, and may open positions.{" "}
+                      <strong>Admin</strong> is a special access right that an Admin gives on the
+                      People page: an Admin sees and manages everything, including people and their
+                      access, positions and candidates, salaries, org charts, teams and settings.
+                      Skill levels are set only by an Admin or the person's supervisor. Whoever
+                      creates an organisation is its first Admin.
                     </>
                   ),
                 },
@@ -542,11 +544,11 @@ function Docs() {
                   icon: UserRound,
                   text: (
                     <>
-                      An Admin changes roles, names and teams and removes people; anyone can change
-                      their own name and leave. An organisation always keeps at least one Admin, so
-                      the last Admin can't leave or become something else. A Talentloom superuser,
-                      marked <em>Superuser</em> on the People page, counts as an Admin; only another
-                      superuser can remove them or change their role.
+                      An Admin changes people's access, names and teams and removes people; anyone
+                      can change their own name and leave. An organisation always keeps at least one
+                      Admin, so the last Admin can't leave or give up Admin access. A Talentloom
+                      superuser, marked <em>Superuser</em> on the People page, counts as an Admin;
+                      only another superuser can remove them or change their access.
                     </>
                   ),
                 },

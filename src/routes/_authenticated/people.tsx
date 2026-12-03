@@ -60,7 +60,7 @@ type Person = {
   joinedAt: string;
   accountCreatedAt: string | null;
   isSelf: boolean;
-  /** A superuser: only a superuser may remove them or change their role. */
+  /** A superuser: only a superuser may remove them or change their access. */
   isSuperuser: boolean;
 };
 
@@ -462,7 +462,7 @@ function PeoplePage() {
       toast.error(
         /at least one Admin/.test(message)
           ? "The organisation must keep at least one Admin"
-          : message || "Could not change the role",
+          : message || "Could not change their access",
       );
     } finally {
       setBusy(null);
@@ -523,9 +523,9 @@ function PeoplePage() {
         <div className="space-y-2 rounded-2xl border-2 border-border bg-card p-4">
           <p className="font-medium">Add or invite a person</p>
           <p className="text-xs text-muted-foreground">
-            Pick a role. A User sees their own records and colleagues' basic details, and as
-            someone's supervisor in the org chart also the salaries and absences of the people below
-            them, whose skills they can change too; an Admin sees and manages everything. If the
+            Pick their access. Every user sees their own records and colleagues' basic details;
+            supervising someone in the org chart adds rights over the people below them, such as
+            their salaries, absences and skills. Admin access sees and manages everything. If the
             email already has a Talentloom account, they're added straight away. Otherwise they're
             emailed an invite link that works once, only for that email address, and expires in 7
             days. They are not added to any organisation until they open the link and sign in.
@@ -544,7 +544,7 @@ function PeoplePage() {
               className={selectCls}
               value={newRole}
               onChange={(e) => setNewRole(e.target.value as OrgRole)}
-              aria-label="Role"
+              aria-label="Access"
             >
               {ORG_ROLES.map((r) => (
                 <option key={r} value={r}>
@@ -631,7 +631,7 @@ function PeoplePage() {
 
       <div className="rounded-2xl border-2 border-border bg-card">
         <div className={`hidden border-b border-border px-3 lg:grid ${rowGrid}`}>
-          {["Person", "Role & teams", "Skills", "Learning with", "Salary"].map((h) => (
+          {["Person", "Access & teams", "Skills", "Learning with", "Salary"].map((h) => (
             <p key={h} className={th}>
               {h}
             </p>
@@ -724,14 +724,14 @@ function PeoplePage() {
                     </p>
                   </div>
                   <div className="min-w-0">
-                    <p className={cellLabel}>Role & teams</p>
+                    <p className={cellLabel}>Access & teams</p>
                     {isAdmin && !protectedRow(p) ? (
                       <select
                         className={selectCls}
                         value={p.role}
                         disabled={busy === p.memberId}
                         onChange={(e) => void changeRole(p, e.target.value as OrgRole)}
-                        aria-label={`Role of ${p.name ?? p.email ?? "member"}`}
+                        aria-label={`Access of ${p.name ?? p.email ?? "member"}`}
                         title={ROLE_DESCRIPTIONS[p.role]}
                       >
                         {ORG_ROLES.map((r) => (
@@ -746,7 +746,7 @@ function PeoplePage() {
                         {p.isSuperuser && (
                           <span
                             className="ml-1 text-xs text-muted-foreground"
-                            title="Only a superuser can remove a superuser or change their role"
+                            title="Only a superuser can remove a superuser or change their access"
                           >
                             · Superuser
                           </span>
