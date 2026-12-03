@@ -35,8 +35,8 @@ async function requireAdmin(sb: Loose, orgId: string, userId: string) {
     throw new Error("Only an Admin of this organisation can do this");
 }
 
-/** Yourself, an Admin, or a Manager for someone in their reporting line. */
-async function requireSelfOrManager(sb: Loose, orgId: string, userId: string, personId: string) {
+/** Yourself, an Admin, or a supervisor for someone in their reporting line. */
+async function requireSelfOrSupervisor(sb: Loose, orgId: string, userId: string, personId: string) {
   if (userId === personId) {
     if (!(await roleIn(sb, orgId, userId)))
       throw new Error("You aren't a member of this organisation");
@@ -49,23 +49,23 @@ async function requireSelfOrManager(sb: Loose, orgId: string, userId: string, pe
   });
   if (error) throw new Error(error.message);
   if (data !== true)
-    throw new Error("Only an Admin, or this person's manager, can change their details");
+    throw new Error("Only an Admin, or this person's supervisor, can change their details");
 }
 
 /**
- * Adds a person to the organisation by email, with a role (Employee unless
+ * Adds a person to the organisation by email, with a role (User unless
  * chosen otherwise). Admins only. If the email already has a Talentloom account
  * they join straight away; otherwise an invite is created and its id returned so
  * the caller can email it.
  */
 export const addPersonToOrg = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { orgId: string; email: string; role?: "admin" | "manager" | "employee" }) =>
+  .inputValidator((d: { orgId: string; email: string; role?: "admin" | "employee" }) =>
     z
       .object({
         orgId: z.string().uuid(),
         email: z.string().trim().toLowerCase().email().max(255),
-        role: z.enum(["admin", "manager", "employee"]).default("employee"),
+        role: z.enum(["admin", "employee"]).default("employee"),
       })
       .parse(d),
   )
@@ -167,7 +167,7 @@ export const updatePersonName = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Replaces a member's skills and levels: your own, or as an Admin or their manager. */
+/** Replaces a member's skills and levels: your own, or as an Admin or their supervisor. */
 export const updatePersonSkills = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { orgId: string; userId: string; skills: Skill[] }) =>
@@ -187,7 +187,12 @@ export const updatePersonSkills = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await requireSelfOrManager(context.supabase as Loose, data.orgId, context.userId, data.userId);
+    await requireSelfOrSupervisor(
+      context.supabase as Loose,
+      data.orgId,
+      context.userId,
+      data.userId,
+    );
     const { supabaseAdmin } = await import("@/integrations/supabase/app-admin.server");
     const admin = supabaseAdmin as Loose;
     const { data: member } = await admin

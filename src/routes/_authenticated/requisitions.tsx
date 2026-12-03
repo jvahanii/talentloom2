@@ -54,7 +54,7 @@ function Reqs() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Req | null>(null);
   const [viewing, setViewing] = useState<Req | null>(null);
-  // Admins see every position and choose who else sees each one; Managers may open
+  // Admins see every position and choose who else sees each one; supervisors may open
   // positions; everyone sees the ones they opened or were given.
   const access = useAccess();
   const [sharing, setSharing] = useState<Req | null>(null);

@@ -78,7 +78,7 @@ function PeoplePage() {
   const qc = useQueryClient();
   const { orgId, orgs, refresh } = useOrg();
   // Admins add, remove and give roles; everyone edits their own name and skills,
-  // Managers also the skills and salaries of the people they manage.
+  // supervisors also the skills and salaries of the people below them.
   const access = useAccess();
   const { isAdmin } = access;
   const levelNames = useSkillLevelNames();
@@ -464,9 +464,9 @@ function PeoplePage() {
         <div className="space-y-2 rounded-2xl border-2 border-border bg-card p-4">
           <p className="font-medium">Add or invite a person</p>
           <p className="text-xs text-muted-foreground">
-            Pick a role. An Employee sees their own records and colleagues' basic details; a Manager
-            also the salaries, absences and skill levels of the people they supervise; an Admin sees
-            and manages everything. If the email already has a Talentloom account, they're added
+            Pick a role. A User sees their own records and colleagues' basic details, and as someone's
+            supervisor in the org chart also the salaries, absences and skill levels of the people
+            below them; an Admin sees and manages everything. If the email already has a Talentloom account, they're added
             straight away. Otherwise they're emailed an invite link that works once, only for that
             email address, and expires in 7 days. They are not added to any organisation until they
             open the link and sign in.

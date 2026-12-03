@@ -1437,8 +1437,8 @@ function AbsenceDialog({
         <DialogHeader>
           <DialogTitle>{e?.id ? "Edit the absence" : "Add an absence"}</DialogTitle>
           <DialogDescription>
-            You can add and change your own absences; Managers also those of the people they
-            supervise, and Admins everyone's.
+            You can add and change your own absences; supervisors also those of the people below
+            them, and Admins everyone's.
           </DialogDescription>
         </DialogHeader>
         {e && (

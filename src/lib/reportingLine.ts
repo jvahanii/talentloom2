@@ -3,7 +3,7 @@ export type SupervisorEdge = { person_id: string; supervisor_id: string };
 
 /**
  * Everyone below `me` in the supervisor relationships, at any depth: the people
- * a Manager sees the personal records of. Mirrors manages_person() in the database.
+ * a supervisor sees the personal records of. Mirrors manages_person() in the database.
  */
 export function reportsBelow(edges: SupervisorEdge[], me: string): Set<string> {
   const below = new Set<string>();

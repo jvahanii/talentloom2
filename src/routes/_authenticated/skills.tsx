@@ -83,8 +83,8 @@ function SkillsPage() {
   const [newSkill, setNewSkill] = useState("");
   const [strategicOnly, setStrategicOnly] = useState(false);
   const [newPerson, setNewPerson] = useState("");
-  // Everyone keeps their own skills; Managers also those of the people they
-  // manage, Admins everyone's. The organisation's skill list, strategic skills,
+  // Everyone keeps their own skills; supervisors also those of the people below
+  // them, Admins everyone's. The organisation's skill list, strategic skills,
   // merging and level names are Admins'.
   const access = useAccess();
   const canEditSkills = (userId: string) => userId === access.me || access.canManage(userId);

@@ -10,10 +10,10 @@ import { reportsBelow } from "@/lib/reportingLine";
  * hide what they can't use. The database decides for real (row-level security);
  * these mirror its rules:
  * - Admins see and manage everything.
- * - Managers see and record salaries, absences, work settings and skill levels of
- *   everyone below them in the supervisor relationships, all the way down, and
- *   may open positions.
- * - Employees see their own records, read-only apart from their absences and skills.
+ * - Users see their own records, read-only apart from their absences and skills.
+ * - Supervisors (anyone who supervises someone; the relationships follow the
+ *   active org chart) also see and record salaries, absences, work settings and
+ *   skill levels of everyone below them, all the way down, and may open positions.
  * - Recruitment: Admins see every position; others the positions they opened or
  *   were given access to, with their candidates.
  */
@@ -32,10 +32,11 @@ export type Access = {
   role: OrgRole | null;
   me: string | null;
   isAdmin: boolean;
-  isManager: boolean;
+  /** Supervises someone (from the org chart or by hand), so has a reporting line. */
+  isSupervisor: boolean;
   /** May open new positions. */
   canOpenPositions: boolean;
-  /** Has any part of recruitment to see: Admins and Managers, or anyone given a position. */
+  /** Has any part of recruitment to see: Admins and supervisors, or anyone given a position. */
   canRecruit: boolean;
   /** Records of this person (salary, absences, work settings) may be changed by me. */
   canManage: (userId: string) => boolean;
@@ -50,17 +51,16 @@ export function useAccess(): Access {
   const { user } = useSession();
   const me = user?.id ?? null;
   const isAdmin = role === "admin";
-  const isManager = role === "manager";
 
   const supervisors = useQuery({
     queryKey: supervisorsKey(orgId),
     queryFn: () => fetchSupervisors(orgId as string),
-    enabled: !!orgId && isManager,
+    enabled: !!orgId && !!role && !isAdmin,
   });
 
   const positionAccess = useQuery({
     queryKey: positionAccessKey(orgId, me),
-    enabled: !!orgId && !!me && role === "employee",
+    enabled: !!orgId && !!me && !!role && !isAdmin,
     queryFn: async () => {
       const { count, error } = await db
         .from("requisition_access")
@@ -72,21 +72,20 @@ export function useAccess(): Access {
     },
   });
 
-  const reports = isManager && me ? reportsBelow(supervisors.data ?? [], me) : new Set<string>();
+  const reports = !isAdmin && me ? reportsBelow(supervisors.data ?? [], me) : new Set<string>();
+  const isSupervisor = reports.size > 0;
   const canManage = (userId: string) => isAdmin || reports.has(userId);
 
   return {
     role,
     me,
     isAdmin,
-    isManager,
-    canOpenPositions: isAdmin || isManager,
-    canRecruit: isAdmin || isManager || positionAccess.data === true,
+    isSupervisor,
+    canOpenPositions: isAdmin || isSupervisor,
+    canRecruit: isAdmin || isSupervisor || positionAccess.data === true,
     canManage,
     canSee: (userId: string) => userId === me || canManage(userId),
     loading:
-      orgLoading ||
-      (isManager && supervisors.isLoading) ||
-      (role === "employee" && positionAccess.isLoading),
+      orgLoading || (!isAdmin && !!role && (supervisors.isLoading || positionAccess.isLoading)),
   };
 }

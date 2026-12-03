@@ -1537,7 +1537,7 @@ function OrgChartPage() {
           )}{" "}
           Keep as many charts as you like, for example today's and a planned one. Everyone in the
           organisation sees them; Admins change them. <strong>Supervisors</strong> lists who
-          supervises whom, which also decides whose salaries and absences a Manager sees, and{" "}
+          supervises whom, which also decides whose salaries and absences a supervisor sees, and{" "}
           <strong>Teams</strong> the organisation's teams and who is in each.
         </p>
       </div>

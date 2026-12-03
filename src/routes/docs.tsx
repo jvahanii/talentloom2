@@ -497,9 +497,9 @@ function Docs() {
                   text: (
                     <>
                       To bring someone in, an Admin enters their email on the People page and picks
-                      their role (Employee unless chosen otherwise). Someone who already has an
-                      account is added straight away; anyone else gets an invitation email that only
-                      they can use, once. Or share an invite link: anyone who opens it can create an
+                      their role (User unless chosen otherwise). Someone who already has an account
+                      is added straight away; anyone else gets an invitation email that only they
+                      can use, once. Or share an invite link: anyone who opens it can create an
                       account, but they join only when someone adds them from{" "}
                       <strong>Signed up with a link</strong>. Invites and links expire after 7 days;
                       you can email an invite again, copy its link, or revoke it.
@@ -510,16 +510,17 @@ function Docs() {
                   icon: KeyRound,
                   text: (
                     <>
-                      Everyone has a role. An <strong>Admin</strong> sees and manages everything:
-                      people and their roles, positions and candidates, salaries, org charts, teams
-                      and settings. A <strong>Manager</strong> sees the salaries, bonuses, absences,
-                      vacation days, skill levels and career steps of everyone below them on the{" "}
-                      <a href="#supervisors">Supervisors</a> tab, all the way down, records their
-                      salaries, absences and skills, and may open positions. An{" "}
-                      <strong>Employee</strong> sees their own, and records their own absences and
-                      skills. Everyone sees colleagues' names, roles, teams, the org chart, who
-                      supervises whom, their skills (without levels) and when they are away (without
-                      the reason). Whoever creates an organisation is its first Admin.
+                      Everyone is a <strong>User</strong> or an <strong>Admin</strong>. An Admin
+                      sees and manages everything: people and their roles, positions and candidates,
+                      salaries, org charts, teams and settings. A User sees their own records, and
+                      records their own absences and skills. Someone who supervises others — that
+                      follows the active org chart, see <a href="#supervisors">Supervisors</a> —
+                      also sees the salaries, bonuses, absences, vacation days, skill levels and
+                      career steps of everyone below them, all the way down, records their salaries,
+                      absences and skills, and may open positions. Everyone sees colleagues' names,
+                      roles, teams, the org chart, who supervises whom, their skills (without
+                      levels) and when they are away (without the reason). Whoever creates an
+                      organisation is its first Admin.
                     </>
                   ),
                 },
@@ -748,7 +749,7 @@ function Docs() {
                     icon: ShieldCheck,
                     text: (
                       <>
-                        Only Admins change who supervises whom, since it decides what a Manager
+                        Only Admins change who supervises whom, since it decides what a supervisor
                         sees: the salaries, absences and skill levels of everyone below them here.
                       </>
                     ),
@@ -845,10 +846,10 @@ function Docs() {
             <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
               <strong>Work and vacations</strong> in the side menu covers the organisation's working
               time and everyone's absences. Everyone sees when colleagues are away; the kind of
-              absence, notes and vacation days only for themselves and, for Managers, the people
-              they supervise. Admins set the working time, holidays and kinds of absence. Dates,
-              month and day names and the first day of the week follow your own browser's settings,
-              for example 20.11.2026 with Monday first in Finland.
+              absence, notes and vacation days only for themselves and, for supervisors, the people
+              below them. Admins set the working time, holidays and kinds of absence. Dates, month
+              and day names and the first day of the week follow your own browser's settings, for
+              example 20.11.2026 with Monday first in Finland.
             </p>
             <StepList
               steps={[
@@ -1442,9 +1443,9 @@ function Docs() {
                     icon: KeyRound,
                     text: (
                       <>
-                        You see your own salary. Managers see and change the salaries of the people
-                        they supervise, all the way down; Admins everyone's. Entries can be edited
-                        or deleted.
+                        You see your own salary. Supervisors see and change the salaries of the
+                        people below them, all the way down; Admins everyone's. Entries can be
+                        edited or deleted.
                       </>
                     ),
                   },
@@ -1523,7 +1524,7 @@ function Docs() {
                         Each scheme shows a summary: its people, the results completed, the average
                         achievement and the total payout. Annual salaries come from{" "}
                         <a href="#salaries">Salaries</a>. Admins set up bonus schemes; everyone sees
-                        their own results, and Managers those of the people they supervise.
+                        their own results, and supervisors those of the people below them.
                       </>
                     ),
                   },
