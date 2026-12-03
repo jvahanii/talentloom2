@@ -582,7 +582,8 @@ function Docs() {
                         <strong>New chart</strong>, <strong>Rename</strong>, <strong>Copy</strong>{" "}
                         and <strong>Delete</strong> sit beside the chart picker. An empty chart can
                         also be filled with a copy of another chart. Everyone in the organisation
-                        sees the charts; Admins change them.
+                        sees the active and past charts; planned charts only Admins. Admins change
+                        them.
                       </>
                     ),
                   },

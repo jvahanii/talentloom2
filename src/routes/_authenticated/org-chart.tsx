@@ -1557,11 +1557,12 @@ function OrgChartPage() {
             </>
           )}{" "}
           Keep as many charts as you like, for example today's and a planned one. Everyone in the
-          organisation sees them; Admins change them. <strong>Supervisors</strong> lists who
-          supervises whom, which also decides whose salaries and absences a supervisor sees (it
-          follows the active chart; a supervisor added there by hand shows on the chart as{" "}
-          <Hand className="inline h-3 w-3" /> <em>also under</em>), and <strong>Teams</strong> the
-          organisation's teams and who is in each.
+          organisation sees the active and past charts; planned ones only Admins, who also change
+          them. <strong>Supervisors</strong> lists who supervises whom, which also decides whose
+          salaries and absences a supervisor sees (it follows the active chart; a supervisor added
+          there by hand shows on the chart as <Hand className="inline h-3 w-3" />{" "}
+          <em>also under</em>), and <strong>Teams</strong> the organisation's teams and who is in
+          each.
         </p>
       </div>
 
