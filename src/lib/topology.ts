@@ -82,7 +82,7 @@ export async function placeTeam(
   if (error) {
     throw new Error(
       error.code === "42501"
-        ? "Only people in this organisation can place its teams"
+        ? "Only the team's own members and Admins can place a team"
         : error.message,
     );
   }
