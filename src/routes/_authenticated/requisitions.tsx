@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/app-client";
 import { REQ_STATUS_LABEL, STAGE_LABEL, type Stage } from "@/lib/constants";
 import { useOrg } from "@/lib/org";
-import { useAccess, positionAccessKey } from "@/lib/access";
+import { useAccess } from "@/lib/access";
 import { fetchOrgPeople, orgPeopleKey } from "@/lib/orgCharts";
 import {
   fetchPositionAccess,
@@ -312,7 +312,6 @@ function PositionAccessDialog({
       toast.error(e instanceof Error ? e.message : "Could not change who sees this position");
     } finally {
       await qc.invalidateQueries({ queryKey: positionAccessListKey(orgId) });
-      void qc.invalidateQueries({ queryKey: positionAccessKey(orgId, userId) });
       setBusy(null);
     }
   };

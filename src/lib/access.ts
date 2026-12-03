@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/app-client";
 import { useSession } from "@/lib/auth";
 import { useOrg, type OrgRole } from "@/lib/org";
 import { fetchSupervisors, supervisorsKey } from "@/lib/supervisors";
@@ -18,16 +17,6 @@ import { reportsBelow } from "@/lib/reportingLine";
  *   were given access to, with their candidates.
  */
 
-// requisition_access lives in the external database; the generated types don't know it.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const db = supabase as any;
-
-export const positionAccessKey = (orgId: string | null, me: string | null) => [
-  "my-position-access",
-  orgId,
-  me,
-];
-
 export type Access = {
   role: OrgRole | null;
   me: string | null;
@@ -36,13 +25,11 @@ export type Access = {
   isSupervisor: boolean;
   /** May open new positions. */
   canOpenPositions: boolean;
-  /** Has any part of recruitment to see: Admins and supervisors, or anyone given a position. */
-  canRecruit: boolean;
   /** Records of this person (salary, absences, work settings) may be changed by me. */
   canManage: (userId: string) => boolean;
   /** This person's personal records (salary, absence reasons, skill levels) are visible to me. */
   canSee: (userId: string) => boolean;
-  /** Still finding out (role, supervisors or position access). */
+  /** Still finding out (role or supervisors). */
   loading: boolean;
 };
 
@@ -58,20 +45,6 @@ export function useAccess(): Access {
     enabled: !!orgId && !!role && !isAdmin,
   });
 
-  const positionAccess = useQuery({
-    queryKey: positionAccessKey(orgId, me),
-    enabled: !!orgId && !!me && !!role && !isAdmin,
-    queryFn: async () => {
-      const { count, error } = await db
-        .from("requisition_access")
-        .select("requisition_id", { count: "exact", head: true })
-        .eq("org_id", orgId)
-        .eq("user_id", me);
-      if (error) throw error;
-      return (count ?? 0) > 0;
-    },
-  });
-
   const reports = !isAdmin && me ? reportsBelow(supervisors.data ?? [], me) : new Set<string>();
   const isSupervisor = reports.size > 0;
   const canManage = (userId: string) => isAdmin || reports.has(userId);
@@ -82,10 +55,8 @@ export function useAccess(): Access {
     isAdmin,
     isSupervisor,
     canOpenPositions: isAdmin || isSupervisor,
-    canRecruit: isAdmin || isSupervisor || positionAccess.data === true,
     canManage,
     canSee: (userId: string) => userId === me || canManage(userId),
-    loading:
-      orgLoading || (!isAdmin && !!role && (supervisors.isLoading || positionAccess.isLoading)),
+    loading: orgLoading || (!isAdmin && !!role && supervisors.isLoading),
   };
 }
