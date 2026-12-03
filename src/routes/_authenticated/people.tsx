@@ -37,6 +37,9 @@ import {
 } from "@/lib/salaries";
 import { sendInviteEmail } from "@/lib/invite.functions";
 import { amISuperuser } from "@/lib/admin.functions";
+import { fetchSupervisors, supervisorsKey } from "@/lib/supervisors";
+import { reportsBelow } from "@/lib/reportingLine";
+import { useRememberedTab } from "@/hooks/useRememberedTab";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -59,6 +62,17 @@ type Person = {
   /** A superuser: only a superuser may remove them or change their role. */
   isSuperuser: boolean;
 };
+
+/** How the People list can be sorted. */
+const SORTS = {
+  reports: "My reports first",
+  name: "Name (A–Z)",
+  role: "Admins first",
+  newest: "Newest members first",
+  oldest: "Oldest members first",
+} as const;
+type SortKey = keyof typeof SORTS;
+const SORT_KEYS = Object.keys(SORTS) as SortKey[];
 
 const selectCls =
   "h-9 rounded-xl border border-input bg-white/70 px-2 text-sm outline-none focus:border-teal-500 dark:bg-white/5";
@@ -225,6 +239,42 @@ function PeoplePage() {
   const [names, setNames] = useState<Record<string, string>>({});
   const [skillDrafts, setSkillDrafts] = useState<Record<string, Skill[]>>({});
   const [filter, setFilter] = useState("");
+  // The list's order, remembered in this browser.
+  const [sort, chooseSort] = useRememberedTab("people-sort", SORT_KEYS, "reports");
+
+  // My reporting line (whatever my role): highlighted, and first in "My reports first".
+  const supervisors = useQuery({
+    queryKey: supervisorsKey(orgId),
+    enabled: !!orgId,
+    queryFn: () => fetchSupervisors(orgId!),
+  });
+  const myLine = useMemo(() => {
+    const me = access.me;
+    const edges = supervisors.data ?? [];
+    const direct = new Set(edges.filter((e) => e.supervisor_id === me).map((e) => e.person_id));
+    return { direct, all: me ? reportsBelow(edges, me) : new Set<string>() };
+  }, [supervisors.data, access.me]);
+  /** 2: reports to me directly, 1: further down my line, 0: neither. */
+  const lineRank = (p: Person) =>
+    myLine.direct.has(p.userId) ? 2 : myLine.all.has(p.userId) ? 1 : 0;
+  const byName = (a: Person, b: Person) =>
+    (a.name || a.email || "").localeCompare(b.name || b.email || "", undefined, {
+      sensitivity: "base",
+    });
+  const order = (a: Person, b: Person) => {
+    switch (sort) {
+      case "reports":
+        return lineRank(b) - lineRank(a) || byName(a, b);
+      case "role":
+        return Number(b.role === "admin") - Number(a.role === "admin") || byName(a, b);
+      case "newest":
+        return b.joinedAt.localeCompare(a.joinedAt);
+      case "oldest":
+        return a.joinedAt.localeCompare(b.joinedAt);
+      default:
+        return byName(a, b);
+    }
+  };
   const [busy, setBusy] = useState<string | null>(null);
 
   const reload = () => {
@@ -544,13 +594,37 @@ function PeoplePage() {
         </div>
       )}
 
-      <Input
-        value={filter}
-        onChange={(e) => setFilter(e.target.value)}
-        placeholder="Find people by name, email, skill or level"
-        className="max-w-sm"
-        aria-label="Find people"
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          placeholder="Find people by name, email, skill or level"
+          className="max-w-sm"
+          aria-label="Find people"
+        />
+        <label className="flex items-center gap-2 text-sm text-muted-foreground">
+          Sort
+          <select
+            className={selectCls}
+            value={sort}
+            onChange={(e) => chooseSort(e.target.value)}
+            aria-label="Sort people"
+          >
+            {SORT_KEYS.map((k) => (
+              <option key={k} value={k}>
+                {SORTS[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+        {myLine.all.size > 0 && (
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="h-3 w-3 rounded-sm border-l-4 border-l-primary bg-primary/10" />
+            Your reports ({myLine.direct.size} direct
+            {myLine.all.size > myLine.direct.size && `, ${myLine.all.size} in all`})
+          </span>
+        )}
+      </div>
 
       <div className="rounded-2xl border-2 border-border bg-card">
         <div className={`hidden border-b border-border px-3 lg:grid ${rowGrid}`}>
@@ -572,12 +646,20 @@ function PeoplePage() {
                 ...p.skills.map((s) => `${s.name} ${skillLevelLabel(s.level, levelNames) ?? ""}`),
               ].some((v) => v.toLowerCase().includes(q));
             })
+            .sort(order)
             .map((p) => {
               const draft = names[p.userId];
               const changed =
                 draft !== undefined && draft.trim() !== (p.name ?? "") && draft.trim() !== "";
+              const rank = lineRank(p);
               return (
-                <li key={p.memberId} className={`grid gap-3 p-3 sm:grid-cols-2 ${rowGrid}`}>
+                <li
+                  key={p.memberId}
+                  className={
+                    `grid gap-3 p-3 sm:grid-cols-2 ${rowGrid}` +
+                    (rank ? " border-l-4 border-l-primary bg-primary/5 pl-2" : "")
+                  }
+                >
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-1.5">
                       {isAdmin || p.isSelf ? (
@@ -628,6 +710,11 @@ function PeoplePage() {
                       {p.email || "—"}
                       {p.isSelf && <span className="ml-1 text-xs">(you)</span>}
                     </p>
+                    {rank > 0 && (
+                      <p className="text-xs font-medium text-primary">
+                        {rank === 2 ? "Reports to you" : "In your reporting line"}
+                      </p>
+                    )}
                     <p className="text-xs text-muted-foreground">
                       Joined {formatDate(p.joinedAt)}
                       {p.accountCreatedAt && <> · account {formatDate(p.accountCreatedAt)}</>}
