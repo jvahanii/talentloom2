@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useOrg } from "@/lib/org";
+import { useAccess } from "@/lib/access";
 import { useSession } from "@/lib/auth";
 import { useRememberedTab } from "@/hooks/useRememberedTab";
 import { RecordHistory, WorkHistory } from "@/components/work/WorkHistory";
@@ -137,6 +138,12 @@ type Ctx = {
   kindOf: (key: string) => LeaveKind;
   /** Dates, months and weekdays in the viewer's own format. */
   fmt: DateFormat;
+  /** Own absences, and those of people one manages (Admins: everyone's). */
+  canEditAbsence: (personId: string) => boolean;
+  /** A person's vacation balance and work settings are visible to the viewer. */
+  canSeePerson: (personId: string) => boolean;
+  /** Their work settings may be changed by the viewer. */
+  canEditPerson: (personId: string) => boolean;
 };
 
 /** "2,5" or "2.5" as a number; empty as null. */
@@ -151,6 +158,7 @@ function WorkPage() {
   const qc = useQueryClient();
   const { orgId, orgs } = useOrg();
   const { user } = useSession();
+  const access = useAccess();
   const orgName = orgs.find((o) => o.org_id === orgId)?.name ?? "your organisation";
   const [tab, chooseTab] = useRememberedTab(
     "work-and-vacations",
@@ -298,7 +306,16 @@ function WorkPage() {
     ownKinds,
     kindOf,
     fmt,
+    canEditAbsence: (pid) => pid === user?.id || access.canManage(pid),
+    canSeePerson: access.canSee,
+    canEditPerson: access.canManage,
   };
+  // Holidays, days off, kinds of absence and working time are the organisation's: Admins'.
+  const adminOnly = (action: () => Promise<boolean>) =>
+    access.isAdmin
+      ? action()
+      : (toast.error("Only an Admin can change the organisation's settings"),
+        Promise.resolve(false));
 
   const addAbsence = (date?: string, personId?: string) =>
     setEditing({
@@ -319,7 +336,8 @@ function WorkPage() {
           <h1 className="text-2xl font-bold">Work and vacations</h1>
           <p className="text-sm text-muted-foreground">
             Working time, national holidays and days off, and everyone's absences and vacation days
-            in {orgName}. Everyone in the organisation can see and edit them.
+            in {orgName}. Everyone sees when colleagues are away; the kind of absence and vacation
+            days only for themselves and the people they manage.
           </p>
         </div>
         <Button onClick={() => addAbsence()}>
@@ -366,32 +384,40 @@ function WorkPage() {
             daysOff={daysOffQ.data ?? []}
             allCountries={countriesQ.data ?? {}}
             busy={busy}
-            onCountries={(next, ok) => saveSettings({ ...settings, countries: next }, ok)}
-            onAdd={(d, ok) => run(() => addDayOff(orgId, d), ok)}
+            onCountries={(next, ok) =>
+              adminOnly(() => saveSettings({ ...settings, countries: next }, ok))
+            }
+            onAdd={(d, ok) => adminOnly(() => run(() => addDayOff(orgId, d), ok))}
             onDelete={(ids, ok) =>
-              run(async () => {
-                for (const id of ids) await deleteDayOff(id);
-              }, ok)
+              adminOnly(() =>
+                run(async () => {
+                  for (const id of ids) await deleteDayOff(id);
+                }, ok),
+              )
             }
           />
         </TabsContent>
 
         <TabsContent value="kinds">
-          <KindsTab
-            ctx={ctx}
-            busy={busy}
-            onAdd={(k) => run(() => addCustomKind(orgId, k), `Added ${k.label.trim()}`)}
-            onChange={(id, change, ok) => run(() => updateCustomKind(id, change), ok)}
-          />
+          <fieldset disabled={!access.isAdmin} className="min-w-0">
+            <KindsTab
+              ctx={ctx}
+              busy={busy}
+              onAdd={(k) => run(() => addCustomKind(orgId, k), `Added ${k.label.trim()}`)}
+              onChange={(id, change, ok) => run(() => updateCustomKind(id, change), ok)}
+            />
+          </fieldset>
         </TabsContent>
 
         <TabsContent value="time">
-          <WorkTimeTab
-            fmt={fmt}
-            settings={settings}
-            busy={busy}
-            onSave={(next) => saveSettings(next, "Saved the working time")}
-          />
+          <fieldset disabled={!access.isAdmin} className="min-w-0">
+            <WorkTimeTab
+              fmt={fmt}
+              settings={settings}
+              busy={busy}
+              onSave={(next) => saveSettings(next, "Saved the working time")}
+            />
+          </fieldset>
         </TabsContent>
 
         <TabsContent value="history">
@@ -1169,7 +1195,7 @@ function DayInspector({
                           )}
                         </div>
                       </button>
-                      {items.length === 1 && !isSelected && (
+                      {items.length === 1 && !isSelected && ctx.canEditAbsence(personId) && (
                         <Button
                           size="icon"
                           variant="ghost"
@@ -1216,29 +1242,31 @@ function DayInspector({
                                     {k.label} · {days} working {days === 1 ? "day" : "days"}
                                   </div>
                                 </div>
-                                <div className="flex shrink-0 items-center gap-1">
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-7 px-2 text-xs"
-                                    onClick={() => onEdit(a)}
-                                  >
-                                    <Pencil className="mr-1 h-3 w-3" /> Edit
-                                  </Button>
-                                  {items.length > 1 && (
+                                {ctx.canEditAbsence(a.person_id) && (
+                                  <div className="flex shrink-0 items-center gap-1">
                                     <Button
-                                      size="icon"
+                                      size="sm"
                                       variant="outline"
-                                      className="h-7 w-7 text-destructive hover:text-destructive"
-                                      disabled={busy}
-                                      onClick={() => onDelete(a.id)}
-                                      aria-label={`Delete duplicate ${k.label} for ${name}`}
-                                      title="Delete this entry"
+                                      className="h-7 px-2 text-xs"
+                                      onClick={() => onEdit(a)}
                                     >
-                                      <Trash2 className="h-3.5 w-3.5" />
+                                      <Pencil className="mr-1 h-3 w-3" /> Edit
                                     </Button>
-                                  )}
-                                </div>
+                                    {items.length > 1 && (
+                                      <Button
+                                        size="icon"
+                                        variant="outline"
+                                        className="h-7 w-7 text-destructive hover:text-destructive"
+                                        disabled={busy}
+                                        onClick={() => onDelete(a.id)}
+                                        aria-label={`Delete duplicate ${k.label} for ${name}`}
+                                        title="Delete this entry"
+                                      >
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                      </Button>
+                                    )}
+                                  </div>
+                                )}
                               </div>
                               {a.note && (
                                 <p className="whitespace-pre-wrap break-words rounded bg-muted/50 px-2 py-1 text-[11px]">
@@ -1296,20 +1324,22 @@ function DayInspector({
                           </div>
                         )}
 
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 w-full text-xs"
-                          onClick={() => {
-                            const latestEnd = items.reduce(
-                              (max, a) => (a.end_date > max ? a.end_date : max),
-                              iso,
-                            );
-                            onAdd(addDays(latestEnd, 1), personId);
-                          }}
-                        >
-                          <Plus className="mr-1 h-3 w-3" /> Add another absence for {name}
-                        </Button>
+                        {ctx.canEditAbsence(personId) && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 w-full text-xs"
+                            onClick={() => {
+                              const latestEnd = items.reduce(
+                                (max, a) => (a.end_date > max ? a.end_date : max),
+                                iso,
+                              );
+                              onAdd(addDays(latestEnd, 1), personId);
+                            }}
+                          >
+                            <Plus className="mr-1 h-3 w-3" /> Add another absence for {name}
+                          </Button>
+                        )}
                       </div>
                     )}
                   </li>
@@ -1407,7 +1437,8 @@ function AbsenceDialog({
         <DialogHeader>
           <DialogTitle>{e?.id ? "Edit the absence" : "Add an absence"}</DialogTitle>
           <DialogDescription>
-            Anyone in the organisation can add and change absences.
+            You can add and change your own absences; Managers also those of the people they
+            supervise, and Admins everyone's.
           </DialogDescription>
         </DialogHeader>
         {e && (
@@ -1425,11 +1456,13 @@ function AbsenceDialog({
                   <SelectValue placeholder="Pick someone from People" />
                 </SelectTrigger>
                 <SelectContent>
-                  {ctx.people.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.name}
-                    </SelectItem>
-                  ))}
+                  {ctx.people
+                    .filter((p) => ctx.canEditAbsence(p.id))
+                    .map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.name}
+                      </SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </div>
@@ -1647,42 +1680,46 @@ function VacationsTab({
             </tr>
           </thead>
           <tbody>
-            {ctx.people.map((p) => {
-              const b = ctx.balanceOf(p.id);
-              const ps = psById.get(p.id);
-              return (
-                <tr key={p.id} className="border-b border-border/60">
-                  <td className="py-2 pr-3 font-medium">{p.name}</td>
-                  <td className="py-2 pr-3">{ctx.countryName(ctx.countryOf(p.id))}</td>
-                  <td className="py-2 pr-3 text-xs">
-                    {dayNames(ctx.workDaysOf(p.id))} ·{" "}
-                    {fmtDays(ps?.hours_per_day ?? ctx.settings.hours_per_day)} h
-                  </td>
-                  <td className="py-2 pr-3 text-right">{fmtDays(b.rate)}</td>
-                  <td className="py-2 pr-3 text-right">
-                    {fmtDays(b.earned)}
-                    {ps?.accrued_override != null && <ByHand />}
-                  </td>
-                  <td className="py-2 pr-3 text-right">
-                    {fmtDays(b.used)}
-                    {ps?.used_override != null && <ByHand />}
-                  </td>
-                  <td
-                    className={cn(
-                      "py-2 pr-3 text-right font-semibold",
-                      b.left < 0 && "text-destructive",
-                    )}
-                  >
-                    {fmtDays(b.left)}
-                  </td>
-                  <td className="py-2 text-right">
-                    <Button size="sm" variant="outline" onClick={() => onEdit(p.id)}>
-                      <Pencil className="mr-1 h-3.5 w-3.5" /> Edit
-                    </Button>
-                  </td>
-                </tr>
-              );
-            })}
+            {ctx.people
+              .filter((p) => ctx.canSeePerson(p.id))
+              .map((p) => {
+                const b = ctx.balanceOf(p.id);
+                const ps = psById.get(p.id);
+                return (
+                  <tr key={p.id} className="border-b border-border/60">
+                    <td className="py-2 pr-3 font-medium">{p.name}</td>
+                    <td className="py-2 pr-3">{ctx.countryName(ctx.countryOf(p.id))}</td>
+                    <td className="py-2 pr-3 text-xs">
+                      {dayNames(ctx.workDaysOf(p.id))} ·{" "}
+                      {fmtDays(ps?.hours_per_day ?? ctx.settings.hours_per_day)} h
+                    </td>
+                    <td className="py-2 pr-3 text-right">{fmtDays(b.rate)}</td>
+                    <td className="py-2 pr-3 text-right">
+                      {fmtDays(b.earned)}
+                      {ps?.accrued_override != null && <ByHand />}
+                    </td>
+                    <td className="py-2 pr-3 text-right">
+                      {fmtDays(b.used)}
+                      {ps?.used_override != null && <ByHand />}
+                    </td>
+                    <td
+                      className={cn(
+                        "py-2 pr-3 text-right font-semibold",
+                        b.left < 0 && "text-destructive",
+                      )}
+                    >
+                      {fmtDays(b.left)}
+                    </td>
+                    <td className="py-2 text-right">
+                      {ctx.canEditPerson(p.id) && (
+                        <Button size="sm" variant="outline" onClick={() => onEdit(p.id)}>
+                          <Pencil className="mr-1 h-3.5 w-3.5" /> Edit
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
           </tbody>
         </table>
         {ctx.people.length === 0 && (

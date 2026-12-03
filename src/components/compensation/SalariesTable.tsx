@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Minus } from "lucide-react";
 import { useOrg } from "@/lib/org";
+import { useAccess } from "@/lib/access";
 import { cn } from "@/lib/utils";
 import { fetchOrgPeople, orgPeopleKey } from "@/lib/orgCharts";
 import { fetchWorkSettings, workSettingsKey } from "@/lib/workVacations";
@@ -55,6 +56,8 @@ const dateText = (iso: string) =>
 
 export function SalariesTable() {
   const { orgId } = useOrg();
+  // Salaries are seen by the person, their managers and Admins; recorded by the latter two.
+  const access = useAccess();
   const peopleQ = useQuery({
     queryKey: orgPeopleKey(orgId),
     enabled: !!orgId,
@@ -80,23 +83,25 @@ export function SalariesTable() {
   const hours = hoursPerYearFromWorkSettings(workQ.data);
   const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? "Someone";
 
-  const rows: Row[] = people.map((p) => {
-    const entries = byUser.get(p.id) ?? [];
-    const current = currentSalaryOf(entries);
-    const i = current ? entries.findIndex((e) => e.id === current.entry.id) : -1;
-    const previous = i >= 0 ? entries[i + 1] : undefined;
-    const cost = current ? salaryToMonthlyAnnual(current.entry, hours) : null;
-    return {
-      id: p.id,
-      name: p.name,
-      email: p.email,
-      entries,
-      current,
-      previous,
-      delta: current ? salaryDelta(current.entry, previous) : null,
-      annual: cost ? { amount: cost.annual, currency: cost.currency } : null,
-    };
-  });
+  const rows: Row[] = people
+    .filter((p) => access.canSee(p.id))
+    .map((p) => {
+      const entries = byUser.get(p.id) ?? [];
+      const current = currentSalaryOf(entries);
+      const i = current ? entries.findIndex((e) => e.id === current.entry.id) : -1;
+      const previous = i >= 0 ? entries[i + 1] : undefined;
+      const cost = current ? salaryToMonthlyAnnual(current.entry, hours) : null;
+      return {
+        id: p.id,
+        name: p.name,
+        email: p.email,
+        entries,
+        current,
+        previous,
+        delta: current ? salaryDelta(current.entry, previous) : null,
+        annual: cost ? { amount: cost.annual, currency: cost.currency } : null,
+      };
+    });
 
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = rows
@@ -295,6 +300,7 @@ export function SalariesTable() {
         }
         entries={openRow?.entries ?? []}
         nameOf={nameOf}
+        canEdit={openRow ? access.canManage(openRow.id) : false}
         onClose={() => setOpen(null)}
       />
     </div>

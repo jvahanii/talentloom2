@@ -11,6 +11,7 @@ import { type Skill } from "@/lib/skills";
 import { fetchMemberSkills } from "@/lib/skillLevels";
 import { updatePersonSkills } from "@/lib/people.functions";
 import { useOrg } from "@/lib/org";
+import { useAccess } from "@/lib/access";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({ meta: [{ title: "Settings — Talentloom" }] }),
@@ -23,6 +24,8 @@ const inputCls =
 function Settings() {
   const qc = useQueryClient();
   const { orgId, orgs } = useOrg();
+  // Organisation settings, sample data and deleting the organisation are for Admins.
+  const { isAdmin } = useAccess();
   const orgName = orgs.find((o) => o.org_id === orgId)?.name ?? "";
   // Skills belong to an organisation: the current one, if you're a member of it.
   const levelOrg = orgs.find((o) => o.org_id === orgId && !o.viaSuperuser) ?? null;
@@ -149,21 +152,23 @@ function Settings() {
           </button>
         </div>
 
-        <OrgSettings />
+        {isAdmin && <OrgSettings />}
 
-        <div className="glass rounded-2xl p-5">
-          <h3 className="font-display font-semibold">Sample data</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Remove the seeded example candidates and positions. Your own data is untouched.
-          </p>
-          <button
-            onClick={clearSamples}
-            disabled={clearing}
-            className="mt-4 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-2 text-sm font-medium text-destructive hover:bg-destructive/20 disabled:opacity-60"
-          >
-            {clearing ? "Clearing…" : "Clear sample data"}
-          </button>
-        </div>
+        {isAdmin && (
+          <div className="glass rounded-2xl p-5">
+            <h3 className="font-display font-semibold">Sample data</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Remove the seeded example candidates and positions. Your own data is untouched.
+            </p>
+            <button
+              onClick={clearSamples}
+              disabled={clearing}
+              className="mt-4 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-2 text-sm font-medium text-destructive hover:bg-destructive/20 disabled:opacity-60"
+            >
+              {clearing ? "Clearing…" : "Clear sample data"}
+            </button>
+          </div>
+        )}
 
         <div className="glass rounded-2xl p-5">
           <div className="flex items-center justify-between">
@@ -192,7 +197,7 @@ function Settings() {
         </div>
       </div>
 
-      {orgId && <DeleteOrgPanel orgId={orgId} orgName={orgName} />}
+      {orgId && isAdmin && <DeleteOrgPanel orgId={orgId} orgName={orgName} />}
     </div>
   );
 }

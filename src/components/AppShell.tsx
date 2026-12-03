@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { Link, Navigate, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   KanbanSquare,
   Users,
@@ -26,6 +26,7 @@ import { supabase } from "@/integrations/supabase/app-client";
 import { clerkSignOut } from "@/lib/clerk";
 import { useSession, type AppUser } from "@/lib/auth";
 import { OrgProvider, useOrg } from "@/lib/org";
+import { useAccess, type Access } from "@/lib/access";
 import { OrgPicker } from "@/components/OrgPicker";
 import { amISuperuser } from "@/lib/admin.functions";
 import { toast } from "sonner";
@@ -48,12 +49,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-// `org: true` items only make sense inside an organisation.
-const NAV = [
-  { to: "/pipeline", label: "Candidate flow", icon: KanbanSquare, org: true },
-  { to: "/candidates", label: "Candidates", icon: Users, org: true },
-  { to: "/requisitions", label: "Positions", icon: Briefcase, org: true },
-  { to: "/analytics", label: "Analytics", icon: BarChart3, org: true },
+// `org: true` items only make sense inside an organisation. `need` limits an item
+// to people with access to recruitment (`recruit`) or to Admins (`admin`).
+type Need = "recruit" | "admin";
+const NAV: { to: string; label: string; icon: typeof Users; org: boolean; need?: Need }[] = [
+  { to: "/pipeline", label: "Candidate flow", icon: KanbanSquare, org: true, need: "recruit" },
+  { to: "/candidates", label: "Candidates", icon: Users, org: true, need: "recruit" },
+  { to: "/requisitions", label: "Positions", icon: Briefcase, org: true, need: "recruit" },
+  { to: "/analytics", label: "Analytics", icon: BarChart3, org: true, need: "recruit" },
   { to: "/people", label: "People", icon: UsersRound, org: true },
   { to: "/org-chart", label: "Org chart & teams", icon: Workflow, org: true },
   { to: "/work-and-vacations", label: "Work and vacations", icon: CalendarDays, org: true },
@@ -61,10 +64,44 @@ const NAV = [
   { to: "/career-paths", label: "Career paths", icon: TrendingUp, org: true },
   { to: "/compensation", label: "Compensation", icon: Wallet, org: true },
   { to: "/surveys", label: "Surveys", icon: Activity, org: false },
-  { to: "/import", label: "Import", icon: Upload, org: true },
-  { to: "/export", label: "Export", icon: Download, org: true },
+  { to: "/import", label: "Import", icon: Upload, org: true, need: "admin" },
+  { to: "/export", label: "Export", icon: Download, org: true, need: "admin" },
   { to: "/settings", label: "Settings", icon: Settings, org: false },
 ];
+
+const under = (pathname: string, to: string) => pathname === to || pathname.startsWith(to + "/");
+
+/** What the page at this path needs, if anything. */
+function needOf(pathname: string): Need | undefined {
+  return NAV.find((item) => under(pathname, item.to))?.need;
+}
+
+function allows(access: Access, need: Need | undefined) {
+  if (need === "admin") return access.isAdmin;
+  if (need === "recruit") return access.canRecruit;
+  return true;
+}
+
+/**
+ * Keeps people out of pages their role has no use for (the database would show
+ * them nothing anyway). Someone without recruitment lands on People instead of
+ * the candidate flow.
+ */
+function RoleGate({ children }: { children: ReactNode }) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const access = useAccess();
+  const need = needOf(pathname);
+  if (!need || access.loading || allows(access, need)) return <>{children}</>;
+  if (need === "recruit") return <Navigate to="/people" replace />;
+  return (
+    <div className="mx-auto mt-16 max-w-md rounded-2xl border border-border p-6 text-center">
+      <h1 className="text-lg font-semibold">This page is for Admins</h1>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Ask an Admin of your organisation if you need something from it.
+      </p>
+    </div>
+  );
+}
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -76,8 +113,11 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
     staleTime: Infinity,
     retry: false,
   });
+  const access = useAccess();
   const items = [
-    ...(noOrganisation ? NAV.filter((item) => !item.org) : NAV),
+    ...(noOrganisation
+      ? NAV.filter((item) => !item.org)
+      : NAV.filter((item) => !item.need || access.loading || allows(access, item.need))),
     ...(me?.superuser ? [{ to: "/admin", label: "Superuser", icon: ShieldCheck, org: false }] : []),
   ];
   return (
@@ -94,7 +134,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
         </Link>
       )}
       {items.map((item) => {
-        const active = pathname === item.to || pathname.startsWith(item.to + "/");
+        const active = under(pathname, item.to);
         return (
           <Link
             key={item.to}
@@ -506,7 +546,9 @@ function ShellInner({ children }: { children: ReactNode }) {
             {user && <SignOutButton />}
           </div>
         </header>
-        <main className="flex-1 p-4 md:p-6">{noOrganisation ? <NoOrganisation /> : children}</main>
+        <main className="flex-1 p-4 md:p-6">
+          {noOrganisation ? <NoOrganisation /> : <RoleGate>{children}</RoleGate>}
+        </main>
       </div>
       {needsOrgChoice && <OrgPicker />}
     </div>

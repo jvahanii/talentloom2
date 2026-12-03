@@ -119,7 +119,12 @@ export async function fetchSkillHistory(
   }));
 }
 
-/** Skills in the organisation's space by person; pass ids to fetch only those people. */
+/**
+ * Skills in the organisation's space by person; pass ids to fetch only those
+ * people. Read from member_skills_visible: everyone sees colleagues' skills, but
+ * a level only for themselves, the people they manage and as an Admin (null
+ * otherwise, like a skill with no level).
+ */
 export async function fetchMemberSkills(
   orgId: string,
   userIds?: string[],
@@ -127,7 +132,7 @@ export async function fetchMemberSkills(
   if (userIds && !userIds.length) return new Map();
   const { root } = await fetchSkillSpace(orgId);
   let query = db
-    .from("org_member_skills")
+    .from("member_skills_visible")
     .select("user_id, skill, level, position")
     .eq("org_id", root);
   if (userIds) query = query.in("user_id", userIds);

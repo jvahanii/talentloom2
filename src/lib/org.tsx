@@ -3,8 +3,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/clerk-react";
 import { supabase } from "@/integrations/supabase/app-client";
 
-/** Everyone in an organisation is an Admin and can see and edit everything in it. */
-export type OrgRole = "admin";
+import { asOrgRole, type OrgRole } from "@/lib/roles";
+
+export type { OrgRole };
 
 export interface OrgMembership {
   org_id: string;
@@ -69,7 +70,7 @@ async function fetchMemberships(signedIn: boolean): Promise<OrgMembership[]> {
   if (error) throw error;
   const memberships: OrgMembership[] = ((data ?? []) as unknown as MemberRow[]).map((m) => ({
     org_id: m.org_id,
-    role: m.role,
+    role: asOrgRole(m.role),
     name: m.organizations?.name ?? "Organisation",
     title_id: m.title_id,
     title_name: m.organization_titles?.name ?? null,
@@ -82,6 +83,8 @@ async function fetchMemberships(signedIn: boolean): Promise<OrgMembership[]> {
     supabase.rpc as unknown as (fn: string) => Promise<{ data: boolean | null; error: unknown }>
   )("is_superuser");
   if (superuser !== true) return memberships;
+  // The database treats a superuser as an Admin everywhere, whatever their own role.
+  for (const m of memberships) m.role = "admin";
   const { data: allOrgs } = await supabase.from("organizations").select("id, name").order("name");
   const mine = new Set(memberships.map((m) => m.org_id));
   return [

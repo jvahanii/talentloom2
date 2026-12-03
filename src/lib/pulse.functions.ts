@@ -339,21 +339,23 @@ export const deletePulseSurvey = createServerFn({ method: "POST" })
     fail(le);
     const orgIds = ((links ?? []) as Loose[]).map((x) => x.org_id as string);
     if (orgIds.length) {
+      // Within an organisation, its surveys are its Admins'.
       const { data: mem, error: me } = await admin
         .from("organization_members")
         .select("org_id")
         .eq("user_id", context.userId)
+        .eq("role", "admin")
         .in("org_id", orgIds);
       fail(me);
       const memberships = (mem ?? []) as Loose[];
       const isCreator = survey.owner_id === context.userId;
       if (isCreator && memberships.length === 0) {
         throw new Error(
-          "This survey is shared with an organisation you have left. Ask someone in that organisation to delete it.",
+          "This survey is shared with an organisation you're no longer an Admin of. Ask one of its Admins to delete it.",
         );
       }
       if (!isCreator && memberships.length === 0) {
-        throw new Error("Only someone in a linked organisation can delete this survey.");
+        throw new Error("Only an Admin of a linked organisation can delete this survey.");
       }
     }
     const { error } = await sb.from("pulse_surveys").delete().eq("id", data.id);

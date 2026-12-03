@@ -327,7 +327,7 @@ export function BonusSchemes() {
           <p className="text-sm text-muted-foreground">
             Set up a scheme's measures and people, enter the results — company-wide ones once,
             individual ones per person — and review the payouts. Salaries come from the People page.
-            Everyone in the organisation can see and edit them.
+            Admins set them up; everyone sees the schemes, and their own results.
           </p>
         </div>
         <Button onClick={() => setForm(newForm())}>

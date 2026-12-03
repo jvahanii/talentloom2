@@ -165,23 +165,40 @@ export async function savePersonSettings(orgId: string, p: PersonSettings) {
 export type Absence = {
   id: string;
   person_id: string;
+  /** HIDDEN_KIND when the viewer may see only that the person is away. */
   kind: string;
   start_date: string;
   end_date: string;
   note: string | null;
 };
 
+/**
+ * The kind shown for a colleague's absence whose kind and note the viewer may
+ * not see (only the person, their managers and Admins may).
+ */
+export const HIDDEN_KIND = "hidden";
+
 export const absencesKey = (orgId: string | null) => ["work-absences", orgId];
 
+/**
+ * Everyone's absences in the organisation. Read from absences_visible, which
+ * gives colleagues' dates but hides their kind and note unless the viewer is the
+ * person, their manager or an Admin.
+ */
 export async function fetchAbsences(orgId: string): Promise<Absence[]> {
   const { data, error } = await db
-    .from("work_absences")
-    .select("id, person_id, kind, start_date, end_date, note")
+    .from("absences_visible")
+    .select("id, person_id, kind, start_date, end_date, note, details_hidden")
     .eq("org_id", orgId)
     .order("start_date", { ascending: true })
     .limit(5000);
   if (error) throw error;
-  return (data ?? []) as Absence[];
+  return ((data ?? []) as (Absence & { kind: string | null; details_hidden: boolean })[]).map(
+    ({ details_hidden, ...a }) => ({
+      ...a,
+      kind: details_hidden ? HIDDEN_KIND : (a.kind ?? "other"),
+    }),
+  );
 }
 
 export const MAX_ABSENCE_NOTE = 500;
@@ -393,9 +410,11 @@ const ALL_LEAVE = [
   ...GENERIC_STATUTORY,
 ];
 const OTHER = GENERAL_LEAVE.find((k) => k.key === "other")!;
+const HIDDEN: LeaveKind = { key: HIDDEN_KIND, label: "Away", tone: TONE_CLASSES.slate };
 
 /** A kind of absence by its key; unknown keys read as "Other absence". */
 export const leaveKind = (key: string, own: LeaveKind[] = []): LeaveKind =>
+  (key === HIDDEN_KIND ? HIDDEN : undefined) ??
   ALL_LEAVE.find((k) => k.key === key) ??
   own.find((k) => k.key === key) ?? { ...OTHER, key, label: "Other absence" };
 

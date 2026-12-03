@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/app-client";
 import { useOrg } from "@/lib/org";
+import { useAccess } from "@/lib/access";
 import {
   skillLevelLabel,
   skillLevelColor,
@@ -82,6 +83,12 @@ function SkillsPage() {
   const [newSkill, setNewSkill] = useState("");
   const [strategicOnly, setStrategicOnly] = useState(false);
   const [newPerson, setNewPerson] = useState("");
+  // Everyone keeps their own skills; Managers also those of the people they
+  // manage, Admins everyone's. The organisation's skill list, strategic skills,
+  // merging and level names are Admins'.
+  const access = useAccess();
+  const canEditSkills = (userId: string) => userId === access.me || access.canManage(userId);
+  const personForNew = newPerson || (access.isAdmin ? "" : (access.me ?? ""));
   const [newLevel, setNewLevel] = useState("");
   const [addTo, setAddTo] = useState<Record<string, { person: string; level: string }>>({});
   // Learning together: drag a name onto another in the same skill, or tap one and then the other.
@@ -363,7 +370,9 @@ function SkillsPage() {
         </TabsList>
 
         <TabsContent value="levels">
-          <SkillLevelsPanel orgId={orgId} />
+          <fieldset disabled={!access.isAdmin} className="min-w-0">
+            <SkillLevelsPanel orgId={orgId} />
+          </fieldset>
         </TabsContent>
 
         <TabsContent value="topology">
@@ -373,10 +382,12 @@ function SkillsPage() {
         <TabsContent value="development">
           <SkillDevelopment
             orgId={orgId}
-            people={(people.data ?? []).map((p) => ({
-              userId: p.userId,
-              label: p.name || p.email || "Unnamed",
-            }))}
+            people={(people.data ?? [])
+              .filter((p) => access.canSee(p.userId))
+              .map((p) => ({
+                userId: p.userId,
+                label: p.name || p.email || "Unnamed",
+              }))}
             levelNames={levelNames}
           />
         </TabsContent>
@@ -387,16 +398,18 @@ function SkillsPage() {
             or tap one name and then the other.
           </p>
 
-          <>
-            <SkillMergeSuggestions
-              orgId={orgId}
-              skills={groups.map((g) => ({ name: g.name, count: g.people.length }))}
-            />
-            <ManualSkillMerge
-              orgId={orgId}
-              skills={groups.map((g) => ({ name: g.name, count: g.people.length }))}
-            />
-          </>
+          {access.isAdmin && (
+            <>
+              <SkillMergeSuggestions
+                orgId={orgId}
+                skills={groups.map((g) => ({ name: g.name, count: g.people.length }))}
+              />
+              <ManualSkillMerge
+                orgId={orgId}
+                skills={groups.map((g) => ({ name: g.name, count: g.people.length }))}
+              />
+            </>
+          )}
 
           <form
             className="flex flex-col gap-2 rounded-2xl border-2 border-border bg-card p-4 sm:flex-row sm:flex-wrap sm:items-center"
@@ -404,11 +417,11 @@ function SkillsPage() {
               e.preventDefault();
               const name = canonicalSkillName(knownSkills, newSkill);
               if (!name) return;
-              if (!newPerson) {
+              if (!personForNew) {
                 if (await addToList(name)) setNewSkill("");
                 return;
               }
-              if (await addSkill(newPerson, name, toLevel(newLevel))) {
+              if (await addSkill(personForNew, name, toLevel(newLevel))) {
                 setNewSkill("");
                 setNewLevel("");
               }
@@ -423,16 +436,18 @@ function SkillsPage() {
             />
             <select
               className={selectCls}
-              value={newPerson}
+              value={personForNew}
               onChange={(e) => setNewPerson(e.target.value)}
               aria-label="Person"
             >
-              <option value="">Nobody yet — just add the skill</option>
-              {(people.data ?? []).map((p) => (
-                <option key={p.userId} value={p.userId}>
-                  {p.name || p.email || "Unnamed"}
-                </option>
-              ))}
+              {access.isAdmin && <option value="">Nobody yet — just add the skill</option>}
+              {(people.data ?? [])
+                .filter((p) => canEditSkills(p.userId))
+                .map((p) => (
+                  <option key={p.userId} value={p.userId}>
+                    {p.name || p.email || "Unnamed"}
+                  </option>
+                ))}
             </select>
             <select
               className={selectCls}
@@ -511,7 +526,7 @@ function SkillsPage() {
                   <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
                     <button
                       type="button"
-                      disabled={busy}
+                      disabled={busy || !access.isAdmin}
                       onClick={() => toggleStrategic(g)}
                       aria-pressed={!!g.strategic}
                       className={`rounded-md p-1 hover:bg-primary/10 hover:text-primary ${
@@ -525,7 +540,7 @@ function SkillsPage() {
                       <Star className={`h-3.5 w-3.5 ${g.strategic ? "fill-current" : ""}`} />
                     </button>
                     {g.people.length} {g.people.length === 1 ? "person" : "people"}
-                    {g.listId && !g.people.length && (
+                    {g.listId && !g.people.length && access.isAdmin && (
                       <button
                         type="button"
                         disabled={busy}
@@ -623,31 +638,44 @@ function SkillsPage() {
                             </span>
                           )}
                         </button>
-                        <span className="flex shrink-0 items-center gap-1">
-                          <select
-                            className={`rounded-full border-0 px-2.5 py-0.5 text-xs font-medium ${skillLevelColor(p.level, levelNames.length)}`}
-                            value={displayLevel(p.level, levelNames.length) ?? ""}
-                            disabled={busy}
-                            onChange={(e) => setLevel(p.userId, g.name, toLevel(e.target.value))}
-                            aria-label={`${p.label} level in ${g.name}`}
-                          >
-                            <option value="">no level</option>
-                            {skillLevelValues(levelNames).map((l) => (
-                              <option key={l} value={l}>
-                                {skillLevelLabel(l, levelNames)}
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => removeSkill(p.userId, g.name)}
-                            className="rounded-full p-1 text-muted-foreground hover:bg-secondary"
-                            aria-label={`Remove ${g.name} from ${p.label}`}
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
-                        </span>
+                        {!canEditSkills(p.userId) ? (
+                          p.level != null && (
+                            <span
+                              className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${skillLevelColor(p.level, levelNames.length)}`}
+                            >
+                              {skillLevelLabel(
+                                displayLevel(p.level, levelNames.length)!,
+                                levelNames,
+                              )}
+                            </span>
+                          )
+                        ) : (
+                          <span className="flex shrink-0 items-center gap-1">
+                            <select
+                              className={`rounded-full border-0 px-2.5 py-0.5 text-xs font-medium ${skillLevelColor(p.level, levelNames.length)}`}
+                              value={displayLevel(p.level, levelNames.length) ?? ""}
+                              disabled={busy}
+                              onChange={(e) => setLevel(p.userId, g.name, toLevel(e.target.value))}
+                              aria-label={`${p.label} level in ${g.name}`}
+                            >
+                              <option value="">no level</option>
+                              {skillLevelValues(levelNames).map((l) => (
+                                <option key={l} value={l}>
+                                  {skillLevelLabel(l, levelNames)}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => removeSkill(p.userId, g.name)}
+                              className="rounded-full p-1 text-muted-foreground hover:bg-secondary"
+                              aria-label={`Remove ${g.name} from ${p.label}`}
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </span>
+                        )}
                       </li>
                     );
                   })}
@@ -693,7 +721,7 @@ function SkillsPage() {
                 })()}
                 {(() => {
                   const others = (people.data ?? []).filter(
-                    (p) => !g.people.some((x) => x.userId === p.userId),
+                    (p) => canEditSkills(p.userId) && !g.people.some((x) => x.userId === p.userId),
                   );
                   if (!others.length) return null;
                   const st = addTo[g.name] ?? { person: "", level: "" };

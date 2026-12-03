@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { STAGES, STAGE_LABEL, SOURCES, type Stage } from "@/lib/constants";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useOrg } from "@/lib/org";
+import { useAccess } from "@/lib/access";
 import { getMyProfileId } from "@/lib/auth";
 import {
   ACCEPTED_FILE_TYPES,
@@ -30,6 +31,8 @@ export function NewCandidateDialog({
   onCreated: () => void;
 }) {
   const { orgId } = useOrg();
+  // Only Admins see candidates without a position, so others must pick one.
+  const { isAdmin } = useAccess();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -142,9 +145,11 @@ export function NewCandidateDialog({
           <select
             value={reqId}
             onChange={(e) => setReqId(e.target.value)}
+            required={!isAdmin}
+            aria-label="Position"
             className="w-full rounded-xl border border-input bg-white/70 px-3 py-2 text-sm"
           >
-            <option value="">No position</option>
+            <option value="">{isAdmin ? "No position" : "Choose a position"}</option>
             {requisitions.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.title}

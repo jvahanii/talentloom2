@@ -5,6 +5,8 @@ import { Copy, History, Link2, Mail, Plus, Trash2, UserPlus, X } from "lucide-re
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/app-client";
 import { useOrg } from "@/lib/org";
+import { asOrgRole, ORG_ROLES, ROLE_DESCRIPTIONS, ROLE_LABELS, type OrgRole } from "@/lib/roles";
+import { useAccess } from "@/lib/access";
 import { getMyProfileId } from "@/lib/auth";
 import { formatDate } from "@/lib/utils";
 import { addPersonToOrg, updatePersonName, updatePersonSkills } from "@/lib/people.functions";
@@ -49,6 +51,7 @@ type Person = {
   email: string | null;
   skills: Skill[];
   titleName: string | null;
+  role: OrgRole;
   joinedAt: string;
   accountCreatedAt: string | null;
   isSelf: boolean;
@@ -74,6 +77,10 @@ const cellLabel = "mb-1 text-xs font-semibold text-muted-foreground lg:hidden";
 function PeoplePage() {
   const qc = useQueryClient();
   const { orgId, orgs, refresh } = useOrg();
+  // Admins add, remove and give roles; everyone edits their own name and skills,
+  // Managers also the skills and salaries of the people they manage.
+  const access = useAccess();
+  const { isAdmin } = access;
   const levelNames = useSkillLevelNames();
   const teams = useQuery({
     queryKey: teamsKey(orgId),
@@ -102,7 +109,7 @@ function PeoplePage() {
       const me = await getMyProfileId();
       const { data: rows, error } = await supabase
         .from("organization_members")
-        .select("id, user_id, created_at, organization_titles(name)")
+        .select("id, user_id, role, created_at, organization_titles(name)")
         .eq("org_id", orgId!)
         .order("created_at", { ascending: true });
       if (error) throw error;
@@ -134,6 +141,7 @@ function PeoplePage() {
           titleName:
             (r as unknown as { organization_titles: { name: string } | null }).organization_titles
               ?.name ?? null,
+          role: asOrgRole(r.role),
           joinedAt: r.created_at as string,
           accountCreatedAt: p?.created_at ?? null,
           isSelf: r.user_id === me,
@@ -165,6 +173,7 @@ function PeoplePage() {
 
   // Add / invite form
   const [email, setEmail] = useState("");
+  const [newRole, setNewRole] = useState<OrgRole>("employee");
   const [adding, setAdding] = useState(false);
   // Sign-up link: creates accounts; someone in the organisation then adds each person by hand.
   const [creatingLink, setCreatingLink] = useState(false);
@@ -252,7 +261,7 @@ function PeoplePage() {
     if (!r.email) return;
     setBusy(r.id);
     try {
-      const res = await addPersonToOrg({ data: { orgId, email: r.email } });
+      const res = await addPersonToOrg({ data: { orgId, email: r.email, role: "employee" } });
       if (res.status === "invited") toast.info(`${r.email} was emailed an invite`);
       else if (res.status === "already") {
         toast.info(`${r.full_name || r.email} is already in ${orgName}`);
@@ -269,7 +278,7 @@ function PeoplePage() {
     if (!email.trim()) return;
     setAdding(true);
     try {
-      const r = await addPersonToOrg({ data: { orgId, email: email.trim() } });
+      const r = await addPersonToOrg({ data: { orgId, email: email.trim(), role: newRole } });
       if (r.status === "added") toast.success(`${r.name} added to ${orgName}`);
       else if (r.status === "already") toast.info(`${r.name} is already in ${orgName}`);
       else {
@@ -283,6 +292,7 @@ function PeoplePage() {
         }
       }
       setEmail("");
+      setNewRole("employee");
       reload();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not add the person");
@@ -354,6 +364,52 @@ function PeoplePage() {
     }
   };
 
+  const changeRole = async (p: Person, role: OrgRole) => {
+    if (role === p.role) return;
+    const who = p.name || p.email || "this person";
+    if (
+      p.isSelf &&
+      !window.confirm(`Make yourself ${ROLE_LABELS[role]}? You'll lose Admin rights.`)
+    )
+      return;
+    setBusy(p.memberId);
+    try {
+      // The Admin title goes only with the Admin role.
+      let titleId: string | null = null;
+      if (role === "admin") {
+        const { data: title } = await supabase
+          .from("organization_titles")
+          .select("id")
+          .eq("org_id", orgId)
+          .eq("name", "Admin")
+          .maybeSingle();
+        titleId = (title?.id as string | undefined) ?? null;
+      }
+      const { data, error } = await supabase
+        .from("organization_members")
+        .update({ role, title_id: titleId } as never)
+        .eq("id", p.memberId)
+        .select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error("Only an Admin can change roles");
+      toast.success(
+        `${who} is now ${ROLE_LABELS[role] === "Admin" ? "an" : "a"} ${ROLE_LABELS[role]}`,
+      );
+      reload();
+      if (p.isSelf) refresh();
+    } catch (e) {
+      const message =
+        e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e);
+      toast.error(
+        /at least one Admin/.test(message)
+          ? "The organisation must keep at least one Admin"
+          : message || "Could not change the role",
+      );
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const remove = async (p: Person) => {
     const who = p.name || p.email || "this person";
     if (
@@ -404,54 +460,70 @@ function PeoplePage() {
         </p>
       </div>
 
-      <div className="space-y-2 rounded-2xl border-2 border-border bg-card p-4">
-        <p className="font-medium">Add or invite a person</p>
-        <p className="text-xs text-muted-foreground">
-          Everyone you add is an Admin. If the email already has a Talentloom account, they're added
-          straight away. Otherwise they're emailed an invite link that works once, only for that
-          email address, and expires in 7 days. They are not added to any organisation until they
-          open the link and sign in.
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <Input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && void addPerson()}
-            placeholder="name@company.com"
-            className="min-w-56 flex-1"
-            aria-label="Email"
-          />
-          <Button onClick={addPerson} disabled={adding || !email.trim()}>
-            <UserPlus className="mr-1 h-4 w-4" /> {adding ? "Adding…" : "Add"}
-          </Button>
-        </div>
-        <div className="border-t border-border pt-3">
-          <p className="text-sm font-medium">Or share an invite link</p>
+      {isAdmin && (
+        <div className="space-y-2 rounded-2xl border-2 border-border bg-card p-4">
+          <p className="font-medium">Add or invite a person</p>
           <p className="text-xs text-muted-foreground">
-            Send this link to anyone you want to invite. They create a Talentloom account with it,
-            but they don't join this organisation until you add them here.
+            Pick a role. An Employee sees their own records and colleagues' basic details; a Manager
+            also the salaries, absences and skill levels of the people they supervise; an Admin sees
+            and manages everything. If the email already has a Talentloom account, they're added
+            straight away. Otherwise they're emailed an invite link that works once, only for that
+            email address, and expires in 7 days. They are not added to any organisation until they
+            open the link and sign in.
           </p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Button variant="outline" onClick={createLink} disabled={creatingLink}>
-              <Link2 className="mr-1 h-4 w-4" /> {creatingLink ? "Creating…" : "Create link"}
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && void addPerson()}
+              placeholder="name@company.com"
+              className="min-w-56 flex-1"
+              aria-label="Email"
+            />
+            <select
+              className={selectCls}
+              value={newRole}
+              onChange={(e) => setNewRole(e.target.value as OrgRole)}
+              aria-label="Role"
+            >
+              {ORG_ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {ROLE_LABELS[r]}
+                </option>
+              ))}
+            </select>
+            <Button onClick={addPerson} disabled={adding || !email.trim()}>
+              <UserPlus className="mr-1 h-4 w-4" /> {adding ? "Adding…" : "Add"}
             </Button>
           </div>
-          {lastLink && (
-            <div className="mt-2 flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2">
-              <p className="min-w-0 flex-1 truncate text-xs">{lastLink}</p>
-              <Button
-                size="icon"
-                variant="ghost"
-                onClick={() => copyText(lastLink)}
-                aria-label="Copy invite link"
-              >
-                <Copy className="h-4 w-4" />
+          <div className="border-t border-border pt-3">
+            <p className="text-sm font-medium">Or share an invite link</p>
+            <p className="text-xs text-muted-foreground">
+              Send this link to anyone you want to invite. They create a Talentloom account with it,
+              but they don't join this organisation until you add them here.
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <Button variant="outline" onClick={createLink} disabled={creatingLink}>
+                <Link2 className="mr-1 h-4 w-4" /> {creatingLink ? "Creating…" : "Create link"}
               </Button>
             </div>
-          )}
+            {lastLink && (
+              <div className="mt-2 flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2">
+                <p className="min-w-0 flex-1 truncate text-xs">{lastLink}</p>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => copyText(lastLink)}
+                  aria-label="Copy invite link"
+                >
+                  <Copy className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       <Input
         value={filter}
@@ -463,7 +535,7 @@ function PeoplePage() {
 
       <div className="rounded-2xl border-2 border-border bg-card">
         <div className={`hidden border-b border-border px-3 lg:grid ${rowGrid}`}>
-          {["Person", "Title & teams", "Skills", "Learning with", "Salary"].map((h) => (
+          {["Person", "Role & teams", "Skills", "Learning with", "Salary"].map((h) => (
             <p key={h} className={th}>
               {h}
             </p>
@@ -489,41 +561,49 @@ function PeoplePage() {
                 <li key={p.memberId} className={`grid gap-3 p-3 sm:grid-cols-2 ${rowGrid}`}>
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-1.5">
-                      <>
-                        <Input
-                          value={draft ?? p.name ?? ""}
-                          placeholder="No name"
-                          onChange={(e) => setNames((n) => ({ ...n, [p.userId]: e.target.value }))}
-                          onKeyDown={(e) => e.key === "Enter" && void saveName(p)}
-                          className="h-9 min-w-0 flex-1"
-                          aria-label={`Name of ${p.email ?? "member"}`}
-                          maxLength={200}
-                        />
-                        {changed && (
-                          <Button
-                            size="sm"
-                            onClick={() => saveName(p)}
-                            disabled={busy === p.memberId}
-                          >
-                            Save
-                          </Button>
-                        )}
-                      </>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-9 w-9 shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        disabled={busy === p.memberId}
-                        onClick={() => remove(p)}
-                        aria-label={
-                          p.isSelf
-                            ? "Leave organisation"
-                            : `Remove ${p.name ?? p.email ?? "member"}`
-                        }
-                        title={p.isSelf ? "Leave organisation" : "Remove from organisation"}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      {isAdmin || p.isSelf ? (
+                        <>
+                          <Input
+                            value={draft ?? p.name ?? ""}
+                            placeholder="No name"
+                            onChange={(e) =>
+                              setNames((n) => ({ ...n, [p.userId]: e.target.value }))
+                            }
+                            onKeyDown={(e) => e.key === "Enter" && void saveName(p)}
+                            className="h-9 min-w-0 flex-1"
+                            aria-label={`Name of ${p.email ?? "member"}`}
+                            maxLength={200}
+                          />
+                          {changed && (
+                            <Button
+                              size="sm"
+                              onClick={() => saveName(p)}
+                              disabled={busy === p.memberId}
+                            >
+                              Save
+                            </Button>
+                          )}
+                        </>
+                      ) : (
+                        <p className="min-w-0 flex-1 truncate font-medium">{p.name || "No name"}</p>
+                      )}
+                      {(isAdmin || p.isSelf) && (
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-9 w-9 shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          disabled={busy === p.memberId}
+                          onClick={() => remove(p)}
+                          aria-label={
+                            p.isSelf
+                              ? "Leave organisation"
+                              : `Remove ${p.name ?? p.email ?? "member"}`
+                          }
+                          title={p.isSelf ? "Leave organisation" : "Remove from organisation"}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
                     </div>
                     <p className="break-all text-sm text-muted-foreground">
                       {p.email || "—"}
@@ -535,9 +615,36 @@ function PeoplePage() {
                     </p>
                   </div>
                   <div className="min-w-0">
-                    <p className={cellLabel}>Title & teams</p>
-                    <p className="text-sm">{p.titleName ?? "—"}</p>
-                    <PersonTeams orgId={orgId} person={p} teams={teams.data ?? []} />
+                    <p className={cellLabel}>Role & teams</p>
+                    {isAdmin ? (
+                      <select
+                        className={selectCls}
+                        value={p.role}
+                        disabled={busy === p.memberId}
+                        onChange={(e) => void changeRole(p, e.target.value as OrgRole)}
+                        aria-label={`Role of ${p.name ?? p.email ?? "member"}`}
+                        title={ROLE_DESCRIPTIONS[p.role]}
+                      >
+                        {ORG_ROLES.map((r) => (
+                          <option key={r} value={r} title={ROLE_DESCRIPTIONS[r]}>
+                            {ROLE_LABELS[r]}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <p className="text-sm" title={ROLE_DESCRIPTIONS[p.role]}>
+                        {ROLE_LABELS[p.role]}
+                      </p>
+                    )}
+                    {p.titleName && p.titleName !== "Admin" && (
+                      <p className="text-xs text-muted-foreground">{p.titleName}</p>
+                    )}
+                    <PersonTeams
+                      orgId={orgId}
+                      person={p}
+                      teams={teams.data ?? []}
+                      canEdit={isAdmin}
+                    />
                   </div>
                   <div className="min-w-0">
                     <p className={cellLabel}>Skills</p>
@@ -545,6 +652,7 @@ function PeoplePage() {
                       value={skillDrafts[p.userId] ?? p.skills}
                       onChange={(next) => saveSkills(p, next)}
                       placeholder="Add a skill"
+                      disabled={!(p.isSelf || access.canManage(p.userId))}
                     />
                   </div>
                   <div className="min-w-0">
@@ -558,11 +666,16 @@ function PeoplePage() {
                   </div>
                   <div className="min-w-0">
                     <p className={cellLabel}>Salary</p>
-                    <SalaryCell
-                      person={p}
-                      entries={salariesByUser.get(p.userId) ?? []}
-                      onOpen={() => setSalaryPersonId(p.userId)}
-                    />
+                    {access.canSee(p.userId) ? (
+                      <SalaryCell
+                        person={p}
+                        entries={salariesByUser.get(p.userId) ?? []}
+                        canEdit={access.canManage(p.userId)}
+                        onOpen={() => setSalaryPersonId(p.userId)}
+                      />
+                    ) : (
+                      <span className="text-xs text-muted-foreground">—</span>
+                    )}
                   </div>
                 </li>
               );
@@ -655,6 +768,7 @@ function PeoplePage() {
         person={salaryPerson}
         entries={salaryPerson ? (salariesByUser.get(salaryPerson.userId) ?? []) : []}
         nameOf={nameOf}
+        canEdit={salaryPerson ? access.canManage(salaryPerson.userId) : false}
         onClose={() => setSalaryPersonId(null)}
       />
     </div>
@@ -810,12 +924,22 @@ function LearningWithCell({
   );
 }
 
-/** The teams a person is in, with a way to add and remove them for people who can manage teams. */
-function PersonTeams({ orgId, person, teams }: { orgId: string; person: Person; teams: Team[] }) {
+/** The teams a person is in, with a way to add and remove them for Admins. */
+function PersonTeams({
+  orgId,
+  person,
+  teams,
+  canEdit,
+}: {
+  orgId: string;
+  person: Person;
+  teams: Team[];
+  canEdit: boolean;
+}) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const mine = teams.filter((t) => t.members.includes(person.userId));
-  const others = teams.filter((t) => !t.members.includes(person.userId));
+  const others = canEdit ? teams.filter((t) => !t.members.includes(person.userId)) : [];
   if (!mine.length && !others.length) return null;
 
   const run = async (action: () => Promise<void>) => {
@@ -838,15 +962,17 @@ function PersonTeams({ orgId, person, teams }: { orgId: string; person: Person; 
           className="inline-flex max-w-full items-center gap-0.5 rounded-full border border-border bg-background px-2 py-0.5 text-xs"
         >
           <span className="truncate">{t.name}</span>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => run(() => removeFromTeam(t.id, person.userId))}
-            className="shrink-0 rounded-full text-muted-foreground hover:text-destructive"
-            aria-label={`Take ${person.name ?? person.email ?? "this person"} out of ${t.name}`}
-          >
-            <X className="h-3 w-3" />
-          </button>
+          {canEdit && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => run(() => removeFromTeam(t.id, person.userId))}
+              className="shrink-0 rounded-full text-muted-foreground hover:text-destructive"
+              aria-label={`Take ${person.name ?? person.email ?? "this person"} out of ${t.name}`}
+            >
+              <X className="h-3 w-3" />
+            </button>
+          )}
         </span>
       ))}
       {others.length > 0 && (
@@ -879,15 +1005,19 @@ function PersonTeams({ orgId, person, teams }: { orgId: string; person: Person; 
 function SalaryCell({
   person,
   entries,
+  canEdit,
   onOpen,
 }: {
   person: Person;
   entries: SalaryEntry[];
+  canEdit: boolean;
   onOpen: () => void;
 }) {
   const current = currentSalaryOf(entries);
   const labelName = person.name || person.email || "this person";
 
+  if (!current && !canEdit)
+    return <span className="text-xs text-muted-foreground">No salary set</span>;
   if (!current) {
     return (
       <button

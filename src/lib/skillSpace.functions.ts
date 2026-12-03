@@ -20,10 +20,10 @@ async function admin(): Promise<Loose> {
   return supabaseAdmin as Loose;
 }
 
-/** Everyone in an organisation may do everything in it; outsiders nothing. */
-async function requireMember(sb: Loose, orgId: string, userId: string) {
-  const { data } = await sb.rpc("is_org_member", { _org: orgId, _user: userId });
-  if (data !== true) throw new Error("You aren't a member of this organisation");
+/** Connecting skill spaces and naming levels are organisation settings: Admins only. */
+async function requireAdmin(sb: Loose, orgId: string, userId: string) {
+  const { data } = await sb.rpc("org_role_of", { _org: orgId, _user: userId });
+  if (data !== "admin") throw new Error("Only an Admin of this organisation can do this");
 }
 
 // No 0/O or 1/I, so a code read aloud or typed from a screenshot comes out right.
@@ -41,7 +41,7 @@ export const createSkillConnectionCode = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(orgOnly)
   .handler(async ({ data, context }) => {
-    await requireMember(context.supabase, data.orgId, context.userId);
+    await requireAdmin(context.supabase, data.orgId, context.userId);
     const db = await admin();
     const code = newCode();
     const { data: row, error } = await db
@@ -69,7 +69,7 @@ export const connectSkillSpace = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await requireMember(context.supabase, data.orgId, context.userId);
+    await requireAdmin(context.supabase, data.orgId, context.userId);
     const db = await admin();
     const code = data.code.includes("-")
       ? data.code
@@ -107,7 +107,7 @@ export const disconnectSkillSpace = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(orgOnly)
   .handler(async ({ data, context }) => {
-    await requireMember(context.supabase, data.orgId, context.userId);
+    await requireAdmin(context.supabase, data.orgId, context.userId);
     const db = await admin();
     const { error } = await db.rpc("disconnect_skill_space", { _org: data.orgId });
     if (error) throw new Error(error.message);
@@ -133,7 +133,7 @@ export const saveSkillLevelNames = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await requireMember(context.supabase, data.orgId, context.userId);
+    await requireAdmin(context.supabase, data.orgId, context.userId);
     const db = await admin();
     const root = await spaceRoot(db, data.orgId);
     const { error } = await db

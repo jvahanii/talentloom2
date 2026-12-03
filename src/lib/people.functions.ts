@@ -19,40 +19,73 @@ export async function spaceRoot(admin: Loose, orgId: string): Promise<string> {
   return (data as string | null) ?? orgId;
 }
 
-/** Everyone in an organisation may do everything in it; outsiders nothing. */
-async function requireMember(sb: Loose, orgId: string, userId: string) {
-  const { data } = await sb.rpc("is_org_member", { _org: orgId, _user: userId });
-  if (data !== true) throw new Error("You aren't a member of this organisation");
+/**
+ * The caller's role in the organisation, as the database decides it (a
+ * superuser counts as an Admin). These functions write with the service role,
+ * past row-level security, so each checks the caller's role itself.
+ */
+async function roleIn(sb: Loose, orgId: string, userId: string): Promise<string | null> {
+  const { data, error } = await sb.rpc("org_role_of", { _org: orgId, _user: userId });
+  if (error) throw new Error(error.message);
+  return (data as string | null) ?? null;
+}
+
+async function requireAdmin(sb: Loose, orgId: string, userId: string) {
+  if ((await roleIn(sb, orgId, userId)) !== "admin")
+    throw new Error("Only an Admin of this organisation can do this");
+}
+
+/** Yourself, an Admin, or a Manager for someone in their reporting line. */
+async function requireSelfOrManager(sb: Loose, orgId: string, userId: string, personId: string) {
+  if (userId === personId) {
+    if (!(await roleIn(sb, orgId, userId)))
+      throw new Error("You aren't a member of this organisation");
+    return;
+  }
+  const { data, error } = await sb.rpc("can_manage_person", {
+    _org: orgId,
+    _me: userId,
+    _person: personId,
+  });
+  if (error) throw new Error(error.message);
+  if (data !== true)
+    throw new Error("Only an Admin, or this person's manager, can change their details");
 }
 
 /**
- * Adds a person to the organisation by email, as an Admin. If the email already
- * has a Talentloom account they join straight away; otherwise an invite is
- * created and its id returned so the caller can email it.
+ * Adds a person to the organisation by email, with a role (Employee unless
+ * chosen otherwise). Admins only. If the email already has a Talentloom account
+ * they join straight away; otherwise an invite is created and its id returned so
+ * the caller can email it.
  */
 export const addPersonToOrg = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { orgId: string; email: string }) =>
+  .inputValidator((d: { orgId: string; email: string; role?: "admin" | "manager" | "employee" }) =>
     z
       .object({
         orgId: z.string().uuid(),
         email: z.string().trim().toLowerCase().email().max(255),
+        role: z.enum(["admin", "manager", "employee"]).default("employee"),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     const sb = context.supabase as Loose;
-    await requireMember(sb, data.orgId, context.userId);
+    await requireAdmin(sb, data.orgId, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/app-admin.server");
     const admin = supabaseAdmin as Loose;
-    const { data: title, error: titleError } = await admin
-      .from("organization_titles")
-      .select("id")
-      .eq("org_id", data.orgId)
-      .eq("name", "Admin")
-      .maybeSingle();
-    if (titleError) throw new Error(titleError.message);
-    if (!title) throw new Error("This organisation has no Admin title");
+    // The Admin title goes only with the Admin role; the others have no title.
+    let titleId: string | null = null;
+    if (data.role === "admin") {
+      const { data: title, error: titleError } = await admin
+        .from("organization_titles")
+        .select("id")
+        .eq("org_id", data.orgId)
+        .eq("name", "Admin")
+        .maybeSingle();
+      if (titleError) throw new Error(titleError.message);
+      titleId = (title?.id as string | undefined) ?? null;
+    }
     const { data: matches, error: findError } = await admin
       .from("profiles")
       .select("id, full_name, email, clerk_user_id")
@@ -70,8 +103,8 @@ export const addPersonToOrg = createServerFn({ method: "POST" })
         .insert({
           org_id: data.orgId,
           email: data.email,
-          title_id: title.id,
-          role: "admin",
+          title_id: titleId,
+          role: data.role,
           invited_by: context.userId,
         })
         .select("id")
@@ -95,14 +128,14 @@ export const addPersonToOrg = createServerFn({ method: "POST" })
     const { error: insertError } = await admin.from("organization_members").insert({
       org_id: data.orgId,
       user_id: person.id,
-      title_id: title.id,
-      role: "admin",
+      title_id: titleId,
+      role: data.role,
     });
     if (insertError) throw new Error(insertError.message);
     return { status: "added" as const, name: (person.full_name as string | null) ?? data.email };
   });
 
-/** Changes a member's full name. Anyone in the organisation may. */
+/** Changes a member's full name: their own, or anyone's for an Admin. */
 export const updatePersonName = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { orgId: string; userId: string; fullName: string }) =>
@@ -115,7 +148,8 @@ export const updatePersonName = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await requireMember(context.supabase as Loose, data.orgId, context.userId);
+    if (data.userId !== context.userId)
+      await requireAdmin(context.supabase as Loose, data.orgId, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/app-admin.server");
     const admin = supabaseAdmin as Loose;
     const { data: member } = await admin
@@ -133,7 +167,7 @@ export const updatePersonName = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Replaces a member's skills and levels. Anyone in the organisation may. */
+/** Replaces a member's skills and levels: your own, or as an Admin or their manager. */
 export const updatePersonSkills = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { orgId: string; userId: string; skills: Skill[] }) =>
@@ -153,7 +187,7 @@ export const updatePersonSkills = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await requireMember(context.supabase as Loose, data.orgId, context.userId);
+    await requireSelfOrManager(context.supabase as Loose, data.orgId, context.userId, data.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/app-admin.server");
     const admin = supabaseAdmin as Loose;
     const { data: member } = await admin
@@ -226,7 +260,7 @@ export const updatePersonSkills = createServerFn({ method: "POST" })
  * learning groups and skill list follow the kept name; someone who ends up in
  * two learning groups stays in the first. Organisations connected to this one
  * share its skills, so its people's skills change there too; others aren't
- * touched.
+ * touched. Admins only.
  */
 export const mergeSkills = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -240,7 +274,7 @@ export const mergeSkills = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await requireMember(context.supabase as Loose, data.orgId, context.userId);
+    await requireAdmin(context.supabase as Loose, data.orgId, context.userId);
     const variants = new Set([...data.variants, data.into].map((v) => v.toLowerCase()));
     const { supabaseAdmin } = await import("@/integrations/supabase/app-admin.server");
     const admin = supabaseAdmin as Loose;

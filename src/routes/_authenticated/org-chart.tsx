@@ -47,6 +47,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useOrg } from "@/lib/org";
+import { useAccess } from "@/lib/access";
 import { useRememberedTab } from "@/hooks/useRememberedTab";
 import { formatDate } from "@/lib/utils";
 import {
@@ -287,6 +288,8 @@ type View = {
   onOpenImplied: (line: ImpliedLine) => void;
   /** Boxes the item being dragged can't land on. */
   blocked: Set<string>;
+  /** Not an Admin: the chart is shown without ways to change it. */
+  readOnly: boolean;
   onOpen: (n: ChartNode) => void;
   onAdd: (n: ChartNode) => void;
   /** Takes someone out of a unit, straight from the chart (with Undo). */
@@ -336,6 +339,7 @@ const boxDomId = (key: string) => `org-box-${key}`;
 function OrgChartPage() {
   const qc = useQueryClient();
   const { orgId, orgs } = useOrg();
+  const { isAdmin } = useAccess();
   const orgName = orgs.find((o) => o.org_id === orgId)?.name ?? "your organisation";
   const [remembered, remember] = useRememberedChart(orgId);
 
@@ -465,7 +469,9 @@ function OrgChartPage() {
     [salariesQuery.data, plans],
   );
   const showSalariesKey = orgId ? `talentloom:org-chart:show-salaries:${orgId}` : null;
-  const [showCosts, setShowCosts] = useState(true);
+  const [showCostsPref, setShowCosts] = useState(true);
+  // Salary costs add up everyone's pay, so only Admins see them.
+  const showCosts = showCostsPref && isAdmin;
   useEffect(() => {
     if (!showSalariesKey) return;
     try {
@@ -955,11 +961,13 @@ function OrgChartPage() {
     return () => clearTimeout(t);
   }, [flash]);
 
-  const sensors = useSensors(
+  const editSensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     // Touch: press and hold to drag, so a swipe still scrolls the chart.
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
   );
+  const noSensors = useSensors();
+  const sensors = isAdmin ? editSensors : noSensors;
 
   const refresh = async () => {
     await qc.invalidateQueries({ queryKey: chartsKey(orgId) });
@@ -1488,11 +1496,12 @@ function OrgChartPage() {
     highlight,
     onHighlight: (ids) => setHighlight(new Set(ids)),
     blocked,
-    onOpen: openBox,
-    onAdd: addBelow,
+    readOnly: !isAdmin,
+    onOpen: isAdmin ? openBox : () => {},
+    onAdd: isAdmin ? addBelow : () => {},
     showCosts,
     personCost,
-    onEditPay: planning ? (id, name) => setPayPerson({ id, name }) : undefined,
+    onEditPay: planning && isAdmin ? (id, name) => setPayPerson({ id, name }) : undefined,
     hasPlan: (id) => !!id && plans.some((p) => p.user_id === id),
     personPreviewDelta,
     unitCost,
@@ -1529,8 +1538,9 @@ function OrgChartPage() {
             </>
           )}{" "}
           Keep as many charts as you like, for example today's and a planned one. Everyone in the
-          organisation can see and edit them. <strong>Supervisors</strong> lists who supervises
-          whom, and <strong>Teams</strong> the organisation's teams and who is in each.
+          organisation sees them; Admins change them. <strong>Supervisors</strong> lists who
+          supervises whom, which also decides whose salaries and absences a Manager sees, and{" "}
+          <strong>Teams</strong> the organisation's teams and who is in each.
         </p>
       </div>
 
@@ -1567,9 +1577,13 @@ function OrgChartPage() {
       </Tabs>
 
       {onTeams ? (
-        <TeamsPanel />
+        <fieldset disabled={!isAdmin} className="min-w-0">
+          <TeamsPanel />
+        </fieldset>
       ) : onSupervisors ? (
-        <SupervisorsPanel />
+        <fieldset disabled={!isAdmin} className="min-w-0">
+          <SupervisorsPanel />
+        </fieldset>
       ) : (
         <>
           <div className="flex flex-col gap-2 rounded-2xl border-2 border-border bg-card p-4 sm:flex-row sm:items-center">
@@ -1595,7 +1609,7 @@ function OrgChartPage() {
               </p>
             )}
             <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-              {chart && (
+              {chart && isAdmin && (
                 <label
                   htmlFor="org-chart-show-salaries"
                   className="flex cursor-pointer select-none items-center gap-2 rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted/60"
@@ -1608,28 +1622,40 @@ function OrgChartPage() {
                   <span>Show salaries</span>
                 </label>
               )}
-              <Button size="sm" onClick={() => setNameDialog({ mode: "new", value: "" })}>
-                <Plus className="mr-1 h-4 w-4" /> New chart
-              </Button>
+              {isAdmin && (
+                <Button size="sm" onClick={() => setNameDialog({ mode: "new", value: "" })}>
+                  <Plus className="mr-1 h-4 w-4" /> New chart
+                </Button>
+              )}
               {chart && (
                 <>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setNameDialog({ mode: "rename", value: chart.name })}
-                  >
-                    <Pencil className="mr-1 h-4 w-4" /> Rename
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setNameDialog({ mode: "copy", value: `${chart.name} (copy)` })}
-                  >
-                    <Copy className="mr-1 h-4 w-4" /> Copy
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={() => setConfirmChartDelete(true)}>
-                    <Trash2 className="mr-1 h-4 w-4" /> Delete
-                  </Button>
+                  {isAdmin && (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setNameDialog({ mode: "rename", value: chart.name })}
+                      >
+                        <Pencil className="mr-1 h-4 w-4" /> Rename
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setNameDialog({ mode: "copy", value: `${chart.name} (copy)` })
+                        }
+                      >
+                        <Copy className="mr-1 h-4 w-4" /> Copy
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setConfirmChartDelete(true)}
+                      >
+                        <Trash2 className="mr-1 h-4 w-4" /> Delete
+                      </Button>
+                    </>
+                  )}
                   {list.length > 1 && (
                     <Button
                       size="sm"
@@ -1651,7 +1677,7 @@ function OrgChartPage() {
             </div>
           </div>
 
-          {chart && (
+          {chart && isAdmin && (
             <ChartStatusBar
               chart={chart}
               activeName={list.find((c) => c.status === "active")?.name ?? null}
@@ -1680,9 +1706,13 @@ function OrgChartPage() {
               <p className="mt-1 text-sm text-muted-foreground">
                 Give it a name, then add its units and the roles that report to each other.
               </p>
-              <Button className="mt-4" onClick={() => setNameDialog({ mode: "new", value: "" })}>
-                <Plus className="mr-1 h-4 w-4" /> New chart
-              </Button>
+              {isAdmin ? (
+                <Button className="mt-4" onClick={() => setNameDialog({ mode: "new", value: "" })}>
+                  <Plus className="mr-1 h-4 w-4" /> New chart
+                </Button>
+              ) : (
+                <p className="mt-3 text-sm text-muted-foreground">An Admin can start one.</p>
+              )}
             </div>
           )}
 
@@ -1720,10 +1750,12 @@ function OrgChartPage() {
                           ? "No units yet. Start with the whole organisation or its main units, such as Finance and Sales, then add the units within them."
                           : "No roles yet. Start with the top role, such as CEO, then add the roles that report to it."}
                       </p>
-                      <Button className="mt-3" onClick={addAtTop}>
-                        <Plus className="mr-1 h-4 w-4" />{" "}
-                        {kind === "unit" ? "Add a unit" : "Add the top role"}
-                      </Button>
+                      {isAdmin && (
+                        <Button className="mt-3" onClick={addAtTop}>
+                          <Plus className="mr-1 h-4 w-4" />{" "}
+                          {kind === "unit" ? "Add a unit" : "Add the top role"}
+                        </Button>
+                      )}
                       {nodes.length === 0 && list.length > 1 && (
                         <CopyFromChart
                           charts={list.filter((c) => c.id !== chart.id)}
@@ -1928,10 +1960,12 @@ function OrgChartPage() {
                             ? "Drag a unit onto another to make it part of it, or to its left or right edge to place it beside it. Click a unit to edit it; + adds a unit within it."
                             : "Drag a role onto another to make it report to it, or to its left or right edge to place it beside it. Click a role to edit it; + adds a role reporting to it."}
                         </p>
-                        <Button size="sm" variant="outline" onClick={addAtTop}>
-                          <Plus className="mr-1 h-4 w-4" />{" "}
-                          {kind === "unit" ? "Add a unit at the top" : "Add a role at the top"}
-                        </Button>
+                        {isAdmin && (
+                          <Button size="sm" variant="outline" onClick={addAtTop}>
+                            <Plus className="mr-1 h-4 w-4" />{" "}
+                            {kind === "unit" ? "Add a unit at the top" : "Add a role at the top"}
+                          </Button>
+                        )}
                       </div>
                     </>
                   )}
@@ -3477,16 +3511,18 @@ function OutlineList({ parentKey, view, depth }: { parentKey: string; view: View
                 <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
               </span>
             )}
-            <button
-              type="button"
-              onClick={() => view.onAdd(n)}
-              aria-label={
-                unit ? `Add a unit within ${n.role}` : `Add a role reporting to ${n.role}`
-              }
-              className="rounded p-0.5 text-muted-foreground hover:text-foreground"
-            >
-              <Plus className="h-3.5 w-3.5" />
-            </button>
+            {!view.readOnly && (
+              <button
+                type="button"
+                onClick={() => view.onAdd(n)}
+                aria-label={
+                  unit ? `Add a unit within ${n.role}` : `Add a role reporting to ${n.role}`
+                }
+                className="rounded p-0.5 text-muted-foreground hover:text-foreground"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
+            )}
           </>,
         );
       })}
@@ -3911,6 +3947,7 @@ function BoxCard({ n, view }: { n: ChartNode; view: View }) {
       </div>
       <button
         type="button"
+        hidden={view.readOnly}
         onClick={() => view.onAdd(n)}
         aria-label={unit ? `Add a unit within ${n.role}` : `Add a role reporting to ${n.role}`}
         title={unit ? "Add a unit within it" : "Add a role reporting to it"}
@@ -4031,6 +4068,8 @@ function CopyFromChart({
 
 /** On a past or planned chart: opens someone's planned pay. */
 function PayButton({ name, onClick }: { name: string; onClick: () => void }) {
+  // The org chart is the organisation's: Admins change it, everyone else looks.
+  if (!useAccess().isAdmin) return null;
   return (
     <button
       type="button"
@@ -4058,6 +4097,8 @@ function PlannedTag() {
 
 /** A small ×: takes someone off the chart without opening the box. */
 function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
+  // The org chart is the organisation's: Admins change it, everyone else looks.
+  if (!useAccess().isAdmin) return null;
   return (
     <button
       type="button"

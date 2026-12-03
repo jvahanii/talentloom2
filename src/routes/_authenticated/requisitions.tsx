@@ -4,9 +4,17 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/app-client";
 import { REQ_STATUS_LABEL, STAGE_LABEL, type Stage } from "@/lib/constants";
 import { useOrg } from "@/lib/org";
+import { useAccess, positionAccessKey } from "@/lib/access";
+import { fetchOrgPeople, orgPeopleKey } from "@/lib/orgCharts";
+import {
+  fetchPositionAccess,
+  grantPositionAccess,
+  positionAccessListKey,
+  revokePositionAccess,
+} from "@/lib/positionAccess";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Plus, Pencil, Download, ExternalLink } from "lucide-react";
+import { Plus, Pencil, Download, ExternalLink, UsersRound } from "lucide-react";
 import { downloadPositionAttachments } from "@/lib/download-position-files";
 import { getMyProfileId } from "@/lib/auth";
 import { RequiredIndicator } from "@/components/ui/label";
@@ -25,6 +33,8 @@ export const Route = createFileRoute("/_authenticated/requisitions")({
 type ReqStatus = "open" | "on_hold" | "filled" | "closed";
 interface Req {
   id: string;
+  /** Whoever opened the position; they always see it. */
+  user_id: string;
   title: string;
   department: string | null;
   hiring_manager: string | null;
@@ -44,6 +54,17 @@ function Reqs() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Req | null>(null);
   const [viewing, setViewing] = useState<Req | null>(null);
+  // Admins see every position and choose who else sees each one; Managers may open
+  // positions; everyone sees the ones they opened or were given.
+  const access = useAccess();
+  const [sharing, setSharing] = useState<Req | null>(null);
+  const shared = useQuery({
+    queryKey: positionAccessListKey(orgId),
+    enabled: !!orgId && access.isAdmin,
+    queryFn: () => fetchPositionAccess(orgId!),
+  });
+  const sharedCount = (id: string) =>
+    (shared.data ?? []).filter((a) => a.requisitionId === id).length;
 
   const reqs = useQuery({
     queryKey: ["reqs", orgId],
@@ -104,15 +125,17 @@ function Reqs() {
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <button
-            onClick={() => {
-              setEditing(null);
-              setOpen(true);
-            }}
-            className="btn-teal inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold"
-          >
-            <Plus className="h-4 w-4" /> New
-          </button>
+          {access.canOpenPositions && (
+            <button
+              onClick={() => {
+                setEditing(null);
+                setOpen(true);
+              }}
+              className="btn-teal inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold"
+            >
+              <Plus className="h-4 w-4" /> New
+            </button>
+          )}
         </div>
       </div>
 
@@ -139,6 +162,20 @@ function Reqs() {
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-1">
+                {access.isAdmin && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSharing(r);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg p-1.5 text-xs hover:bg-muted"
+                    aria-label={`Who can see ${r.title}`}
+                    title="Who can see this position"
+                  >
+                    <UsersRound className="h-4 w-4" />
+                    {sharedCount(r.id) > 0 && <span>{sharedCount(r.id)}</span>}
+                  </button>
+                )}
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
@@ -192,7 +229,9 @@ function Reqs() {
         ))}
         {reqs.data && reqs.data.length === 0 && (
           <p className="col-span-full glass rounded-2xl p-10 text-center text-sm text-muted-foreground">
-            No positions yet.
+            {access.isAdmin
+              ? "No positions yet."
+              : "No positions to show. You see the positions you opened and those an Admin shares with you."}
           </p>
         )}
       </div>
@@ -204,6 +243,17 @@ function Reqs() {
         }}
       />
 
+      {access.isAdmin && orgId && (
+        <PositionAccessDialog
+          orgId={orgId}
+          req={sharing}
+          granted={(shared.data ?? [])
+            .filter((a) => a.requisitionId === sharing?.id)
+            .map((a) => a.userId)}
+          onClose={() => setSharing(null)}
+        />
+      )}
+
       <ReqDialog
         key={editing?.id ?? "new"}
         open={open}
@@ -212,6 +262,102 @@ function Reqs() {
         onSaved={() => qc.invalidateQueries({ queryKey: ["reqs"] })}
       />
     </div>
+  );
+}
+
+/**
+ * Who sees a position and its candidates besides the Admins: whoever opened it,
+ * and the people chosen here. Admins only.
+ */
+function PositionAccessDialog({
+  orgId,
+  req,
+  granted,
+  onClose,
+}: {
+  orgId: string;
+  req: Req | null;
+  granted: string[];
+  onClose: () => void;
+}) {
+  const qc = useQueryClient();
+  const { me } = useAccess();
+  const [busy, setBusy] = useState<string | null>(null);
+  const people = useQuery({
+    queryKey: orgPeopleKey(orgId),
+    enabled: !!req,
+    queryFn: () => fetchOrgPeople(orgId),
+  });
+  const roles = useQuery({
+    queryKey: ["org-member-roles", orgId],
+    enabled: !!req,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("organization_members")
+        .select("user_id, role")
+        .eq("org_id", orgId);
+      if (error) throw error;
+      return new Map((data ?? []).map((m) => [m.user_id as string, m.role as string]));
+    },
+  });
+  const has = new Set(granted);
+
+  const toggle = async (userId: string, on: boolean) => {
+    if (!req) return;
+    setBusy(userId);
+    try {
+      if (on) await grantPositionAccess(orgId, req.id, userId, me);
+      else await revokePositionAccess(req.id, userId);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not change who sees this position");
+    } finally {
+      await qc.invalidateQueries({ queryKey: positionAccessListKey(orgId) });
+      void qc.invalidateQueries({ queryKey: positionAccessKey(orgId, userId) });
+      setBusy(null);
+    }
+  };
+
+  return (
+    <Dialog open={!!req} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Who sees {req?.title}</DialogTitle>
+        </DialogHeader>
+        <p className="text-sm text-muted-foreground">
+          The people you tick see this position and its candidates, and can move candidates along
+          and add notes. Admins see every position, and whoever opened it sees it too.
+        </p>
+        {people.isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
+        <ul className="divide-y divide-border">
+          {(people.data ?? []).map((p) => {
+            const role = roles.data?.get(p.id);
+            const always = role === "admin" || p.id === req?.user_id;
+            return (
+              <li key={p.id} className="flex items-center gap-3 py-2">
+                <input
+                  id={`access-${p.id}`}
+                  type="checkbox"
+                  className="h-4 w-4"
+                  checked={always || has.has(p.id)}
+                  disabled={always || busy === p.id}
+                  onChange={(e) => void toggle(p.id, e.target.checked)}
+                />
+                <label htmlFor={`access-${p.id}`} className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{p.name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {role === "admin"
+                      ? "Admin — sees every position"
+                      : p.id === req?.user_id
+                        ? "Opened this position"
+                        : (p.email ?? "")}
+                  </span>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useOrg } from "@/lib/org";
+import { useAccess } from "@/lib/access";
 import { useSkillLevelNames } from "@/hooks/useSkillLevelNames";
 import { cn } from "@/lib/utils";
 import { fetchOrgPeople, orgPeopleKey } from "@/lib/orgCharts";
@@ -136,6 +137,9 @@ type FamilyDialog = { id?: string; name: string; description: string } | null;
 function CareerMapPage() {
   const qc = useQueryClient();
   const { orgId } = useOrg();
+  // Admins build the map and place people on it. Others see it, and where they
+  // and the people they manage stand on it (the database shows no one else's).
+  const { isAdmin } = useAccess();
   const levelNames = useSkillLevelNames();
   const careersQ = useQuery({
     queryKey: careersKey(orgId),
@@ -269,14 +273,16 @@ function CareerMapPage() {
             where they are and which roles they are ready for.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => setEditingLevels(true)}>
-            <Layers className="mr-1 h-4 w-4" /> Levels
-          </Button>
-          <Button onClick={() => setFamily({ name: "", description: "" })}>
-            <Plus className="mr-1 h-4 w-4" /> Job family
-          </Button>
-        </div>
+        {isAdmin && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setEditingLevels(true)}>
+              <Layers className="mr-1 h-4 w-4" /> Levels
+            </Button>
+            <Button onClick={() => setFamily({ name: "", description: "" })}>
+              <Plus className="mr-1 h-4 w-4" /> Job family
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* Whose view the map shows. */}
@@ -336,9 +342,11 @@ function CareerMapPage() {
           <p className="mt-1 text-sm text-muted-foreground">
             Add a job family, such as Engineering or Sales, then its roles level by level.
           </p>
-          <Button className="mt-4" onClick={() => setFamily({ name: "", description: "" })}>
-            <Plus className="mr-1 h-4 w-4" /> Job family
-          </Button>
+          {isAdmin && (
+            <Button className="mt-4" onClick={() => setFamily({ name: "", description: "" })}>
+              <Plus className="mr-1 h-4 w-4" /> Job family
+            </Button>
+          )}
         </div>
       ) : (
         <CareerMap
@@ -361,29 +369,31 @@ function CareerMapPage() {
       <Sheet open={!!panel} onOpenChange={(o) => !o && setPanel(null)}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
           {panel?.mode === "view" && stepById(panel.stepId) && (
-            <RoleView
-              c={c}
-              step={stepById(panel.stepId)!}
-              levelName={levelName}
-              familyName={familyName}
-              levelNames={levelNames}
-              people={people}
-              nameOf={nameOf}
-              viewAs={viewAs}
-              fit={fitFor(panel.stepId)}
-              missingText={missingText}
-              busy={busy}
-              onEdit={(s) => setPanel({ mode: "edit", step: editRole(s) })}
-              onPlace={(personId, stepId) =>
-                run(
-                  () => assign(orgId, personId, stepId, new Date().toISOString().slice(0, 10)),
-                  stepId ? `Placed ${nameOf(personId)}` : `Took ${nameOf(personId)} off the map`,
-                )
-              }
-              onAddMove={(from, to) => run(() => addMove(orgId, from, to, ""), "Added the move")}
-              onDeleteMove={(id) => run(() => deleteMove(id), "Removed the move")}
-              onOpen={(id) => setPanel({ mode: "view", stepId: id })}
-            />
+            <fieldset disabled={!isAdmin} className="min-w-0">
+              <RoleView
+                c={c}
+                step={stepById(panel.stepId)!}
+                levelName={levelName}
+                familyName={familyName}
+                levelNames={levelNames}
+                people={people}
+                nameOf={nameOf}
+                viewAs={viewAs}
+                fit={fitFor(panel.stepId)}
+                missingText={missingText}
+                busy={busy}
+                onEdit={(s) => setPanel({ mode: "edit", step: editRole(s) })}
+                onPlace={(personId, stepId) =>
+                  run(
+                    () => assign(orgId, personId, stepId, new Date().toISOString().slice(0, 10)),
+                    stepId ? `Placed ${nameOf(personId)}` : `Took ${nameOf(personId)} off the map`,
+                  )
+                }
+                onAddMove={(from, to) => run(() => addMove(orgId, from, to, ""), "Added the move")}
+                onDeleteMove={(id) => run(() => deleteMove(id), "Removed the move")}
+                onOpen={(id) => setPanel({ mode: "view", stepId: id })}
+              />
+            </fieldset>
           )}
           {panel?.mode === "edit" && (
             <RoleEditor

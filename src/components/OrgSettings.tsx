@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/app-client";
 import { useOrg } from "@/lib/org";
+import { ROLE_LABELS } from "@/lib/roles";
 import { toast } from "sonner";
 import { RequiredIndicator } from "@/components/ui/label";
 import { Copy, Link2, Unlink, UsersRound } from "lucide-react";
@@ -17,7 +18,7 @@ const inputCls =
   "w-full rounded-xl border border-input bg-white/70 dark:bg-white/5 px-3 py-2 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/30";
 
 export function OrgSettings() {
-  const { orgId, title, orgs, refresh } = useOrg();
+  const { orgId, title, role, orgs, refresh } = useOrg();
   const orgName = orgs.find((o) => o.org_id === orgId)?.name ?? "";
 
   const [name, setName] = useState(orgName);
@@ -49,11 +50,14 @@ export function OrgSettings() {
     <div className="glass rounded-2xl p-5 lg:col-span-2">
       <h3 className="font-display font-semibold">Organisation</h3>
       <p className="mt-1 text-sm text-muted-foreground">
-        Everyone in the organisation can see and change everything in it. Your title here:{" "}
+        Admins see and change everything in the organisation; Managers see the records of the people
+        they supervise; Employees their own. Your role here:{" "}
         <span className="font-medium">
           {orgs.find((o) => o.org_id === orgId)?.viaSuperuser
             ? "Superuser (not a member)"
-            : (title ?? "—")}
+            : role
+              ? ROLE_LABELS[role]
+              : (title ?? "—")}
         </span>
         .
       </p>
@@ -261,7 +265,7 @@ function SkillSpacePanel({ orgId }: { orgId: string }) {
   );
 }
 
-/** Anyone in the organisation can delete it, by typing its name to confirm. */
+/** An Admin can delete it, by typing its name to confirm. */
 export function DeleteOrgPanel({ orgId, orgName }: { orgId: string; orgName: string }) {
   const [confirmName, setConfirmName] = useState("");
   const [deleting, setDeleting] = useState(false);
