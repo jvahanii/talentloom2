@@ -451,12 +451,10 @@ function Docs() {
                   icon: Download,
                   text: (
                     <>
-                      Use <strong>Export</strong> to download candidate or position CSVs, and{" "}
-                      <strong>Import</strong> to preview, map, and upload candidate CSV data.
-                      Download the import template for the supported columns. Everyone can use both:
-                      Admins for every position, others for the positions they can see — those they
-                      opened or that were shared with them — and their candidates. Without Admin
-                      access, each imported candidate must name one of those positions.
+                      Admins find <strong>Import</strong> and <strong>Export</strong> as tabs on the{" "}
+                      <strong>Candidates</strong> page. Export downloads candidate or position CSVs;
+                      Import previews, maps and uploads candidate CSV data. Download the import
+                      template for the supported columns.
                     </>
                   ),
                 },

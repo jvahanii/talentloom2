@@ -66,13 +66,13 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
-                  <Link to="/import">
+                  <Link to="/candidates" search={{ tab: "import" }}>
                     <Upload className="mr-2 h-4 w-4" />
                     Import CSV
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
-                  <Link to="/export">
+                  <Link to="/candidates" search={{ tab: "export" }}>
                     <Download className="mr-2 h-4 w-4" />
                     Export CSV
                   </Link>

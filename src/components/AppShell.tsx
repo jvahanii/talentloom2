@@ -6,8 +6,6 @@ import {
   Briefcase,
   Settings,
   BarChart3,
-  Download,
-  Upload,
   LogOut,
   Building2,
   Plus,
@@ -26,7 +24,6 @@ import { supabase } from "@/integrations/supabase/app-client";
 import { clerkSignOut } from "@/lib/clerk";
 import { useSession, type AppUser } from "@/lib/auth";
 import { OrgProvider, useOrg } from "@/lib/org";
-import { useAccess } from "@/lib/access";
 import { OrgPicker } from "@/components/OrgPicker";
 import { amISuperuser } from "@/lib/admin.functions";
 import { toast } from "sonner";
@@ -50,45 +47,24 @@ import {
 } from "@/components/ui/select";
 
 // `org: true` items only make sense inside an organisation. Everyone sees the same
-// menu; each page shows only what the person may see. `adminOnly` pages tell
-// anyone else they're for Admins.
-const NAV: { to: string; label: string; icon: typeof Users; org: boolean; adminOnly?: boolean }[] =
-  [
-    { to: "/pipeline", label: "Candidate flow", icon: KanbanSquare, org: true },
-    { to: "/candidates", label: "Candidates", icon: Users, org: true },
-    { to: "/requisitions", label: "Positions", icon: Briefcase, org: true },
-    { to: "/analytics", label: "Analytics", icon: BarChart3, org: true },
-    { to: "/people", label: "People", icon: UsersRound, org: true },
-    { to: "/org-chart", label: "Org chart & teams", icon: Workflow, org: true },
-    { to: "/work-and-vacations", label: "Work and vacations", icon: CalendarDays, org: true },
-    { to: "/skills", label: "Skills", icon: Sparkles, org: true },
-    { to: "/career-paths", label: "Career paths", icon: TrendingUp, org: true },
-    { to: "/compensation", label: "Compensation", icon: Wallet, org: true },
-    { to: "/surveys", label: "Surveys", icon: Activity, org: false },
-    // Open to everyone: each person imports and exports only the positions they
-    // can see (all of them for Admins) and those positions' candidates.
-    { to: "/import", label: "Import", icon: Upload, org: true },
-    { to: "/export", label: "Export", icon: Download, org: true },
-    { to: "/settings", label: "Settings", icon: Settings, org: false },
-  ];
+// menu; each page shows only what the person may see. Import and Export are
+// Admins' tabs on the Candidates page.
+const NAV: { to: string; label: string; icon: typeof Users; org: boolean }[] = [
+  { to: "/pipeline", label: "Candidate flow", icon: KanbanSquare, org: true },
+  { to: "/candidates", label: "Candidates", icon: Users, org: true },
+  { to: "/requisitions", label: "Positions", icon: Briefcase, org: true },
+  { to: "/analytics", label: "Analytics", icon: BarChart3, org: true },
+  { to: "/people", label: "People", icon: UsersRound, org: true },
+  { to: "/org-chart", label: "Org chart & teams", icon: Workflow, org: true },
+  { to: "/work-and-vacations", label: "Work and vacations", icon: CalendarDays, org: true },
+  { to: "/skills", label: "Skills", icon: Sparkles, org: true },
+  { to: "/career-paths", label: "Career paths", icon: TrendingUp, org: true },
+  { to: "/compensation", label: "Compensation", icon: Wallet, org: true },
+  { to: "/surveys", label: "Surveys", icon: Activity, org: false },
+  { to: "/settings", label: "Settings", icon: Settings, org: false },
+];
 
 const under = (pathname: string, to: string) => pathname === to || pathname.startsWith(to + "/");
-
-/** Admin-only pages (Import, Export) tell anyone else so instead of showing. */
-function RoleGate({ children }: { children: ReactNode }) {
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const access = useAccess();
-  const adminOnly = NAV.find((item) => under(pathname, item.to))?.adminOnly;
-  if (!adminOnly || access.loading || access.isAdmin) return <>{children}</>;
-  return (
-    <div className="mx-auto mt-16 max-w-md rounded-2xl border border-border p-6 text-center">
-      <h1 className="text-lg font-semibold">This page is for Admins</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Ask an Admin of your organisation if you need something from it.
-      </p>
-    </div>
-  );
-}
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -530,9 +506,7 @@ function ShellInner({ children }: { children: ReactNode }) {
             {user && <SignOutButton />}
           </div>
         </header>
-        <main className="flex-1 p-4 md:p-6">
-          {noOrganisation ? <NoOrganisation /> : <RoleGate>{children}</RoleGate>}
-        </main>
+        <main className="flex-1 p-4 md:p-6">{noOrganisation ? <NoOrganisation /> : children}</main>
       </div>
       {needsOrgChoice && <OrgPicker />}
     </div>
