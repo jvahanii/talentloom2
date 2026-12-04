@@ -6,7 +6,7 @@ import { useOrg } from "@/lib/org";
 import { ROLE_LABELS } from "@/lib/roles";
 import { toast } from "sonner";
 import { RequiredIndicator } from "@/components/ui/label";
-import { Copy, Link2, Unlink, UsersRound } from "lucide-react";
+import { Copy, Link2, ShieldCheck, Unlink, UsersRound } from "lucide-react";
 import {
   connectSkillSpace,
   createSkillConnectionCode,
@@ -93,7 +93,115 @@ export function OrgSettings() {
         </Link>
       </div>
 
+      <MakeEveryoneAdminPanel orgId={orgId} />
+
       <SkillSpacePanel orgId={orgId} />
+    </div>
+  );
+}
+
+/**
+ * Gives every member of the organisation the Admin access right at once.
+ * Superusers are left out: they count as Admins already, and only a superuser
+ * may change their membership. People keep their titles; those without one
+ * get the Admin title, as when one person is made an Admin on the People page.
+ */
+function MakeEveryoneAdminPanel({ orgId }: { orgId: string }) {
+  const qc = useQueryClient();
+  const { refresh } = useOrg();
+  const [busy, setBusy] = useState(false);
+
+  const others = useQuery({
+    queryKey: ["non-admin-members", orgId],
+    queryFn: async () => {
+      const [members, supers] = await Promise.all([
+        supabase
+          .from("organization_members")
+          .select("id, user_id, title_id")
+          .eq("org_id", orgId)
+          .neq("role", "admin"),
+        supabase.rpc("org_superuser_members" as never, { _org: orgId } as never),
+      ]);
+      if (members.error) throw members.error;
+      const superIds = new Set(((supers.data as unknown as string[] | null) ?? []).map(String));
+      return (
+        (members.data ?? []) as { id: string; user_id: string; title_id: string | null }[]
+      ).filter((m) => !superIds.has(m.user_id));
+    },
+  });
+  const count = others.data?.length ?? 0;
+
+  const makeAll = async () => {
+    if (!count) return;
+    if (
+      !window.confirm(
+        `Give the Admin access right to ${count} ${count === 1 ? "person" : "people"}? Admins see and change everything in the organisation, salaries included.`,
+      )
+    )
+      return;
+    setBusy(true);
+    try {
+      const { data: title } = await supabase
+        .from("organization_titles")
+        .select("id")
+        .eq("org_id", orgId)
+        .eq("name", "Admin")
+        .maybeSingle();
+      const adminTitle = (title?.id as string | undefined) ?? null;
+      const rows = others.data ?? [];
+      const untitled = rows.filter((m) => !m.title_id).map((m) => m.id);
+      const titled = rows.filter((m) => m.title_id).map((m) => m.id);
+      let changed = 0;
+      if (untitled.length) {
+        const { data, error } = await supabase
+          .from("organization_members")
+          .update({ role: "admin", title_id: adminTitle } as never)
+          .in("id", untitled)
+          .select("id");
+        if (error) throw error;
+        changed += data?.length ?? 0;
+      }
+      if (titled.length) {
+        const { data, error } = await supabase
+          .from("organization_members")
+          .update({ role: "admin" } as never)
+          .in("id", titled)
+          .select("id");
+        if (error) throw error;
+        changed += data?.length ?? 0;
+      }
+      if (!changed) throw new Error("Only an Admin can change people's access");
+      toast.success(`${changed} ${changed === 1 ? "person is" : "people are"} now Admins`);
+      qc.invalidateQueries({ queryKey: ["non-admin-members", orgId] });
+      refresh();
+    } catch (e) {
+      toast.error(
+        e instanceof Error
+          ? e.message
+          : String((e as { message?: string })?.message ?? e) || "Could not change access",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-secondary/40 p-3">
+      <ShieldCheck className="h-5 w-5 shrink-0 text-primary" />
+      <p className="min-w-0 flex-1 text-sm">
+        {others.isLoading
+          ? "Checking who isn't an Admin yet…"
+          : count
+            ? `${count} ${count === 1 ? "member is" : "members are"} not Admins yet. Make everyone an Admin to give them all full access.`
+            : "Everyone in the organisation is an Admin."}
+      </p>
+      <button
+        onClick={makeAll}
+        disabled={busy || others.isLoading || !count}
+        className="btn-teal rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-60"
+      >
+        {busy ? "Making Admins…" : "Make everyone Admin"}
+      </button>
     </div>
   );
 }

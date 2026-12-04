@@ -1912,10 +1912,11 @@ function Docs() {
                   text: (
                     <>
                       The <strong>Organisation</strong> panel, for Admins, is where you rename the
-                      organisation,
-                      <a href="#skills-connect">connect organisations</a>, and delete the
-                      organisation. People, invites and teams are managed on their own pages — see{" "}
-                      <a href="#organisations">Organisations & people</a> and{" "}
+                      organisation, give everyone the Admin access right at once with{" "}
+                      <strong>Make everyone Admin</strong> (superusers are Admins already; people
+                      keep their titles), <a href="#skills-connect">connect organisations</a>, and
+                      delete the organisation. People, invites and teams are managed on their own
+                      pages — see <a href="#organisations">Organisations & people</a> and{" "}
                       <a href="#teams">Teams</a>.
                     </>
                   ),
