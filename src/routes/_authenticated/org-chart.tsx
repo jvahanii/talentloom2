@@ -256,7 +256,7 @@ const emptyOf = (k: NodeKind) => (k === "unit" ? emptyUnit : emptyFields);
 
 /** The dialog's wording for each kind of box. */
 const KIND_WORDS: Record<NodeKind, { name: string; placeholder: string; person: string }> = {
-  role: { name: "Role", placeholder: "e.g. Head of Sales", person: "Person (optional)" },
+  role: { name: "Title", placeholder: "e.g. Head of Sales", person: "Person (optional)" },
   unit: { name: "Unit name", placeholder: "e.g. Finance", person: "Head of the unit (optional)" },
 };
 
@@ -1398,7 +1398,7 @@ function OrgChartPage() {
           created.set(l.key, id);
         }
       },
-      `Added ${lines.length} ${lines.length === 1 ? "role" : "roles"} from the Units tab`,
+      `Added ${lines.length} ${lines.length === 1 ? "title" : "titles"} from the Units tab`,
     );
   };
 
@@ -1558,7 +1558,7 @@ function OrgChartPage() {
             <>
               Draw how {orgName} is organised. <strong>Units</strong> shows what is part of what,
               such as Finance and Accounting, and who is in each. <strong>Reporting lines</strong>{" "}
-              shows the roles and who reports to whom, which can cross units.
+              shows the titles and who reports to whom, which can cross units.
             </>
           ) : (
             <>
@@ -1736,7 +1736,7 @@ function OrgChartPage() {
               <Workflow className="mx-auto h-8 w-8 text-muted-foreground" />
               <h2 className="mt-3 text-lg font-semibold">Start your first org chart</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Give it a name, then add its units and the roles that report to each other.
+                Give it a name, then add its units and the people in them.
               </p>
               {isAdmin ? (
                 <Button className="mt-4" onClick={() => setNameDialog({ mode: "new", value: "" })}>
@@ -1780,12 +1780,12 @@ function OrgChartPage() {
                       <p className="mt-2 text-sm text-muted-foreground">
                         {kind === "unit"
                           ? "No units yet. Start with the whole organisation or its main units, such as Finance and Sales, then add the units within them."
-                          : "No roles yet. Start with the top role, such as CEO, then add the roles that report to it."}
+                          : "No titles yet. Start with the top title, such as CEO, then add the titles that report to it."}
                       </p>
                       {isAdmin && (
                         <Button className="mt-3" onClick={addAtTop}>
                           <Plus className="mr-1 h-4 w-4" />{" "}
-                          {kind === "unit" ? "Add a unit" : "Add the top role"}
+                          {kind === "unit" ? "Add a unit" : "Add the top title"}
                         </Button>
                       )}
                       {nodes.length === 0 && list.length > 1 && (
@@ -1840,7 +1840,7 @@ function OrgChartPage() {
                                 jumpTo(firstFound.current);
                             }}
                             placeholder={
-                              kind === "unit" ? "Find a unit or person" : "Find a role or person"
+                              kind === "unit" ? "Find a unit or person" : "Find a title or person"
                             }
                             aria-label="Find in the chart"
                             className="w-full bg-transparent text-sm outline-none"
@@ -1990,12 +1990,12 @@ function OrgChartPage() {
                         <p className="text-xs text-muted-foreground">
                           {kind === "unit"
                             ? "Drag a unit onto another to make it part of it, or to its left or right edge to place it beside it. Click a unit to edit it; + adds a unit within it."
-                            : "Drag a role onto another to make it report to it, or to its left or right edge to place it beside it. Click a role to edit it; + adds a role reporting to it."}
+                            : "Drag a title onto another to make it report to it, or to its left or right edge to place it beside it. Click a title to edit it; + adds a title reporting to it."}
                         </p>
                         {isAdmin && (
                           <Button size="sm" variant="outline" onClick={addAtTop}>
                             <Plus className="mr-1 h-4 w-4" />{" "}
-                            {kind === "unit" ? "Add a unit at the top" : "Add a role at the top"}
+                            {kind === "unit" ? "Add a unit at the top" : "Add a title at the top"}
                           </Button>
                         )}
                       </div>
@@ -2100,7 +2100,7 @@ function OrgChartPage() {
           <DialogHeader>
             <DialogTitle>
               {(boxDialog?.mode === "edit" ? "Edit the " : "Add a ") +
-                (boxDialog?.fields.kind === "unit" ? "unit" : "role")}
+                (boxDialog?.fields.kind === "unit" ? "unit" : "title")}
             </DialogTitle>
             <DialogDescription>
               {boxDialog?.mode === "add" && boxDialog.parentId
@@ -2184,8 +2184,8 @@ function OrgChartPage() {
                   </Select>
                   <p className="text-xs text-muted-foreground">
                     {units.length === 0
-                      ? "Add units on the Units tab to place roles in them."
-                      : "The unit the role belongs to. It can differ from the unit of the role it reports to."}
+                      ? "Add units on the Units tab to place titles in them."
+                      : "The unit the title belongs to. It can differ from the unit of the title it reports to."}
                   </p>
                 </div>
               )}
@@ -2355,9 +2355,10 @@ function OrgChartPage() {
               </DialogHeader>
               <p className="text-sm text-muted-foreground">
                 This line follows from the Units tab and changes with it. To draw it differently,
-                give {impliedOpen.name} a role here: a role's own reporting line replaces this one.
+                give {impliedOpen.name} a title here: a title's own reporting line replaces this
+                one.
                 {impliedOpen.managerName && !impliedOpen.managerRoleId
-                  ? ` ${impliedOpen.managerName} has no role here yet, so the new role starts at the top.`
+                  ? ` ${impliedOpen.managerName} has no title here yet, so the new title starts at the top.`
                   : ""}
               </p>
               <DialogFooter className="gap-2">
@@ -2372,7 +2373,7 @@ function OrgChartPage() {
                   <Building2 className="mr-1 h-4 w-4" /> Go to Units
                 </Button>
                 <Button type="button" onClick={() => roleFromLine(impliedOpen)}>
-                  <Plus className="mr-1 h-4 w-4" /> Give {impliedOpen.name} a role
+                  <Plus className="mr-1 h-4 w-4" /> Give {impliedOpen.name} a title
                 </Button>
               </DialogFooter>
             </>
@@ -2386,19 +2387,19 @@ function OrgChartPage() {
             <AlertDialogTitle>
               Make{" "}
               {allImplied.length === 1
-                ? "the dashed box a role"
-                : `all ${allImplied.length} dashed boxes roles`}
+                ? "the dashed box a title"
+                : `all ${allImplied.length} dashed boxes titles`}
               ?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Each one becomes a role of its own, held by the same person, in the same unit and
-              reporting where the dashed line does. A head's role is called “Head of …”; a member's
-              role is named after their unit, so you may want to rename those.
+              Each one becomes a title of its own, held by the same person, in the same unit and
+              reporting where the dashed line does. A head's title is “Head of …”; a member's title
+              is named after their unit, so you may want to rename those.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={makeAllRoles}>Make them roles</AlertDialogAction>
+            <AlertDialogAction onClick={makeAllRoles}>Make them titles</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -2408,7 +2409,7 @@ function OrgChartPage() {
           <DialogHeader>
             <DialogTitle>Compare charts</DialogTitle>
             <DialogDescription>
-              What changes going from the chart you pick to “{chart?.name}”. Units and roles are
+              What changes going from the chart you pick to “{chart?.name}”. Units and titles are
               matched by their names.
             </DialogDescription>
           </DialogHeader>
@@ -2560,7 +2561,7 @@ function OrgChartPage() {
               (kidsOf(confirmBoxDelete.kind).get(confirmBoxDelete.id) ?? []).length > 0
                 ? confirmBoxDelete.kind === "unit"
                   ? "The units within it move up to the unit it is part of."
-                  : "The roles reporting to it move up to report to the role above it."
+                  : "The titles reporting to it move up to report to the title above it."
                 : "It is removed from the chart."}
               {confirmBoxDelete && membersOf(confirmBoxDelete.id).length > 0
                 ? " Its members are removed with it."
@@ -2568,7 +2569,7 @@ function OrgChartPage() {
               {REPORTING_LINES_ENABLED &&
               confirmBoxDelete?.kind === "unit" &&
               view.roleCount(confirmBoxDelete.id) > 0
-                ? " Roles in it stay in Reporting lines, without a unit."
+                ? " Titles in it stay in Reporting lines, without a unit."
                 : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -2819,8 +2820,8 @@ function AlsoReportsField({
       {left.length > 0 ? (
         // Picking an option adds it; the list then starts again from "Add a role".
         <Select value="" onValueChange={(id) => id && onChange([...value, id])}>
-          <SelectTrigger aria-label="Add a role it also reports to">
-            <SelectValue placeholder="Add a role it also reports to" />
+          <SelectTrigger aria-label="Add a title it also reports to">
+            <SelectValue placeholder="Add a title it also reports to" />
           </SelectTrigger>
           <SelectContent>
             {left.map((r) => (
@@ -2832,12 +2833,12 @@ function AlsoReportsField({
         </Select>
       ) : (
         chosen.length === 0 && (
-          <p className="text-xs text-muted-foreground">There are no other roles to pick yet.</p>
+          <p className="text-xs text-muted-foreground">There are no other titles to pick yet.</p>
         )
       )}
       <p className="text-xs text-muted-foreground">
         A dotted line, for example a project or functional manager besides the main one. It shows as
-        a label on the role.
+        a label on the title.
       </p>
     </div>
   );
@@ -2967,10 +2968,10 @@ function PeoplePanel({
         {!canDrop
           ? kind === "unit"
             ? "Add a unit, then drag people onto it."
-            : "Add a role, then drag someone onto it."
+            : "Add a title, then drag someone onto it."
           : kind === "unit"
             ? "Drag someone onto a unit to add them to it."
-            : "Drag someone onto a role to give it to them."}
+            : "Drag someone onto a title to give it to them."}
       </p>
       {people.length > 0 && (
         <p
@@ -3144,7 +3145,7 @@ function TopZone({ active, kind }: { active: boolean; kind: NodeKind }) {
         ? "Drop here to put it at the top of the chart"
         : kind === "unit"
           ? "Drag units to rearrange them, and people from the People list onto units."
-          : "Drag roles to change who reports to whom, and people from the People list onto roles."}
+          : "Drag titles to change who reports to whom, and people from the People list onto titles."}
     </div>
   );
 }
@@ -3267,7 +3268,7 @@ function ReportingSummary({
             type="button"
             aria-pressed={markOpen}
             onClick={() => onMarkOpen(!markOpen)}
-            title="Outline the roles nobody holds"
+            title="Outline the titles nobody holds"
             className={
               "rounded-full border px-2.5 py-1 font-semibold transition " +
               (markOpen
@@ -3275,7 +3276,7 @@ function ReportingSummary({
                 : "border-border text-muted-foreground hover:text-foreground")
             }
           >
-            {openCount} open {openCount === 1 ? "role" : "roles"}
+            {openCount} open {openCount === 1 ? "title" : "titles"}
             {markOpen ? " · shown" : ""}
           </button>
         )}
@@ -3287,7 +3288,7 @@ function ReportingSummary({
             disabled={busy}
             onClick={onMakeAll}
           >
-            <Wand2 className="mr-1 h-3.5 w-3.5" /> Make all {impliedCount} dashed boxes roles
+            <Wand2 className="mr-1 h-3.5 w-3.5" /> Make all {impliedCount} dashed boxes titles
           </Button>
         )}
       </div>
@@ -3307,7 +3308,7 @@ function ReportingSummary({
             </li>
           ))}
           <li className="pt-1 text-muted-foreground">
-            Sometimes this is on purpose, for example in a matrix organisation. Change the role's
+            Sometimes this is on purpose, for example in a matrix organisation. Change the title's
             unit or manager, or the Units tab, to line them up.
           </li>
         </ul>
@@ -3832,7 +3833,7 @@ function BoxCard({ n, view }: { n: ChartNode; view: View }) {
           )}
           {REPORTING_LINES_ENABLED && unit && view.roleCount(n.id) > 0 && (
             <span className="mt-1 block text-[11px] text-muted-foreground">
-              {view.roleCount(n.id)} {view.roleCount(n.id) === 1 ? "role" : "roles"} in Reporting
+              {view.roleCount(n.id)} {view.roleCount(n.id) === 1 ? "title" : "titles"} in Reporting
               lines
             </span>
           )}
@@ -3984,7 +3985,7 @@ function BoxCard({ n, view }: { n: ChartNode; view: View }) {
         hidden={view.readOnly}
         onClick={() => view.onAdd(n)}
         aria-label={unit ? `Add a unit within ${n.role}` : `Add a role reporting to ${n.role}`}
-        title={unit ? "Add a unit within it" : "Add a role reporting to it"}
+        title={unit ? "Add a unit within it" : "Add a title reporting to it"}
         className="absolute -bottom-3 left-1/2 z-10 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full border-2 border-border bg-card text-muted-foreground transition hover:border-primary hover:text-foreground print:hidden"
       >
         <Plus className="h-3.5 w-3.5" />
