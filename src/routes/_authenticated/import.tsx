@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/app-client";
 import { toast } from "sonner";
 import { STAGES, type Stage } from "@/lib/constants";
 import { useOrg } from "@/lib/org";
+import { useAccess } from "@/lib/access";
 import { getMyProfileId } from "@/lib/auth";
 import { Download, Upload } from "lucide-react";
 
@@ -53,6 +54,8 @@ function parseCSV(text: string): string[][] {
 
 function ImportPage() {
   const { orgId } = useOrg();
+  // Admins import any candidates; others only for positions they can see.
+  const { isAdmin } = useAccess();
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string[][] | null>(null);
   const [mapping, setMapping] = useState<Record<string, string>>({});
@@ -113,11 +116,22 @@ function ImportPage() {
           };
         })
         .filter((r) => (r.name && r.name !== "Unnamed") || r.email);
+      // Without Admin access a candidate must belong to a position you can see.
+      const allowed = isAdmin ? inserts : inserts.filter((r) => r.requisition_id);
+      const skipped = inserts.length - allowed.length;
 
-      if (inserts.length === 0) throw new Error("No valid rows to import");
-      const { error } = await supabase.from("candidates").insert(inserts);
+      if (allowed.length === 0)
+        throw new Error(
+          skipped
+            ? "No rows name a position you can see, so nothing was imported"
+            : "No valid rows to import",
+        );
+      const { error } = await supabase.from("candidates").insert(allowed);
       if (error) throw error;
-      toast.success(`Imported ${inserts.length} candidates`);
+      toast.success(
+        `Imported ${allowed.length} candidates` +
+          (skipped ? `; skipped ${skipped} without a position you can see` : ""),
+      );
       setFile(null);
       setPreview(null);
       setMapping({});
@@ -144,6 +158,8 @@ function ImportPage() {
       <p className="text-sm text-muted-foreground">
         Bring your candidate list with you. We’ll match the columns and flag anything that needs a
         quick fix.
+        {!isAdmin &&
+          " You can import candidates for the positions you can see: name one in each row's requisition_title column. Rows without one are skipped."}
       </p>
 
       <div className="mt-4 flex flex-wrap gap-3">

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/app-client";
 import { toast } from "sonner";
 import { useOrg } from "@/lib/org";
+import { useAccess } from "@/lib/access";
 import { Download } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/export")({
@@ -32,6 +33,7 @@ function download(filename: string, content: string) {
 
 function ExportPage() {
   const { orgId } = useOrg();
+  const { isAdmin } = useAccess();
 
   const exportCands = async () => {
     if (!orgId) {
@@ -109,6 +111,9 @@ function ExportPage() {
       <h1 className="font-display text-2xl font-bold sm:text-3xl">Export</h1>
       <p className="text-sm text-muted-foreground">
         Take your hiring data with you whenever you need a simple CSV snapshot.
+        {isAdmin
+          ? " As an Admin you export every position and candidate."
+          : " You export the positions you can see — those you opened or that were shared with you — and their candidates."}
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <div className="glass rounded-2xl p-6">

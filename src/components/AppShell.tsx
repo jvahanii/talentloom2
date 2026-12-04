@@ -65,8 +65,10 @@ const NAV: { to: string; label: string; icon: typeof Users; org: boolean; adminO
     { to: "/career-paths", label: "Career paths", icon: TrendingUp, org: true },
     { to: "/compensation", label: "Compensation", icon: Wallet, org: true },
     { to: "/surveys", label: "Surveys", icon: Activity, org: false },
-    { to: "/import", label: "Import", icon: Upload, org: true, adminOnly: true },
-    { to: "/export", label: "Export", icon: Download, org: true, adminOnly: true },
+    // Open to everyone: each person imports and exports only the positions they
+    // can see (all of them for Admins) and those positions' candidates.
+    { to: "/import", label: "Import", icon: Upload, org: true },
+    { to: "/export", label: "Export", icon: Download, org: true },
     { to: "/settings", label: "Settings", icon: Settings, org: false },
   ];
 
