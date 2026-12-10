@@ -109,17 +109,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Talentloom — Better PeopleOps for everyone" },
+      { title: "Talentloom — The free HR suite" },
       {
         name: "description",
         content:
-          "Free PeopleOps for everyone: map and grow your people's skills, help them learn from each other, run satisfaction surveys, and match people to new opportunities.",
+          "A free HR suite: skills and multilearning, surveys, hiring, org charts and pay, people and access rights, and work and vacations, in one place.",
       },
-      { property: "og:title", content: "Talentloom — Better PeopleOps for everyone" },
+      { property: "og:title", content: "Talentloom — The free HR suite" },
       {
         property: "og:description",
         content:
-          "Free PeopleOps for everyone: map and grow your people's skills, help them learn from each other, run satisfaction surveys, and match people to new opportunities.",
+          "A free HR suite: skills and multilearning, surveys, hiring, org charts and pay, people and access rights, and work and vacations, in one place.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

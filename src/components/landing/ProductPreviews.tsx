@@ -1,5 +1,25 @@
 import type { ReactNode } from "react";
-import { Building2, Check, Minus, Star } from "lucide-react";
+import {
+  Activity,
+  BarChart3,
+  Briefcase,
+  Building2,
+  CalendarDays,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  KanbanSquare,
+  Minus,
+  Search,
+  Settings,
+  Sparkles,
+  Star,
+  TrendingUp,
+  Users,
+  UsersRound,
+  Wallet,
+  Workflow,
+} from "lucide-react";
 import { skillLevelColor, type SkillLevel } from "@/lib/skills";
 
 /* Small, static copies of real screens for the landing page, so visitors see
@@ -62,6 +82,14 @@ const SAMPLE: { skill: string; people: { name: string; level: SkillLevel; pair?:
       { name: "Elina", level: 1, pair: 2 },
     ],
   },
+  {
+    skill: "Negotiation",
+    people: [
+      { name: "Elina", level: 4, pair: 1 },
+      { name: "Aino", level: 3 },
+      { name: "Leo", level: 2, pair: 1 },
+    ],
+  },
 ];
 const SAMPLE_LEVELS = ["", "Novice", "Basic", "Advanced", "Master"];
 
@@ -107,24 +135,92 @@ function SampleSkillCard({ skill, people }: (typeof SAMPLE)[number]) {
   );
 }
 
-/** The Skills page in an app window, with a line that explains the learning groups. */
-export function SkillsWindow() {
+/** A page's tabs, the first one chosen: two on phones, four on small screens, then all. */
+function Tabs({ active, rest }: { active: string; rest: string[] }) {
+  return (
+    <p className="flex min-w-0 gap-4 overflow-hidden text-xs whitespace-nowrap" aria-hidden>
+      <span className="font-semibold underline decoration-[#e86fa6] decoration-2 underline-offset-[6px]">
+        {active}
+      </span>
+      {rest.map((t, i) => (
+        <span
+          key={t}
+          className={`text-foreground/55 ${i === 0 ? "" : i < 3 ? "hidden sm:inline" : "hidden md:inline"}`}
+        >
+          {t}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/** The app's side menu, in its own order: every part of the suite. */
+const SUITE_NAV = [
+  { label: "Candidate flow", icon: KanbanSquare },
+  { label: "Candidates", icon: Users },
+  { label: "Positions", icon: Briefcase },
+  { label: "Analytics", icon: BarChart3 },
+  { label: "People", icon: UsersRound },
+  { label: "Org chart & teams", icon: Workflow },
+  { label: "Work and vacations", icon: CalendarDays },
+  { label: "Skills", icon: Sparkles, active: true },
+  { label: "Career paths", icon: TrendingUp },
+  { label: "Compensation", icon: Wallet },
+  { label: "Surveys", icon: Activity },
+  { label: "Settings", icon: Settings },
+];
+
+/** The app with its side menu, open on the Skills page. */
+export function SuiteWindow() {
   return (
     <figure className={FRAME}>
-      <WindowBar right={<span>6 people · 3 skills</span>}>
-        <span className="font-semibold">Skills</span>
-        <span className="hidden text-foreground/55 sm:inline">Development</span>
-        <span className="hidden text-foreground/55 md:inline">Org topology map</span>
+      <WindowBar right={<span>6 people · 4 skills</span>}>
+        <span className="font-semibold">Talentloom</span>
       </WindowBar>
-      <div className="grid gap-3 p-3 sm:grid-cols-3 sm:p-4">
-        {SAMPLE.map((c, i) => (
-          <div key={c.skill} className={i === 2 ? "hidden sm:block" : ""}>
-            <SampleSkillCard {...c} />
+      <div className="lg:grid lg:grid-cols-[12.5rem_1fr]">
+        <ul className="hidden space-y-0.5 border-r border-foreground/10 bg-card/70 p-3 lg:block">
+          {SUITE_NAV.map((item) => (
+            <li
+              key={item.label}
+              className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] ${item.active ? "bg-primary/35 font-semibold text-foreground" : "text-foreground/65"}`}
+            >
+              <item.icon className="h-4 w-4 shrink-0" aria-hidden />
+              {item.label}
+            </li>
+          ))}
+        </ul>
+        <div className="flex min-w-0 flex-col">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-3 pt-3 sm:px-4 sm:pt-4">
+            <p className="text-base font-semibold">Skills</p>
+            <Tabs active="Skills (4)" rest={["Development", "Org topology map"]} />
           </div>
-        ))}
+          <div className="flex flex-wrap items-center gap-2 px-3 pt-3 sm:px-4" aria-hidden>
+            <span className="flex min-w-0 flex-1 items-center gap-2 rounded-[8px] border border-border bg-card px-2.5 py-1.5 text-xs text-foreground/50 sm:max-w-64">
+              <Search className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Find a skill or a person</span>
+            </span>
+            <span className="flex items-center gap-1.5 rounded-[8px] border border-border bg-card px-2.5 py-1.5 text-xs">
+              <Star className="h-3.5 w-3.5" />
+              Strategic only
+            </span>
+          </div>
+          <div className="grid flex-1 gap-3 p-3 sm:grid-cols-3 sm:p-4 lg:grid-cols-4">
+            {SAMPLE.map((c, i) => (
+              <div
+                key={c.skill}
+                className={i === 2 ? "hidden sm:block" : i === 3 ? "hidden lg:block" : ""}
+              >
+                <SampleSkillCard {...c} />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
       <figcaption className="flex items-start gap-2 border-t border-foreground/10 bg-card px-4 py-2.5 text-xs leading-relaxed text-foreground/70">
-        <span className="sr-only">Example skill cards from the Skills page. </span>
+        <span className="sr-only">
+          Talentloom with its side menu of hiring, people, org chart, work and vacations, skills,
+          career paths, compensation and surveys, open on example skill cards.{" "}
+        </span>
         <span className="mt-px" aria-hidden>
           <PairBadge n={1} />
         </span>
@@ -453,6 +549,157 @@ export function OrgChartPreview() {
         Example planned org chart with salaries shown: a company unit with Product, Sales and
         Finance under it, each with its head, members and monthly salary cost. Planned raises in
         Product and Finance make the plan cost €4,300 a month more than today.
+      </figcaption>
+    </figure>
+  );
+}
+
+/* ---------- Work and vacations ---------- */
+
+/** The app's colours for kinds of absence (TONE_CLASSES in lib/workVacations). */
+const KIND_TONES = {
+  annual: { label: "Annual leave", chip: "border-emerald-300 bg-emerald-100 text-emerald-900" },
+  sick: { label: "Sick leave", chip: "border-rose-300 bg-rose-100 text-rose-900" },
+  flex: {
+    label: "Flex day, a kind of your own",
+    chip: "border-teal-300 bg-teal-100 text-teal-900",
+  },
+} as const;
+
+/** Finland's days off around December 2026, named as the date-holidays library names them. */
+const HOLIDAYS: Record<string, string> = {
+  "2026-12-06": "Independence Day",
+  "2026-12-24": "Christmas Eve",
+  "2026-12-25": "Christmas Day",
+  "2026-12-26": "Boxing Day",
+  "2026-12-31": "New Year's Eve",
+  "2027-01-01": "New Year's Day",
+};
+
+/** Absences as the app keeps them: a person, a kind and a range of days. */
+const ABSENCES: { name: string; kind: keyof typeof KIND_TONES; start: string; end: string }[] = [
+  { name: "Leo", kind: "sick", start: "2026-12-09", end: "2026-12-10" },
+  { name: "Sara", kind: "flex", start: "2026-12-11", end: "2026-12-11" },
+  { name: "Elina", kind: "annual", start: "2026-12-14", end: "2026-12-18" },
+  { name: "Aino", kind: "annual", start: "2026-12-16", end: "2026-12-18" },
+  { name: "Mikko", kind: "annual", start: "2026-12-21", end: "2027-01-03" },
+  { name: "Juho", kind: "annual", start: "2026-12-22", end: "2026-12-23" },
+  { name: "Sara", kind: "annual", start: "2026-12-23", end: "2026-12-23" },
+];
+
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const TODAY = "2026-12-10";
+/** The weeks that show December 2026, from Monday 30 November to Sunday 3 January. */
+const DAYS = Array.from({ length: 35 }, (_, i) =>
+  new Date(Date.UTC(2026, 10, 30 + i)).toISOString().slice(0, 10),
+);
+/** How many names a day shows before "+N more", as in the app. */
+const SHOWN = 2;
+
+/** The Work and vacations calendar: national holidays and everyone's absences in a month. */
+export function CalendarPreview() {
+  return (
+    <figure className={FRAME}>
+      <WindowBar>
+        <span className="font-semibold">Talentloom</span>
+      </WindowBar>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-3 pt-3 sm:px-4 sm:pt-4">
+        <p className="text-base font-semibold">Work and vacations</p>
+        <Tabs
+          active="Calendar"
+          rest={[
+            "Vacation days",
+            "Holidays and days off",
+            "Kinds of absence",
+            "Working time",
+            "History",
+          ]}
+        />
+      </div>
+      <div className="flex flex-wrap items-center gap-2 px-3 pt-3 sm:px-4" aria-hidden>
+        <span className="flex gap-1">
+          <span className="grid h-7 w-7 place-items-center rounded-[8px] border border-border bg-card">
+            <ChevronLeft className="h-3.5 w-3.5" />
+          </span>
+          <span className="grid h-7 w-7 place-items-center rounded-[8px] border border-border bg-card">
+            <ChevronRight className="h-3.5 w-3.5" />
+          </span>
+        </span>
+        <span className="px-1 text-sm font-semibold">December 2026</span>
+        <span className="rounded-[8px] border border-border bg-card px-2.5 py-1 text-xs">
+          Today
+        </span>
+        <span className="ml-auto hidden items-center gap-2 rounded-[8px] border border-border bg-card px-2.5 py-1.5 text-xs text-foreground/50 sm:flex">
+          <Search className="h-3.5 w-3.5 shrink-0" />
+          Find a person or kind of absence
+        </span>
+      </div>
+      <div className="p-3 sm:p-4" aria-hidden>
+        <div className="grid grid-cols-7 overflow-hidden rounded-[10px] border-t border-l border-foreground/10 bg-card">
+          {WEEKDAYS.map((d) => (
+            <span
+              key={d}
+              className="border-r border-b border-foreground/10 bg-foreground/[0.04] px-1 py-0.5 text-[11px] font-semibold sm:px-1.5"
+            >
+              {d}
+            </span>
+          ))}
+          {DAYS.map((iso, i) => {
+            const holiday = HOLIDAYS[iso];
+            const off = holiday || i % 7 >= 5;
+            const away = ABSENCES.filter((a) => a.start <= iso && a.end >= iso);
+            return (
+              <div
+                key={iso}
+                className={`flex h-[4.25rem] flex-col overflow-hidden border-r border-b border-foreground/10 px-1 py-0.5 ${off ? "bg-foreground/[0.04]" : ""} ${iso.startsWith("2026-12") ? "" : "opacity-45"}`}
+              >
+                <span className="flex min-w-0 items-center gap-1">
+                  <span
+                    className={`shrink-0 text-[11px] font-semibold ${iso === TODAY ? "rounded-full bg-primary px-1.5" : ""}`}
+                  >
+                    {Number(iso.slice(8))}
+                  </span>
+                  {holiday && (
+                    <span className="hidden min-w-0 flex-1 truncate text-[10px] leading-tight font-semibold text-rose-700 sm:block">
+                      {holiday}
+                    </span>
+                  )}
+                </span>
+                {away.slice(0, SHOWN).map((a) => (
+                  <span
+                    key={a.name + a.start}
+                    className={`mt-px block shrink-0 truncate rounded border px-1 text-[10px] leading-tight ${KIND_TONES[a.kind].chip}`}
+                  >
+                    {a.name}
+                  </span>
+                ))}
+                {away.length > SHOWN && (
+                  <span className="mt-0.5 truncate text-[10px] leading-tight font-semibold">
+                    +{away.length - SHOWN}
+                    <span className="hidden sm:inline"> more</span>
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <figcaption className="flex flex-wrap gap-x-4 gap-y-1.5 border-t border-foreground/10 bg-card px-4 py-2.5 text-xs text-foreground/70">
+        <span className="sr-only">
+          An example month on the Work and vacations page: Finland's holidays as days off, and
+          colleagues' annual leave, sick leave and a flex day, a kind of absence of the
+          organisation's own, on the days they're away.
+        </span>
+        {Object.values(KIND_TONES).map((k) => (
+          <span key={k.label} className="flex items-center gap-1.5" aria-hidden>
+            <span className={`h-2.5 w-2.5 rounded-sm border ${k.chip}`} />
+            {k.label}
+          </span>
+        ))}
+        <span className="flex items-center gap-1.5" aria-hidden>
+          <span className="h-2.5 w-2.5 rounded-sm border border-foreground/15 bg-foreground/[0.06]" />
+          Day off
+        </span>
       </figcaption>
     </figure>
   );
