@@ -336,8 +336,8 @@ function WorkPage() {
           <h1 className="text-2xl font-bold">Work and vacations</h1>
           <p className="text-sm text-muted-foreground">
             Working time, national holidays and days off, and everyone's absences and vacation days
-            in {orgName}. Everyone sees when colleagues are away; the kind of absence and vacation
-            days only for themselves and the people they manage.
+            in {orgName}. Everyone sees colleagues' absences; vacation days only for themselves and
+            the people they manage.
           </p>
         </div>
         <Button onClick={() => addAbsence()}>
