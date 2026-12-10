@@ -1,8 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight } from "lucide-react";
-import { skillLevelColor, type SkillLevel } from "@/lib/skills";
+import { ArrowRight, Check } from "lucide-react";
 import { MarketingShell } from "@/components/MarketingShell";
+import {
+  AccessTable,
+  HiringBoardPreview,
+  OrgChartPreview,
+  PulsePreview,
+  SkillsWindow,
+} from "@/components/landing/ProductPreviews";
 import { supabase } from "@/integrations/supabase/app-client";
 import { useSession } from "@/lib/auth";
 import {
@@ -43,11 +49,14 @@ const BTN_PRIMARY =
   "inline-flex items-center gap-2 rounded-[10px] border border-[#e86fa6] bg-primary px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-[#ff8bbb]";
 const TEXT_LINK =
   "inline-flex items-center gap-1.5 rounded-sm text-sm font-semibold text-foreground underline decoration-foreground/30 underline-offset-4 transition-colors hover:decoration-foreground";
+/** The inside of a section: the page's width and padding. */
+const SECTION = "mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24";
 
 type SignedInRoute =
   | "/skills"
   | "/pipeline"
   | "/org-chart"
+  | "/teams"
   | "/work-and-vacations"
   | "/career-paths"
   | "/compensation"
@@ -64,32 +73,32 @@ const MORE_CAPABILITIES: { title: string; text: string; to: SignedInRoute }[] = 
   {
     title: "Org chart",
     to: "/org-chart",
-    text: "Units and supervisors at a glance: who leads what, and who reports to whom.",
+    text: "Units, their heads and members, and who supervises whom. Plan the next organisation on a chart of its own.",
   },
   {
-    title: "Work and vacation times",
+    title: "Work and vacations",
     to: "/work-and-vacations",
-    text: "Working hours, holidays and time off, planned and approved in one calendar.",
+    text: "National holidays, your organisation's days off and everyone's absences in one calendar, plus vacation days earned, used and left.",
   },
   {
     title: "Career paths",
     to: "/career-paths",
-    text: "The next steps each career step can lead to, and the skills that get people there.",
+    text: "A career map of job families and steps. Pick a person to see which steps their skills make them ready for.",
   },
   {
     title: "Salaries",
     to: "/compensation",
-    text: "Pay ranges and salary history for every career step and person, in one place.",
+    text: "Each person's salary history, every raise in per cent and in money, and what pay costs a year.",
   },
   {
     title: "Bonus schemes",
     to: "/bonus-schemes",
-    text: "Set up bonus schemes, link them to goals, and see what each one pays out.",
+    text: "Targets, thresholds and caps, weighted measures and their results, and each person's payout.",
   },
   {
-    title: "Careers page sync",
-    to: "/requisitions",
-    text: "Import the jobs on your public careers page and keep them in sync automatically.",
+    title: "Teams",
+    to: "/teams",
+    text: "Teams and teams of teams, the skills in each team, and where each stands on the Org Topologies map.",
   },
 ];
 
@@ -121,7 +130,7 @@ function Landing() {
           </h1>
           <p className={`mt-6 max-w-xl text-lg leading-relaxed ${MUTED}`}>
             Talentloom maps the skills in your organisation and pairs people up to teach and learn
-            them. It also runs your surveys and hiring, and keeps the org chart, working times,
+            them. It also runs your surveys and hiring, and keeps the org chart, working time,
             career paths and pay in the same place.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
@@ -136,6 +145,16 @@ function Landing() {
               Read the user guide
             </Link>
           </div>
+          <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-foreground/70">
+            <li className="flex items-center gap-1.5">
+              <Check className="h-4 w-4 text-[#e86fa6]" strokeWidth={3} aria-hidden />
+              Free to use
+            </li>
+            <li className="flex items-center gap-1.5">
+              <Check className="h-4 w-4 text-[#e86fa6]" strokeWidth={3} aria-hidden />
+              No password: an email code or Google
+            </li>
+          </ul>
         </div>
         <div className="xl:col-span-7">
           <SkillsWindow />
@@ -144,7 +163,7 @@ function Landing() {
 
       {/* The four main tools */}
       <section className="border-t border-border" aria-labelledby="tools-heading">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+        <div className={SECTION}>
           <h2 id="tools-heading" className={H2}>
             What you can do with it
           </h2>
@@ -168,7 +187,7 @@ function Landing() {
             <ToolItem
               n="03"
               title="Hiring"
-              text="Post positions, follow every candidate through your own flow, and decide together with your team."
+              text="Post positions, move every candidate from application to offer on one board, and decide together with your team."
               link={{
                 ...orgLink(hasOrganisation, "/pipeline"),
                 label: hasOrganisation ? "Go to candidate flow" : "Start hiring",
@@ -208,7 +227,10 @@ function Landing() {
       <SkillsSection hasOrganisation={hasOrganisation} loading={orgsLoading} />
       <PulseSection />
       <HiringSection hasOrganisation={hasOrganisation} loading={orgsLoading} />
+      <OrgChartSection hasOrganisation={hasOrganisation} loading={orgsLoading} />
+      <AccessSection />
       <FaqSection />
+      <StartSection hasOrganisation={hasOrganisation} loading={orgsLoading} />
     </MarketingShell>
   );
 }
@@ -244,110 +266,17 @@ function ToolItem({
   );
 }
 
-/* ---------- Product preview: skill cards as they look in the app ---------- */
-
-/** A small skill card as it looks in the app: who has the skill, at what level, and who learns together. */
-const SAMPLE: { skill: string; people: { name: string; level: SkillLevel; pair?: number }[] }[] = [
-  {
-    skill: "Facilitation",
-    people: [
-      { name: "Aino", level: 4, pair: 1 },
-      { name: "Mikko", level: 3 },
-      { name: "Sara", level: 2, pair: 1 },
-      { name: "Leo", level: 1 },
-    ],
-  },
-  {
-    skill: "Coaching",
-    people: [
-      { name: "Mikko", level: 4, pair: 1 },
-      { name: "Elina", level: 3 },
-      { name: "Leo", level: 1, pair: 1 },
-    ],
-  },
-  {
-    skill: "Data analysis",
-    people: [
-      { name: "Sara", level: 4, pair: 1 },
-      { name: "Juho", level: 3, pair: 2 },
-      { name: "Aino", level: 2, pair: 1 },
-      { name: "Elina", level: 1, pair: 2 },
-    ],
-  },
-];
-const SAMPLE_LEVELS = ["", "Novice", "Basic", "Advanced", "Master"];
-
-function SampleSkillCard({ skill, people }: (typeof SAMPLE)[number]) {
-  const pairs = [...new Set(people.map((p) => p.pair).filter((p): p is number => !!p))];
+/** Short points under a section's heading: a bold lead and a line of text, between rules. */
+function PointList({ points }: { points: { t: string; d: string }[] }) {
   return (
-    <div className="flex h-full flex-col rounded-[10px] border border-border bg-card p-3.5">
-      <div className="flex items-baseline justify-between gap-2">
-        <p className="truncate text-sm font-semibold">{skill}</p>
-        <span className="shrink-0 text-xs text-foreground/60">{people.length} people</span>
-      </div>
-      <ul className="mt-3 flex-1 space-y-1.5">
-        {people.map((p) => (
-          <li key={p.name} className="flex items-center justify-between gap-2 text-sm">
-            <span className="flex items-center gap-1">
-              {p.name}
-              {p.pair && (
-                <span className="rounded bg-foreground/10 px-1 text-[10px] font-semibold">
-                  {p.pair}
-                </span>
-              )}
-            </span>
-            <span
-              className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${skillLevelColor(p.level)}`}
-            >
-              {SAMPLE_LEVELS[p.level]}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <div className="mt-3 space-y-1 border-t border-dashed border-border pt-3 text-xs">
-        <p className="font-semibold text-foreground/60">Learning with</p>
-        {pairs.map((n) => (
-          <p key={n} className="flex flex-wrap items-center gap-1">
-            <span className="rounded bg-foreground/10 px-1 font-semibold">{n}</span>
-            {people
-              .filter((p) => p.pair === n)
-              .map((p) => (
-                <span key={p.name} className="rounded-full bg-secondary px-2 py-0.5">
-                  {p.name}
-                </span>
-              ))}
-          </p>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** The skill cards framed as an app window. */
-function SkillsWindow() {
-  return (
-    <figure className="overflow-hidden rounded-[14px] border border-foreground/15 bg-[#f7f5ee] shadow-[0_24px_48px_-24px_rgba(0,0,0,0.25)]">
-      <div className="flex items-center gap-3 border-b border-foreground/10 bg-card px-4 py-2.5">
-        <span className="flex gap-1.5" aria-hidden>
-          <span className="h-2.5 w-2.5 rounded-full bg-foreground/15" />
-          <span className="h-2.5 w-2.5 rounded-full bg-foreground/15" />
-          <span className="h-2.5 w-2.5 rounded-full bg-foreground/15" />
-        </span>
-        <span className="text-sm font-semibold">Skills</span>
-        <span className="ml-auto text-xs text-foreground/60">6 people · 3 skills</span>
-      </div>
-      <div className="grid gap-3 p-3 sm:grid-cols-3 sm:p-4">
-        {SAMPLE.map((c, i) => (
-          <div key={c.skill} className={i === 2 ? "hidden sm:block" : ""}>
-            <SampleSkillCard {...c} />
-          </div>
-        ))}
-      </div>
-      <figcaption className="sr-only">
-        Example skill cards from the Skills page: each skill lists who has it and at which level,
-        and which people learn it together.
-      </figcaption>
-    </figure>
+    <ul className="mt-8 border-t border-border">
+      {points.map((p) => (
+        <li key={p.t} className="border-b border-border py-3.5">
+          <p className="font-semibold">{p.t}</p>
+          <p className={`mt-0.5 text-[0.95rem] leading-relaxed ${MUTED}`}>{p.d}</p>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -356,15 +285,15 @@ function SkillsWindow() {
 const SKILL_FEATURES = [
   {
     t: "Map who knows what",
-    d: "Everyone lists their skills with a level from Novice to Master, in your organisation's own words. Every skill is in one place, colour-coded by level.",
+    d: "Everyone adds their own skills, and a supervisor or an Admin sets each level, from Novice to Master or in your own words. Every skill is in one place, colour-coded by level.",
   },
   {
     t: "Pair people up to learn",
     d: "Drag one name onto another to pair people to teach and learn a skill: the one who knows it best and the one who wants to grow, side by side.",
   },
   {
-    t: "Teams that learn from each other",
-    d: "See which skills each team has and how deep they go, then set up learning across teams. Map their state and progress with Org Topologies.",
+    t: "See skills grow",
+    d: "Follow how levels rise over time, by skill, person or team, and see who is actively learning and who hasn't started yet.",
   },
   {
     t: "A skill list that stays tidy",
@@ -381,7 +310,7 @@ function SkillsSection({
 }) {
   return (
     <section className="border-t border-border" aria-labelledby="skills-heading">
-      <div className="mx-auto grid max-w-6xl gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-12">
+      <div className={`${SECTION} grid gap-12 lg:grid-cols-12`}>
         <div className="lg:col-span-5">
           <p className={LABEL}>Skills and multilearning</p>
           <h2 id="skills-heading" className={`mt-4 ${H2}`}>
@@ -422,116 +351,13 @@ function SkillsSection({
 
 /* ---------- Pulse ---------- */
 
-const PULSE_ROUNDS = [
-  { round: 4, date: "Nov 3, 2026", answer: "4 / 5 — Weekly planning made priorities clear." },
-  { round: 3, date: "Aug 4, 2026", answer: "3 / 5 — Better, but goals still change mid-sprint." },
-  { round: 2, date: "May 5, 2026", answer: "2 / 5" },
-];
-const PULSE_TREND = [2, 2, 3, 4];
-
-/** A rating question with the respondent's answer history, as Pulse shows it. */
-function PulsePreview() {
-  const w = 300;
-  const x = (i: number) => 24 + (i * (w - 48)) / (PULSE_TREND.length - 1);
-  const y = (v: number) => 92 - (v - 1) * 17;
-  return (
-    <figure className="rounded-[14px] border border-foreground/15 bg-card p-5 shadow-[0_24px_48px_-24px_rgba(0,0,0,0.25)] sm:p-6">
-      <p className="text-xs font-medium text-foreground/60">Question 3 of 8</p>
-      <p className="mt-1 font-semibold">I know what is expected of me at work.</p>
-      <div className="mt-4 flex gap-1.5" aria-hidden>
-        {[1, 2, 3, 4, 5].map((n) => (
-          <span
-            key={n}
-            className={`grid h-9 flex-1 place-items-center rounded-[8px] border text-sm font-semibold ${n === 4 ? "border-[#e86fa6] bg-primary" : "border-border"}`}
-          >
-            {n}
-          </span>
-        ))}
-      </div>
-      <div className="mt-5 border-t border-border pt-4">
-        <div className="mb-2 flex items-baseline justify-between">
-          <p className="text-sm font-semibold">Your earlier answers</p>
-          <p className="text-xs text-foreground/60">Newest first</p>
-        </div>
-        <svg viewBox={`0 0 ${w} 120`} className="h-28 w-full" aria-hidden>
-          {[1, 3, 5].map((n) => (
-            <g key={n}>
-              <line
-                x1="24"
-                x2={w - 24}
-                y1={y(n)}
-                y2={y(n)}
-                className="stroke-border"
-                strokeDasharray="3 5"
-              />
-              <text x="4" y={y(n) + 4} className="fill-foreground/60" fontSize="11">
-                {n}
-              </text>
-            </g>
-          ))}
-          <polyline
-            points={PULSE_TREND.map((v, i) => `${x(i)},${y(v)}`).join(" ")}
-            fill="none"
-            className="stroke-primary"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          {PULSE_TREND.map((v, i) => (
-            <g key={i}>
-              <circle
-                cx={x(i)}
-                cy={y(v)}
-                r={i === PULSE_TREND.length - 1 ? 6 : 4}
-                className="fill-primary stroke-card"
-                strokeWidth="2"
-              />
-              <text
-                x={x(i)}
-                y="114"
-                textAnchor="middle"
-                className="fill-foreground/60"
-                fontSize="11"
-              >
-                R{i + 1}
-              </text>
-            </g>
-          ))}
-        </svg>
-        <ol className="relative mt-3 ml-2 border-l-2 border-border pl-5">
-          {PULSE_ROUNDS.map((r, i) => (
-            <li
-              key={r.round}
-              className={`relative pb-3 last:pb-0 ${i > 0 ? "text-foreground/65" : ""}`}
-            >
-              <span
-                aria-hidden
-                className={`absolute -left-[27px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-card ${i === 0 ? "bg-primary" : "bg-foreground/30"}`}
-              />
-              <p className="flex flex-wrap items-center gap-x-2 text-xs">
-                <span className={i === 0 ? "font-bold" : "font-medium"}>Round {r.round}</span>
-                <span className="text-foreground/60">{r.date}</span>
-              </p>
-              <p className={`mt-0.5 text-sm ${i === 0 ? "font-medium" : ""}`}>{r.answer}</p>
-            </li>
-          ))}
-        </ol>
-      </div>
-      <figcaption className="sr-only">
-        Example Pulse survey question. Under the rating, the respondent sees their own earlier
-        answers: 2, 2, 3 and now 4 out of 5.
-      </figcaption>
-    </figure>
-  );
-}
-
 function PulseSection() {
   return (
     <section
       className="border-t border-border bg-foreground/[0.025]"
       aria-labelledby="pulse-heading"
     >
-      <div className="mx-auto grid max-w-6xl gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-12 lg:items-center">
+      <div className={`${SECTION} grid gap-12 lg:grid-cols-12 lg:items-center`}>
         <div className="lg:order-2 lg:col-span-6 lg:col-start-7">
           <p className={LABEL}>Talentloom Pulse</p>
           <h2 id="pulse-heading" className={`mt-4 ${H2}`}>
@@ -566,11 +392,11 @@ const HIRING_STEPS = [
   },
   {
     t: "Keep every candidate moving",
-    d: "See every application at a glance and share updates with your team, so good people don't disappear into a spreadsheet.",
+    d: "Drag candidates from Applied to Screen, Interview and Offer, and share each position with the people who decide with you.",
   },
   {
     t: "Candidates keep track too",
-    d: "Job seekers find positions across many hiring organisations, apply in minutes, and follow their applications in one list.",
+    d: "Job seekers find positions from many organisations, apply in minutes without an account, and follow every application once they sign in.",
   },
 ];
 
@@ -583,12 +409,25 @@ function HiringSection({
 }) {
   return (
     <section className="border-t border-border" aria-labelledby="hiring-heading">
-      <div className="mx-auto grid max-w-6xl gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-12">
+      <div className={`${SECTION} grid gap-12 lg:grid-cols-12 lg:items-center`}>
         <div className="lg:col-span-5">
           <p className={LABEL}>Hiring</p>
           <h2 id="hiring-heading" className={`mt-4 ${H2}`}>
             Hiring and job seeking in one place
           </h2>
+          <ol className="mt-8 space-y-5">
+            {HIRING_STEPS.map((s, i) => (
+              <li key={s.t} className="grid grid-cols-[2rem_1fr] gap-x-2">
+                <span className="pt-0.5 font-mono text-sm text-foreground/50" aria-hidden>
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <div>
+                  <h3 className="font-sans text-base font-semibold tracking-tight">{s.t}</h3>
+                  <p className={`mt-1 text-[0.95rem] leading-relaxed ${MUTED}`}>{s.d}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
           <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
             <Link
               {...orgLink(hasOrganisation, "/pipeline")}
@@ -603,22 +442,105 @@ function HiringSection({
             </Link>
           </div>
         </div>
-        <ol className="lg:col-span-7">
-          {HIRING_STEPS.map((s, i) => (
-            <li
-              key={s.t}
-              className="grid grid-cols-[3rem_1fr] gap-x-2 border-t border-border py-6 first:border-t-0 first:pt-0 last:pb-0"
+        <div className="lg:col-span-7">
+          <HiringBoardPreview />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------- Org chart and pay ---------- */
+
+const ORG_POINTS = [
+  {
+    t: "Compare a plan with today",
+    d: "See what changes from one chart to another, and print any chart across a landscape page.",
+  },
+  {
+    t: "Adjust pay by a percentage",
+    d: "For one unit or the whole company, previewed on the chart before you apply it.",
+  },
+  {
+    t: "Supervisors follow the chart",
+    d: "A unit's head supervises its members, so when the active chart changes, so does who sees what.",
+  },
+];
+
+function OrgChartSection({
+  hasOrganisation,
+  loading,
+}: {
+  hasOrganisation: boolean;
+  loading: boolean;
+}) {
+  return (
+    <section className="border-t border-border bg-foreground/[0.025]" aria-labelledby="org-heading">
+      <div className={`${SECTION} grid gap-12 lg:grid-cols-12 lg:items-center`}>
+        <div className="lg:order-2 lg:col-span-5 lg:col-start-8">
+          <p className={LABEL}>Org chart and pay</p>
+          <h2 id="org-heading" className={`mt-4 ${H2}`}>
+            Plan the next organisation, and see what it costs
+          </h2>
+          <p className={`mt-5 leading-relaxed ${MUTED}`}>
+            Keep today's org chart and as many planned ones as you like. Drag units and people into
+            place and turn on salaries to see the cost of every unit, a month and a year. Pay
+            changes on a planned chart stay a plan until you make it the active one.
+          </p>
+          <PointList points={ORG_POINTS} />
+          <div className="mt-8">
+            <Link
+              {...orgLink(hasOrganisation, "/org-chart")}
+              className={`${TEXT_LINK} ${loading ? "invisible" : ""}`}
             >
-              <span className="font-mono text-2xl text-foreground/40" aria-hidden>
-                {i + 1}
-              </span>
-              <div>
-                <h3 className="font-sans text-lg font-semibold tracking-tight">{s.t}</h3>
-                <p className={`mt-1.5 leading-relaxed ${MUTED}`}>{s.d}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
+              {hasOrganisation ? "Open the org chart" : "Create organisation"}
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+            </Link>
+          </div>
+        </div>
+        <div className="lg:order-1 lg:col-span-7">
+          <OrgChartPreview />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------- Access rights ---------- */
+
+const ACCESS_POINTS = [
+  {
+    t: "Two access rights",
+    d: "User and Admin. Admins see and manage everything; Users see their own records.",
+  },
+  {
+    t: "Supervising adds the rest",
+    d: "Supervisors see and record the salaries, absences, skill levels and career steps of everyone below them.",
+  },
+  {
+    t: "Positions stay with their people",
+    d: "A position and its candidates are seen by Admins, by whoever opened it, and by those it is shared with.",
+  },
+];
+
+function AccessSection() {
+  return (
+    <section className="border-t border-border" aria-labelledby="access-heading">
+      <div className={`${SECTION} grid gap-12 lg:grid-cols-12 lg:items-center`}>
+        <div className="lg:col-span-5">
+          <p className={LABEL}>Access rights</p>
+          <h2 id="access-heading" className={`mt-4 ${H2}`}>
+            Access that follows your org chart
+          </h2>
+          <p className={`mt-5 leading-relaxed ${MUTED}`}>
+            Who supervises whom comes straight from the active org chart, so there's no separate
+            list of permissions to keep up to date. Each organisation sees only its own people.
+          </p>
+          <PointList points={ACCESS_POINTS} />
+        </div>
+        <div className="lg:col-span-7">
+          <AccessTable />
+        </div>
       </div>
     </section>
   );
@@ -628,27 +550,43 @@ function HiringSection({
 
 const FAQ = [
   {
-    q: "Is my data shared with other organisations?",
-    a: "No. Each organisation is kept separate from the others, though a person on the hiring side can belong to several organisations.",
+    q: "Is Talentloom free?",
+    a: "Yes. Talentloom is free PeopleOps software: sign in, create an organisation and invite your people. There's nothing to pay.",
+  },
+  {
+    q: "Can I try it before inviting my people?",
+    a: "Yes. When you create an organisation you can start with sample candidates and positions. An Admin can clear them later without touching your own data.",
+  },
+  {
+    q: "Who can see salaries?",
+    a: "You see your own. Your supervisors, all the way up the org chart, and the organisation's Admins see it too. Colleagues don't.",
   },
   {
     q: "Who can see my skills?",
-    a: "Only the people in the same organisation. Each organisation keeps its own list of your skills and levels.",
+    a: "Everyone in your organisation sees your skills and their levels. You add and remove your own skills; your supervisor or an Admin sets the levels.",
   },
   {
-    q: "Do you integrate with LinkedIn or job boards?",
-    a: "Not yet. Import via CSV works today, and Careers page sync brings in the jobs from your public careers page.",
+    q: "Is my data shared with other organisations?",
+    a: "No. Each organisation sees only its own people, and the database keeps every organisation's data apart. Admins can connect organisations to share one skill list, and even then each sees only its own people.",
+  },
+  {
+    q: "Do people need an account to answer a survey or apply?",
+    a: "No. Anyone can answer a survey link or apply for a position without an account. Candidates who sign in can follow the stage of each application.",
   },
   {
     q: "What sign-in methods are supported?",
     a: "Your email address, with a code we send you to confirm it's you (there is no password), or Continue with Google.",
+  },
+  {
+    q: "Do you integrate with LinkedIn or job boards?",
+    a: "Not yet. Candidates can be imported from a CSV file today.",
   },
 ];
 
 function FaqSection() {
   return (
     <section className="border-t border-border" aria-labelledby="faq-heading">
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-12">
+      <div className={`${SECTION} grid gap-8 lg:grid-cols-12`}>
         <div className="lg:col-span-5">
           <h2 id="faq-heading" className={H2}>
             Questions
@@ -676,6 +614,44 @@ function FaqSection() {
             </AccordionItem>
           ))}
         </Accordion>
+      </div>
+    </section>
+  );
+}
+
+/* ---------- Start ---------- */
+
+function StartSection({
+  hasOrganisation,
+  loading,
+}: {
+  hasOrganisation: boolean;
+  loading: boolean;
+}) {
+  return (
+    <section className="border-t border-[#e86fa6]/40 bg-primary/20" aria-labelledby="start-heading">
+      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-12 lg:items-end">
+        <div className="lg:col-span-7">
+          <h2 id="start-heading" className={H2}>
+            Start with what your people know
+          </h2>
+          <p className={`mt-4 max-w-2xl text-lg leading-relaxed ${MUTED}`}>
+            Talentloom is free. Sign in with an email code or Google, name your organisation and
+            invite your people.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-4 lg:col-span-5 lg:justify-end">
+          <Link
+            {...orgLink(hasOrganisation, "/skills")}
+            className={`${BTN_PRIMARY} ${loading ? "invisible" : ""}`}
+          >
+            {hasOrganisation ? "Go to Skills" : "Create organisation"}
+            <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+          <Link to="/docs" className={TEXT_LINK}>
+            Read the user guide
+          </Link>
+        </div>
       </div>
     </section>
   );
