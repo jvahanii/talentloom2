@@ -367,8 +367,18 @@ function Options({
   reveal?: boolean;
   layout: "grid" | "list";
 }) {
+  // Two numbers in a choice need more room: two columns on a phone.
+  const long = item.options.some((o) => o.length > 5);
   return (
-    <div className={layout === "grid" ? "grid grid-cols-3 gap-2.5 sm:gap-3" : "grid gap-2"}>
+    <div
+      className={
+        layout === "list"
+          ? "grid gap-2"
+          : long
+            ? "grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3"
+            : "grid grid-cols-3 gap-2.5 sm:gap-3"
+      }
+    >
       {item.options.map((text, i) => {
         const right = reveal && i === item.answer;
         const wrongPick = reveal && i === chosen && chosen !== item.answer;
@@ -385,9 +395,9 @@ function Options({
             <span className="font-mono text-xs font-bold text-foreground/55">{LETTERS[i]}</span>
             <span
               className={
-                layout === "grid"
-                  ? "font-mono text-xl font-bold tabular-nums"
-                  : "text-[0.95rem] font-semibold"
+                layout === "list"
+                  ? "text-[0.95rem] font-semibold"
+                  : `font-mono font-bold tabular-nums ${long ? "text-lg" : "text-xl"}`
               }
             >
               {text}

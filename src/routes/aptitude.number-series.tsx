@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { MarketingShell } from "@/components/MarketingShell";
 import { ChoiceTest, type ChoiceItem } from "@/components/aptitude/ChoiceTest";
 import { BackLink, Facts, StartRow } from "@/components/aptitude/IntroParts";
@@ -19,7 +19,7 @@ import { makeRng } from "@/lib/reasoningTest";
 
 const TITLE = "Number series practice test — Talentloom Aptitude";
 const DESCRIPTION =
-  "Practise number series for aptitude tests: find the next number in 20 series, from easy to hard, with every answer explained. Free, no sign-in.";
+  "Practise number series for aptitude tests: find the next number, or the next two, in 20 series from easy to hard, with every answer explained. Free, no sign-in.";
 
 export const Route = createFileRoute("/aptitude/number-series")({
   head: () => ({
@@ -35,12 +35,16 @@ export const Route = createFileRoute("/aptitude/number-series")({
   component: NumberSeriesTest,
 });
 
-/** The numbers of a series in a row, the missing one as a question mark. */
+type Next = 1 | 2;
+
+/** The numbers of a series in a row, the missing ones as question marks. */
 function SeriesRow({ series }: { series: Series }) {
   return (
     <ol
       className="flex flex-wrap items-center gap-2"
-      aria-label={`${series.shown.join(", ")}, and then which number?`}
+      aria-label={`${series.shown.join(", ")}, and then which ${
+        series.next === 1 ? "number" : "two numbers"
+      }?`}
     >
       {series.shown.map((n, i) => (
         <li
@@ -50,9 +54,14 @@ function SeriesRow({ series }: { series: Series }) {
           {n}
         </li>
       ))}
-      <li className="grid min-w-12 place-items-center rounded-[10px] border border-dashed border-[#e86fa6] bg-primary/15 px-3 py-2.5 font-mono text-xl font-bold text-foreground/45">
-        ?
-      </li>
+      {Array.from({ length: series.next }, (_, i) => (
+        <li
+          key={`?${i}`}
+          className="grid min-w-12 place-items-center rounded-[10px] border border-dashed border-[#e86fa6] bg-primary/15 px-3 py-2.5 font-mono text-xl font-bold text-foreground/45"
+        >
+          ?
+        </li>
+      ))}
     </ol>
   );
 }
@@ -60,15 +69,17 @@ function SeriesRow({ series }: { series: Series }) {
 const toItem = (s: Series): ChoiceItem => ({
   group: SERIES_LEVEL_NAMES[s.level],
   prompt: <SeriesRow series={s} />,
-  options: s.options.map(String),
+  options: s.options.map((o) => o.join(", ")),
   answer: s.answer,
   explanation: s.rule,
 });
 
 function NumberSeriesTest() {
   const [timer, setTimer] = useState<TimerChoice>({ on: false, minutes: String(SERIES_MINUTES) });
+  const [next, setNext] = useState<Next>(1);
   const [run, setRun] = useState<{
     key: number;
+    next: Next;
     items: ChoiceItem[];
     minutes: number | null;
   } | null>(null);
@@ -77,7 +88,7 @@ function NumberSeriesTest() {
     const minutes = timer.on ? parseMinutes(timer.minutes) : null;
     if (timer.on && minutes === null) return;
     const seed = Math.floor(Math.random() * 2 ** 31);
-    setRun({ key: seed, items: makeSeriesTest(seed).map(toItem), minutes });
+    setRun({ key: seed, next, items: makeSeriesTest(seed, next).map(toItem), minutes });
     window.scrollTo({ top: 0 });
   };
 
@@ -92,7 +103,11 @@ function NumberSeriesTest() {
           groupHeading="By level"
           showGroup
           layout="grid"
-          question="Which number comes next?"
+          question={
+            run.next === 1
+              ? "Which number comes next?"
+              : "Which two numbers come next? Both must be right."
+          }
           onRestart={start}
           onChangeTimer={() => {
             setRun(null);
@@ -100,7 +115,7 @@ function NumberSeriesTest() {
           }}
         />
       ) : (
-        <Intro timer={timer} setTimer={setTimer} onStart={start} />
+        <Intro timer={timer} setTimer={setTimer} next={next} setNext={setNext} onStart={start} />
       )}
     </MarketingShell>
   );
@@ -109,14 +124,18 @@ function NumberSeriesTest() {
 function Intro({
   timer,
   setTimer,
+  next,
+  setNext,
   onStart,
 }: {
   timer: TimerChoice;
   setTimer: (t: TimerChoice) => void;
+  next: Next;
+  setNext: (n: Next) => void;
   onStart: () => void;
 }) {
   // A fixed example, the same on the server and in the browser.
-  const [example] = useState(() => makeSeries(makeRng(20261219), 2));
+  const example = useMemo(() => makeSeries(makeRng(20261219), 2, next), [next]);
   const minutes = timer.on ? parseMinutes(timer.minutes) : null;
   return (
     <section className="mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-20">
@@ -129,7 +148,8 @@ function Intro({
           </h1>
           <p className={`mt-5 text-lg leading-relaxed ${MUTED}`}>
             Many aptitude tests ask you to continue a series of numbers. Each series here follows
-            one rule: find it and pick the number that comes next.
+            one rule: find it and pick the number that comes next, or for a harder test the next two
+            numbers.
           </p>
           <Facts
             facts={[
@@ -139,6 +159,7 @@ function Intro({
               "No sign-in, nothing saved",
             ]}
           />
+          <NextSetting next={next} setNext={setNext} />
           <TimerSetting
             timer={timer}
             setTimer={setTimer}
@@ -178,5 +199,39 @@ function Intro({
         </div>
       </div>
     </section>
+  );
+}
+
+/** How many numbers each series asks for: the next one, or the next two. */
+function NextSetting({ next, setNext }: { next: Next; setNext: (n: Next) => void }) {
+  const choices: { value: Next; label: string; text: string }[] = [
+    { value: 1, label: "The next number", text: "The usual format." },
+    {
+      value: 2,
+      label: "The next two numbers",
+      text: "Harder: both must be right, and the second must follow from the first.",
+    },
+  ];
+  return (
+    <fieldset className="mt-8 rounded-[12px] border border-border bg-card px-4 py-4">
+      <legend className="px-1 text-sm font-semibold">Numbers to find</legend>
+      <div className="grid gap-3">
+        {choices.map((c) => (
+          <label key={c.value} className="flex cursor-pointer items-start gap-2 text-[0.95rem]">
+            <input
+              type="radio"
+              name="numbers-to-find"
+              checked={next === c.value}
+              onChange={() => setNext(c.value)}
+              className="mt-1 h-4 w-4 accent-[#e86fa6]"
+            />
+            <span>
+              {c.label}
+              <span className={`block text-sm ${MUTED}`}>{c.text}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }

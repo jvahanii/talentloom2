@@ -53,8 +53,8 @@ const TESTS: Test[] = [
   },
   {
     name: "Number series",
-    text: "Find the next number in a series. Number series are a common part of numerical reasoning in aptitude tests.",
-    facts: ["20 series", "Easy to hard", "Every answer explained"],
+    text: "Find the next number in a series, or for a harder test the next two. Number series are a common part of numerical reasoning in aptitude tests.",
+    facts: ["20 series", "Find 1 or 2 numbers", "Every answer explained"],
     to: "/aptitude/number-series",
   },
   {
@@ -66,7 +66,7 @@ const TESTS: Test[] = [
   {
     name: "Personality",
     text: "Get to know the personality questionnaires employers use: say how well statements describe you and see your profile on five traits.",
-    facts: ["30 statements", "About 5 minutes", "No right answers"],
+    facts: ["10, 20 or 30 statements", "2 to 5 minutes", "No right answers"],
     to: "/aptitude/personality",
   },
   {
