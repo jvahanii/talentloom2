@@ -59,7 +59,19 @@ describe("reasoning practice test", () => {
         }
       }
     }
-    ok(kinds.has("tiles") && kinds.has("dots"));
+    for (const kind of [
+      "shapes",
+      "dial",
+      "lines",
+      "tiles",
+      "dots",
+      "paths",
+      "stripes",
+      "arrows",
+      "bars",
+      "frames",
+    ])
+      ok(kinds.has(kind), `no ${kind} puzzles`);
   });
 
   test("the answer is not always in the same place", () => {

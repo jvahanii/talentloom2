@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { LINE_SEGMENTS, SHAPES, type Cell, type ShapesCell } from "@/lib/reasoningTest";
+import { LINE_SEGMENTS, PATH_EDGES, SHAPES, type Cell, type ShapesCell } from "@/lib/reasoningTest";
 
 /** Where one to four shapes go in a 100 × 100 picture. */
 const LAYOUTS: [number, number][][] = [
@@ -88,6 +88,35 @@ export function PuzzleFigure({ cell, className }: { cell: Cell; className?: stri
       )}
       {cell.kind === "dial" && <Dial hand={cell.hand} dot={cell.dot} rim={cell.rim} />}
       {cell.kind === "tiles" && <Tiles black={cell.black} />}
+      {cell.kind === "stripes" && (
+        <Stripes count={cell.count} dir={cell.dir} weight={cell.weight} />
+      )}
+      {cell.kind === "arrows" && <Arrows dir={cell.dir} heads={cell.heads} count={cell.count} />}
+      {cell.kind === "bars" && <Bars heights={cell.heights} />}
+      {cell.kind === "frames" && <Frame rim={cell.rim} fill={cell.fill} size={cell.size} />}
+      {cell.kind === "paths" && (
+        <>
+          {[20, 50, 80].flatMap((x) =>
+            [20, 50, 80].map((y) => (
+              <circle key={`${x}-${y}`} cx={x} cy={y} r={1.6} fill="currentColor" opacity={0.25} />
+            )),
+          )}
+          {PATH_EDGES.map(([[r1, c1], [r2, c2]], i) =>
+            cell.edges & (1 << i) ? (
+              <line
+                key={i}
+                x1={20 + 30 * c1}
+                y1={20 + 30 * r1}
+                x2={20 + 30 * c2}
+                y2={20 + 30 * r2}
+                stroke="currentColor"
+                strokeWidth={4}
+                strokeLinecap="round"
+              />
+            ) : null,
+          )}
+        </>
+      )}
       {cell.kind === "dots" && (
         <>
           {[25, 50, 75].flatMap((x) =>
@@ -174,6 +203,97 @@ function Tiles({ black }: { black: number }) {
         fill="none"
         stroke="currentColor"
         strokeWidth={2}
+      />
+    </g>
+  );
+}
+
+/** One to four parallel stripes across, up and down or slanting, thin to thick. */
+function Stripes({ count, dir, weight }: { count: number; dir: number; weight: number }) {
+  const gap = 14;
+  const width = [2.5, 5, 9][weight];
+  const angle = [0, 90, -45][dir];
+  return (
+    <g transform={`rotate(${angle} 50 50)`}>
+      {Array.from({ length: count }, (_, i) => {
+        const y = 50 + (i - (count - 1) / 2) * gap;
+        return (
+          <line
+            key={i}
+            x1={24}
+            y1={y}
+            x2={76}
+            y2={y}
+            stroke="currentColor"
+            strokeWidth={width}
+            strokeLinecap="butt"
+          />
+        );
+      })}
+    </g>
+  );
+}
+
+/** One to three parallel arrows; one head, a double head, or a head and a bar at the tail. */
+function Arrows({ dir, heads, count }: { dir: number; heads: number; count: number }) {
+  const gap = 15;
+  return (
+    <g
+      transform={`rotate(${dir * 45} 50 50)`}
+      stroke="currentColor"
+      strokeWidth={3}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      fill="currentColor"
+    >
+      {Array.from({ length: count }, (_, i) => {
+        const x = 50 + (i - (count - 1) / 2) * gap;
+        return (
+          <g key={i}>
+            <line x1={x} y1={76} x2={x} y2={28} />
+            <polygon points={`${x},20 ${x - 6},31 ${x + 6},31`} strokeWidth={1} />
+            {heads === 1 && <polygon points={`${x},30 ${x - 6},41 ${x + 6},41`} strokeWidth={1} />}
+            {heads === 2 && <line x1={x - 6} y1={78} x2={x + 6} y2={78} />}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/** Three bars on a base line, each one to five high. */
+function Bars({ heights }: { heights: number[] }) {
+  return (
+    <g fill="currentColor">
+      <line x1={18} y1={82} x2={82} y2={82} stroke="currentColor" strokeWidth={2} />
+      {heights.map((h, i) => (
+        <rect key={i} x={26 + i * 18} y={82 - h * 12} width={12} height={h * 12} />
+      ))}
+    </g>
+  );
+}
+
+/** A square in a frame: the frame thin, thick or double, the square white, grey or black and small to large. */
+function Frame({ rim, fill, size }: { rim: number; fill: number; size: number }) {
+  const half = [9, 15, 21][size];
+  return (
+    <g stroke="currentColor" fill="none">
+      {rim === 0 && <rect x={16} y={16} width={68} height={68} strokeWidth={2} />}
+      {rim === 1 && <rect x={18} y={18} width={64} height={64} strokeWidth={7} />}
+      {rim === 2 && (
+        <>
+          <rect x={14} y={14} width={72} height={72} strokeWidth={2} />
+          <rect x={20} y={20} width={60} height={60} strokeWidth={2} />
+        </>
+      )}
+      <rect
+        x={50 - half}
+        y={50 - half}
+        width={half * 2}
+        height={half * 2}
+        strokeWidth={2.5}
+        fill={fill === 0 ? "none" : "currentColor"}
+        fillOpacity={fill === 1 ? 0.35 : 1}
       />
     </g>
   );

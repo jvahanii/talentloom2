@@ -62,7 +62,53 @@ export type LinesCell = { kind: "lines"; segments: number };
 export type TilesCell = { kind: "tiles"; black: number };
 /** Small squares in a 3 × 3 grid; `dots` is a bitmask, bit row × 3 + column. */
 export type DotsCell = { kind: "dots"; dots: number };
-export type Cell = ShapesCell | DialCell | LinesCell | TilesCell | DotsCell;
+/** One to four parallel stripes: `dir` 0 across, 1 up and down, 2 slanting; `weight` thin, medium or thick. */
+export type StripesCell = { kind: "stripes"; count: number; dir: number; weight: number };
+/** One to three parallel arrows pointing at dir × 45° (0 is up, clockwise); `heads` as ARROW_HEADS. */
+export type ArrowsCell = { kind: "arrows"; dir: number; heads: number; count: number };
+/** A bar chart of three bars, each one to five high. */
+export type BarsCell = { kind: "bars"; heights: number[] };
+/** A square inside a frame: the frame thin, thick or double, the square white, grey or black and small, medium or large. */
+export type FramesCell = { kind: "frames"; rim: number; fill: number; size: number };
+/** Lines between the points of a 3 × 3 grid; `edges` is a bitmask of PATH_EDGES. */
+export type PathsCell = { kind: "paths"; edges: number };
+export type Cell =
+  | ShapesCell
+  | DialCell
+  | LinesCell
+  | TilesCell
+  | DotsCell
+  | StripesCell
+  | ArrowsCell
+  | BarsCell
+  | FramesCell
+  | PathsCell;
+
+export const STRIPE_DIRS = ["horizontal", "vertical", "slanting"] as const;
+export const STRIPE_WEIGHTS = ["thin", "medium", "thick"] as const;
+// Every kind points one way only: an arrow with heads at both ends would look the same turned half round.
+export const ARROW_HEADS = ["one head", "a double head", "a bar at the tail"] as const;
+export const FRAME_RIMS = ["thin", "thick", "double"] as const;
+export const FRAME_FILLS = ["white", "grey", "black"] as const;
+
+/**
+ * The lines a path picture can have, between points of a 3 × 3 grid (row,
+ * column): six across, then six up and down.
+ */
+export const PATH_EDGES: [[number, number], [number, number]][] = [
+  ...range(3).flatMap((r) =>
+    range(2).map((c): [[number, number], [number, number]] => [
+      [r, c],
+      [r, c + 1],
+    ]),
+  ),
+  ...range(2).flatMap((r) =>
+    range(3).map((c): [[number, number], [number, number]] => [
+      [r, c],
+      [r + 1, c],
+    ]),
+  ),
+];
 
 /** The lines a lines picture is made of, in a 100 × 100 box. */
 export const LINE_SEGMENTS: [number, number, number, number][] = [
@@ -127,6 +173,20 @@ export function describeCell(c: Cell): string {
       const n = names.length;
       return `${n === 1 ? "a square" : `${COUNT_WORDS[n]} squares`}: ${n === 1 ? names[0] : list(names)}`;
     }
+    case "stripes":
+      return `${COUNT_WORDS[c.count]} ${STRIPE_WEIGHTS[c.weight]} ${STRIPE_DIRS[c.dir]} stripe${c.count > 1 ? "s" : ""}`;
+    case "arrows":
+      return `${COUNT_WORDS[c.count]} arrow${c.count > 1 ? "s" : ""} pointing ${DIRECTIONS[c.dir]}, with ${ARROW_HEADS[c.heads]}`;
+    case "bars":
+      return `bars ${list(c.heights.map(String))} high`;
+    case "frames":
+      return `a ${FRAME_RIMS[c.rim]} frame round a ${SIZES[c.size]} ${FRAME_FILLS[c.fill]} square`;
+    case "paths": {
+      const names = PATH_EDGES.filter((_, i) => c.edges & (1 << i)).map(
+        ([[r1, c1], [r2, c2]]) => `${DOT_NAMES[r1 * 3 + c1]} to ${DOT_NAMES[r2 * 3 + c2]}`,
+      );
+      return names.length === 1 ? `a line from ${names[0]}` : `lines from ${list(names)}`;
+    }
   }
 }
 
@@ -162,6 +222,16 @@ export function cellKey(c: Cell): string {
       return `t${c.black}`;
     case "dots":
       return `p${c.dots}`;
+    case "stripes":
+      return `r${c.count}.${c.dir}.${c.weight}`;
+    case "arrows":
+      return `a${c.dir}.${c.heads}.${c.count}`;
+    case "bars":
+      return `b${c.heights.join(".")}`;
+    case "frames":
+      return `f${c.rim}.${c.fill}.${c.size}`;
+    case "paths":
+      return `e${c.edges}`;
   }
 }
 
@@ -865,6 +935,322 @@ function linesChoices(rng: Rng, level: Level, rows: number[][], rule: string): P
   }
 }
 
+/* ---------- Stripes, arrows, bars and frames ---------- */
+
+/**
+ * One attribute of a picture with three attributes, such as the number of
+ * stripes. Values are stored from 0; the rules in words come from here.
+ */
+type AttrSpec = {
+  n: number;
+  ordered: boolean;
+  cyclic: boolean;
+  /** Counts and heights: the third can be the first two added together. */
+  arithmetic: boolean;
+  /** Steps a row rule may take, such as [1, -1]. */
+  steps: number[];
+  /** For "stays the same along a row": "number of stripes". */
+  name: string;
+  /** "Each row has 1, 2 and 4 stripes." */
+  three: (vals: number[]) => string;
+  /** "the number of stripes goes up by one", followed by where. */
+  step: (step: number) => string;
+  /** "as many stripes as the first two together", after "The third picture in a row has". */
+  sum?: string;
+};
+type AttrKind = { attrs: AttrSpec[]; make: (v: number[]) => Cell };
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Like `countSum`: the third value in a row is the first two added together, the row sums all different when they can be. */
+function sumGrid(rng: Rng, n: number, text: string): Grid {
+  // 1-based values a + b ≤ n, grouped by their sum.
+  const bySum = range(n + 1)
+    .map((s) =>
+      range(s)
+        .slice(1)
+        .map((a) => [a, s - a])
+        .filter(([a, b]) => a >= 1 && b >= 1),
+    )
+    .filter((g) => g.length > 0);
+  const groups =
+    bySum.length >= 3 ? shuffle(rng, bySum).slice(0, 3) : range(3).map(() => pick(rng, bySum));
+  const rows = groups.map((g) => pick(rng, g));
+  return { values: at((r, c) => (c < 2 ? rows[r][c] : rows[r][0] + rows[r][1]) - 1), text };
+}
+
+function attrGrid(rng: Rng, a: AttrSpec, level: Level): { grid: Grid; byRow: boolean } {
+  const step = pick(rng, a.steps);
+  const options: (() => { grid: Grid; byRow: boolean })[] =
+    level < 5
+      ? [
+          () => ({ grid: threeOfEach(rng, a.n, (v) => a.three(v)), byRow: true }),
+          () => ({
+            grid: perRow(
+              rng,
+              a.n,
+              `The ${a.name} stays the same along a row and changes from row to row.`,
+            ),
+            byRow: true,
+          }),
+          ...(a.ordered
+            ? [
+                () => ({
+                  grid: steps(
+                    rng,
+                    a.n,
+                    step,
+                    a.cyclic,
+                    `${capitalize(a.step(step))} from left to right.`,
+                  ),
+                  byRow: true,
+                }),
+              ]
+            : []),
+        ]
+      : [
+          () => ({ grid: threeOfEach(rng, a.n, (v) => a.three(v)), byRow: true }),
+          () => ({
+            grid: perColumn(
+              rng,
+              a.n,
+              `The ${a.name} stays the same down each column and changes from column to column.`,
+            ),
+            byRow: false,
+          }),
+          ...(a.ordered
+            ? [
+                () => ({
+                  grid: columnSteps(
+                    rng,
+                    a.n,
+                    step,
+                    a.cyclic,
+                    `Down each column, ${a.step(step)} from row to row.`,
+                  ),
+                  byRow: false,
+                }),
+              ]
+            : []),
+          ...(a.sum
+            ? [
+                () => ({
+                  grid: sumGrid(rng, a.n, `The third picture in a row has ${a.sum}.`),
+                  byRow: false,
+                }),
+              ]
+            : []),
+        ];
+  return pick(rng, options)();
+}
+
+/** Another value for an attribute, close enough to the right one to tempt. */
+function attrAlternative(rng: Rng, a: AttrSpec, right: number, seen: number[]): number {
+  if (a.ordered) {
+    const near = [right - 1, right + 1, ...(a.cyclic ? [right + 2, right - 2] : [])]
+      .map((v) => (a.cyclic ? ((v % a.n) + a.n) % a.n : v))
+      .filter((v) => v >= 0 && v < a.n && v !== right);
+    return pick(rng, near);
+  }
+  const inPuzzle = [...new Set(seen)].filter((v) => v !== right);
+  if (inPuzzle.length > 0 && rng() < 0.8) return pick(rng, inPuzzle);
+  return pick(
+    rng,
+    range(a.n).filter((v) => v !== right),
+  );
+}
+
+function attrPuzzle(rng: Rng, kind: AttrKind, level: Level): Puzzle {
+  const A = kind.attrs.length;
+  for (;;) {
+    const nVary = level === 1 ? 1 : level === 2 ? 2 : level === 3 ? 2 + int(rng, A - 1) : A;
+    const varying = new Set(shuffle(rng, range(A)).slice(0, nVary));
+    let tricky = false;
+    const grids = kind.attrs.map((a, i) => {
+      if (!varying.has(i)) return constant(rng, a.n);
+      const { grid, byRow } = attrGrid(rng, a, level);
+      if (!byRow) tricky = true;
+      return grid;
+    });
+    if (level === 5 && !tricky) continue;
+    if (!grids.every((g, i) => fair(g, kind.attrs[i]))) continue;
+
+    const vals = (i: number) => grids.map((g) => g.values[i]);
+    // A last row or column that repeats another shows the answer outright.
+    const key = (i: number) => vals(i).join();
+    const repeats = (line: (k: number) => number[]) =>
+      [0, 1].some((j) => line(j).every((cell, k) => key(cell) === key(line(2)[k])));
+    if (
+      level > 1 &&
+      (repeats((r) => [r * 3, r * 3 + 1, r * 3 + 2]) || repeats((c) => [c, c + 3, c + 6]))
+    )
+      continue;
+    const answer = vals(8);
+    const order = [
+      ...shuffle(
+        rng,
+        range(A).filter((i) => varying.has(i)),
+      ),
+      ...shuffle(
+        rng,
+        range(A).filter((i) => !varying.has(i)),
+      ),
+    ].slice(0, 3);
+    const alternatives = order.map((i) => ({
+      i,
+      v: attrAlternative(rng, kind.attrs[i], answer[i], grids[i].values),
+    }));
+    const { options, answerIndex } = balancedOptions(rng, (mask) => {
+      const v = [...answer];
+      alternatives.forEach(({ i, v: x }, bit) => {
+        if (mask & (1 << bit)) v[i] = x;
+      });
+      return v;
+    });
+    return {
+      level,
+      cells: range(9).map((i) => kind.make(vals(i))),
+      options: options.map(kind.make),
+      answer: answerIndex,
+      rules: [
+        ...grids.map((g) => g.text).filter((t): t is string => t !== null),
+        ...(grids.some((g) => g.text === null) ? ["Everything else stays the same."] : []),
+      ],
+    };
+  }
+}
+
+const upDown = (step: number, more: string, less: string) =>
+  `${step > 0 ? more : less} by ${COUNT_WORDS[Math.abs(step)]}`;
+
+const STRIPES: AttrKind = {
+  attrs: [
+    {
+      n: 4,
+      ordered: true,
+      cyclic: false,
+      arithmetic: true,
+      steps: [1, -1],
+      name: "number of stripes",
+      three: (v) => `Each row has ${list(v.map((i) => String(i + 1)))} stripes.`,
+      step: (s) => `the number of stripes goes ${upDown(s, "up", "down")}`,
+      sum: "as many stripes as the first two together",
+    },
+    {
+      n: 3,
+      ordered: false,
+      cyclic: false,
+      arithmetic: false,
+      steps: [],
+      name: "direction of the stripes",
+      three: () => "Each row has horizontal, vertical and slanting stripes.",
+      step: () => "",
+    },
+    {
+      n: 3,
+      ordered: true,
+      cyclic: false,
+      arithmetic: false,
+      steps: [1, -1],
+      name: "thickness of the stripes",
+      three: () => "Each row has thin, medium and thick stripes.",
+      step: (s) => `the stripes get ${s > 0 ? "thicker" : "thinner"}`,
+    },
+  ],
+  make: ([count, dir, weight]) => ({ kind: "stripes", count: count + 1, dir, weight }),
+};
+
+const ARROWS: AttrKind = {
+  attrs: [
+    {
+      n: 8,
+      ordered: true,
+      cyclic: true,
+      arithmetic: false,
+      steps: [1, 2, 3, -1, -2, -3],
+      name: "direction of the arrows",
+      three: (v) => `Each row has arrows pointing ${list(v.map((i) => DIRECTIONS[i]))}.`,
+      step: (s) => `the arrows turn ${turnText(s)}`,
+    },
+    {
+      n: 3,
+      ordered: false,
+      cyclic: false,
+      arithmetic: false,
+      steps: [],
+      name: "kind of arrow",
+      three: () =>
+        "Each row has an arrow with one head, one with a double head and one with a bar at the tail.",
+      step: () => "",
+    },
+    {
+      n: 3,
+      ordered: true,
+      cyclic: false,
+      arithmetic: false,
+      steps: [1, -1],
+      name: "number of arrows",
+      three: () => "Each row has one, two and three arrows.",
+      step: (s) => `the number of arrows goes ${upDown(s, "up", "down")}`,
+    },
+  ],
+  make: ([dir, heads, count]) => ({ kind: "arrows", dir, heads, count: count + 1 }),
+};
+
+const BAR_NAMES = ["left", "middle", "right"];
+const BARS: AttrKind = {
+  attrs: BAR_NAMES.map((bar) => ({
+    n: 5,
+    ordered: true,
+    cyclic: false,
+    arithmetic: true,
+    steps: [1, -1, 2, -2],
+    name: `height of the ${bar} bar`,
+    three: (v: number[]) =>
+      `Each row has the ${bar} bar ${list(v.map((i) => String(i + 1)))} high.`,
+    step: (s: number) =>
+      `the ${bar} bar ${s > 0 ? "grows" : "shrinks"} by ${COUNT_WORDS[Math.abs(s)]}`,
+    sum: `its ${bar} bar as tall as the ${bar} bars of the first two together`,
+  })),
+  make: (heights) => ({ kind: "bars", heights: heights.map((h) => h + 1) }),
+};
+
+const FRAMES: AttrKind = {
+  attrs: [
+    {
+      n: 3,
+      ordered: false,
+      cyclic: false,
+      arithmetic: false,
+      steps: [],
+      name: "frame",
+      three: () => "Each row has a thin, a thick and a double frame.",
+      step: () => "",
+    },
+    {
+      n: 3,
+      ordered: true,
+      cyclic: false,
+      arithmetic: false,
+      steps: [1, -1],
+      name: "colour of the inner square",
+      three: () => "Each row has a white, a grey and a black inner square.",
+      step: (s) => `the inner square gets ${s > 0 ? "darker" : "lighter"}`,
+    },
+    {
+      n: 3,
+      ordered: true,
+      cyclic: false,
+      arithmetic: false,
+      steps: [1, -1],
+      name: "size of the inner square",
+      three: () => "Each row has a small, a medium and a large inner square.",
+      step: (s) => `the inner square gets ${s > 0 ? "bigger" : "smaller"}`,
+    },
+  ],
+  make: ([rim, fill, size]) => ({ kind: "frames", rim, fill, size }),
+};
+
 /* ---------- Tiles and dots ---------- */
 
 /**
@@ -873,7 +1259,7 @@ function linesChoices(rng: Rng, level: Level, rows: number[][], rule: string): P
  * and white (the negative), or lay the first two pictures of a row together.
  */
 type MaskSpec = {
-  kind: "tiles" | "dots";
+  kind: "tiles" | "dots" | "paths";
   size: number;
   /** Where each part goes on a quarter turn clockwise. */
   turn: number[];
@@ -881,6 +1267,8 @@ type MaskSpec = {
   mirror: number[];
   /** Tiles only: where each part goes on an eighth of a turn, one place round the centre. */
   eighth?: number[];
+  /** The rules in words: a place that "is black", "has a square", … */
+  words: { is: string; either: string; both: string; xor: string };
 };
 
 const TILES: MaskSpec = {
@@ -889,12 +1277,42 @@ const TILES: MaskSpec = {
   turn: range(8).map((i) => (i + 2) % 8),
   mirror: range(8).map((i) => 7 - i),
   eighth: range(8).map((i) => (i + 1) % 8),
+  words: {
+    is: "is black",
+    either: "is black",
+    both: "are black",
+    xor: "where both are black, it is white",
+  },
 };
 const DOTS: MaskSpec = {
   kind: "dots",
   size: 9,
   turn: range(9).map((i) => (i % 3) * 3 + (2 - Math.floor(i / 3))),
   mirror: range(9).map((i) => Math.floor(i / 3) * 3 + (2 - (i % 3))),
+  words: {
+    is: "has a square",
+    either: "has one",
+    both: "have one",
+    xor: "squares in both disappear",
+  },
+};
+
+/** Where each path line goes when its points move by `f`. */
+function edgeMap(f: (r: number, c: number) => [number, number]) {
+  const same = (p: [number, number], q: [number, number]) => p[0] === q[0] && p[1] === q[1];
+  return PATH_EDGES.map(([p, q]) => {
+    const [a, b] = [f(...p), f(...q)];
+    return PATH_EDGES.findIndex(
+      ([x, y]) => (same(x, a) && same(y, b)) || (same(x, b) && same(y, a)),
+    );
+  });
+}
+const PATHS: MaskSpec = {
+  kind: "paths",
+  size: PATH_EDGES.length,
+  turn: edgeMap((r, c) => [c, 2 - r]),
+  mirror: edgeMap((r, c) => [r, 2 - c]),
+  words: { is: "has a line", either: "has one", both: "have one", xor: "lines in both disappear" },
 };
 
 type Mask = (m: number) => number;
@@ -966,9 +1384,9 @@ function maskRule(rng: Rng, spec: MaskSpec, level: Level): MaskRule {
     column
       ? "Down each column, each picture is the one above it"
       : "Each picture is the one before it";
-  const on = tiles ? "is black" : "has a square";
+  const w = spec.words;
   const where = (what: string) => (column: boolean) =>
-    `${third(column)} ${on} ${what.replaceAll("FIRST_TWO", firstTwo(column))}.`;
+    `${third(column)} ${w.is} ${what.replaceAll("FIRST_TWO", firstTwo(column))}.`;
 
   const combine = (
     op: "or" | "xor" | "and" | "nor" | "xnor",
@@ -983,14 +1401,10 @@ function maskRule(rng: Rng, spec: MaskSpec, level: Level): MaskRule {
       xnor: (a: number, b: number) => a ^ b ^ all,
     }[op];
     const text = {
-      or: where(`wherever either of FIRST_TWO ${tiles ? "is black" : "has one"}`),
-      xor: where(
-        tiles
-          ? "where exactly one of FIRST_TWO is black; where both are black, it is white"
-          : "where exactly one of FIRST_TWO has one; squares in both disappear",
-      ),
-      and: where(`only where both of FIRST_TWO ${tiles ? "are black" : "have one"}`),
-      nor: where(`only where neither of FIRST_TWO ${tiles ? "is black" : "has one"}`),
+      or: where(`wherever either of FIRST_TWO ${w.either}`),
+      xor: where(`where exactly one of FIRST_TWO ${w.either}; ${w.xor}`),
+      and: where(`only where both of FIRST_TWO ${w.both}`),
+      nor: where(`only where neither of FIRST_TWO ${w.either}`),
       xnor: (column: boolean) =>
         tiles
           ? `${third(column)} is the negative of ${firstTwo(column)} laid together: white where exactly one of them is black, black everywhere else.`
@@ -1007,16 +1421,24 @@ function maskRule(rng: Rng, spec: MaskSpec, level: Level): MaskRule {
     text: (column) => `${each(column)} ${how}.`,
   });
 
+  const turning = () => progression(quarter, `turned a quarter turn ${way}`);
+  // Paths are lines, not areas: no negative, and more turning.
+  if (spec.kind === "paths") {
+    if (level <= 2) return turning();
+    if (level === 3) return pick(rng, [turning, () => combine("or")])();
+    if (level === 4) return pick(rng, [() => combine("xor"), () => combine("and")])();
+    return pick(rng, [
+      () => combine("or", quarter, `, all turned a quarter turn ${way}`),
+      () => combine("xor", quarter, `, all turned a quarter turn ${way}`),
+    ])();
+  }
+
   switch (level) {
     case 1:
     case 2:
       return combine("or");
     case 3:
-      return pick(rng, [
-        () => progression(quarter, `turned a quarter turn ${way}`),
-        () => combine("xor"),
-        () => combine("and"),
-      ])();
+      return pick(rng, [turning, () => combine("xor"), () => combine("and")])();
     case 4:
       return pick(rng, [
         () =>
@@ -1025,7 +1447,7 @@ function maskRule(rng: Rng, spec: MaskSpec, level: Level): MaskRule {
                 permute(cw ? spec.eighth! : range(8).map((i) => (i + 7) % 8)),
                 `turned an eighth of a turn ${way}: every black triangle moves one place round the centre`,
               )
-            : progression(quarter, `turned a quarter turn ${way}`),
+            : turning(),
         () => combine("nor"),
         () => combine(tiles ? "xnor" : "xor"),
       ])();
@@ -1045,6 +1467,26 @@ function maskRule(rng: Rng, spec: MaskSpec, level: Level): MaskRule {
 }
 
 function randomMask(rng: Rng, spec: MaskSpec) {
+  if (spec.kind === "paths") {
+    // A line of two to four strokes, each starting where the last one ended.
+    for (;;) {
+      let at: [number, number] = [int(rng, 3), int(rng, 3)];
+      let m = 0;
+      const n = 2 + int(rng, 3);
+      for (let k = 0; k < n; k++) {
+        const next = PATH_EDGES.map((e, i) => ({ e, i })).filter(
+          ({ e: [p, q], i }) =>
+            !(m & (1 << i)) &&
+            ((p[0] === at[0] && p[1] === at[1]) || (q[0] === at[0] && q[1] === at[1])),
+        );
+        if (next.length === 0) break;
+        const { e, i } = pick(rng, next);
+        m |= 1 << i;
+        at = e[0][0] === at[0] && e[0][1] === at[1] ? e[1] : e[0];
+      }
+      if (popcount(m) >= 2) return m;
+    }
+  }
   return shuffle(rng, range(spec.size))
     .slice(0, 2 + int(rng, 3))
     .reduce((m, b) => m | (1 << b), 0);
@@ -1097,7 +1539,11 @@ function maskPuzzle(rng: Rng, spec: MaskSpec, level: Level): Puzzle {
     }
     const order = shuffle(rng, options);
     const cell = (m: number): Cell =>
-      spec.kind === "tiles" ? { kind: "tiles", black: m } : { kind: "dots", dots: m };
+      spec.kind === "tiles"
+        ? { kind: "tiles", black: m }
+        : spec.kind === "dots"
+          ? { kind: "dots", dots: m }
+          : { kind: "paths", edges: m };
     return {
       level,
       cells: grid.map(cell),
@@ -1140,26 +1586,42 @@ const PLAN: [Level, number][] = [
 
 export function makePuzzle(rng: Rng, level: Level): Puzzle {
   const r = rng();
-  switch (level) {
-    case 1:
-      return r < 0.65 ? shapesPuzzle(rng, 1) : dialPuzzle(rng, 1);
-    default: {
-      // Shares of each kind of puzzle at levels 2 to 5.
-      const shares: [number, (rng: Rng, level: Level) => Puzzle][] = [
-        [level === 4 ? 0.35 : 0.3, shapesPuzzle],
-        [0.2, dialPuzzle],
-        [0.15, linesPuzzle],
-        [0.2, (rng, level) => maskPuzzle(rng, TILES, level)],
-        [level === 4 ? 0.1 : 0.15, (rng, level) => maskPuzzle(rng, DOTS, level)],
-      ];
-      let sum = 0;
-      for (const [share, make] of shares) {
-        sum += share;
-        if (r < sum) return make(rng, level);
-      }
-      return shares[shares.length - 1][1](rng, level);
-    }
+  type Make = (rng: Rng, level: Level) => Puzzle;
+  const attr =
+    (kind: AttrKind): Make =>
+    (rng, level) =>
+      attrPuzzle(rng, kind, level);
+  const mask =
+    (spec: MaskSpec): Make =>
+    (rng, level) =>
+      maskPuzzle(rng, spec, level);
+  // Shares of each kind of puzzle; the warm-up keeps to the simplest pictures.
+  const shares: [number, Make][] =
+    level === 1
+      ? [
+          [0.45, shapesPuzzle],
+          [0.2, dialPuzzle],
+          [0.2, attr(STRIPES)],
+          [0.15, attr(FRAMES)],
+        ]
+      : [
+          [0.16, shapesPuzzle],
+          [0.1, dialPuzzle],
+          [0.07, linesPuzzle],
+          [0.12, mask(TILES)],
+          [0.08, mask(DOTS)],
+          [0.08, mask(PATHS)],
+          [0.1, attr(STRIPES)],
+          [0.1, attr(ARROWS)],
+          [0.1, attr(BARS)],
+          [0.09, attr(FRAMES)],
+        ];
+  let sum = 0;
+  for (const [share, make] of shares) {
+    sum += share;
+    if (r < sum) return make(rng, level);
   }
+  return shares[shares.length - 1][1](rng, level);
 }
 
 /** A whole test: 45 puzzles from easy to hard. */
