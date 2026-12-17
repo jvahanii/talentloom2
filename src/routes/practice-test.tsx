@@ -26,7 +26,7 @@ import {
 
 const TITLE = "Reasoning practice test — Talentloom";
 const DESCRIPTION =
-  "Practise for the Mensa admission test with 45 picture puzzles in 20 minutes. Free, no sign-in, a new test every time.";
+  "Practise for the Mensa admission test with 45 picture puzzles, with a timer if you want one. Free, no sign-in, a new test every time.";
 
 export const Route = createFileRoute("/practice-test")({
   head: () => ({
@@ -61,20 +61,38 @@ type Run = {
   puzzles: Puzzle[];
   answers: (number | null)[];
   startedAt: number;
-  deadline: number;
+  /** The test's time limit in minutes, or null when there is no timer. */
+  minutes: number | null;
+  /** When the time runs out, or null when there is no timer. */
+  deadline: number | null;
   finishedAt: number | null;
 };
 
+/** The timer the visitor chose before the test: off, or a whole number of minutes. */
+type TimerChoice = { on: boolean; minutes: string };
+const MAX_MINUTES = 180;
+
+/** The minutes as a whole number from 1 to MAX_MINUTES, or null if that isn't what was typed. */
+function parseMinutes(text: string): number | null {
+  if (!/^\d+$/.test(text.trim())) return null;
+  const n = Number(text.trim());
+  return n >= 1 && n <= MAX_MINUTES ? n : null;
+}
+
 function PracticeTest() {
   const [run, setRun] = useState<Run | null>(null);
+  const [timer, setTimer] = useState<TimerChoice>({ on: false, minutes: String(TEST_MINUTES) });
 
   const start = () => {
     const now = Date.now();
+    const minutes = timer.on ? parseMinutes(timer.minutes) : null;
+    if (timer.on && minutes === null) return;
     setRun({
       puzzles: makeTest(Math.floor(Math.random() * 2 ** 31)),
       answers: Array(TEST_LENGTH).fill(null),
       startedAt: now,
-      deadline: now + TEST_MINUTES * 60_000,
+      minutes,
+      deadline: minutes === null ? null : now + minutes * 60_000,
       finishedAt: null,
     });
     window.scrollTo({ top: 0 });
@@ -83,11 +101,18 @@ function PracticeTest() {
   return (
     <MarketingShell plain>
       {!run ? (
-        <Intro onStart={start} />
+        <Intro timer={timer} setTimer={setTimer} onStart={start} />
       ) : run.finishedAt === null ? (
         <Test run={run} setRun={setRun} />
       ) : (
-        <Results run={run} onRestart={start} />
+        <Results
+          run={run}
+          onRestart={start}
+          onChangeTimer={() => {
+            setRun(null);
+            window.scrollTo({ top: 0 });
+          }}
+        />
       )}
     </MarketingShell>
   );
@@ -95,9 +120,78 @@ function PracticeTest() {
 
 /* ---------- Before the test ---------- */
 
-function Intro({ onStart }: { onStart: () => void }) {
+function TimerSetting({
+  timer,
+  setTimer,
+}: {
+  timer: TimerChoice;
+  setTimer: (t: TimerChoice) => void;
+}) {
+  const invalid = timer.on && parseMinutes(timer.minutes) === null;
+  return (
+    <fieldset className="mt-8 rounded-[12px] border border-border bg-card px-4 py-4">
+      <legend className="px-1 text-sm font-semibold">Timer</legend>
+      <label className="flex items-center gap-2 text-[0.95rem]">
+        <input
+          type="checkbox"
+          checked={timer.on}
+          onChange={(e) => setTimer({ ...timer, on: e.target.checked })}
+          className="h-4 w-4 accent-[#e86fa6]"
+        />
+        Use a timer
+      </label>
+      {timer.on ? (
+        <div className="mt-3 pl-6">
+          <div className="flex items-center gap-2">
+            <input
+              id="timer-minutes"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_MINUTES}
+              step={1}
+              value={timer.minutes}
+              onChange={(e) => setTimer({ ...timer, minutes: e.target.value })}
+              aria-invalid={invalid}
+              aria-describedby="timer-help"
+              className={`w-20 rounded-[8px] border bg-background px-2.5 py-1.5 font-mono text-sm tabular-nums ${
+                invalid ? "border-[#c2185b]" : "border-foreground/25"
+              }`}
+            />
+            <label htmlFor="timer-minutes" className="text-[0.95rem]">
+              minutes
+            </label>
+          </div>
+          <p
+            id="timer-help"
+            className={`mt-2 text-sm ${invalid ? "text-[#c2185b] dark:text-[#ff8bbb]" : MUTED}`}
+          >
+            {invalid
+              ? `Give the time in whole minutes, from 1 to ${MAX_MINUTES}.`
+              : `The timer counts down from this and ends the test at zero. Mensa's test is reported to give ${TEST_MINUTES} minutes for ${TEST_LENGTH} puzzles.`}
+          </p>
+        </div>
+      ) : (
+        <p className={`mt-2 pl-6 text-sm ${MUTED}`}>
+          No timer: take as long as you like. The results show how long you took.
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+function Intro({
+  timer,
+  setTimer,
+  onStart,
+}: {
+  timer: TimerChoice;
+  setTimer: (t: TimerChoice) => void;
+  onStart: () => void;
+}) {
   // A fixed example, the same on the server and in the browser.
   const example = useMemo(() => makePuzzle(makeRng(20261217), 1), []);
+  const minutes = timer.on ? parseMinutes(timer.minutes) : null;
   return (
     <section className="mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-20">
       <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
@@ -114,7 +208,7 @@ function Intro({ onStart }: { onStart: () => void }) {
           <ul className="mt-6 grid gap-2 text-[0.95rem] sm:grid-cols-2">
             {[
               `${TEST_LENGTH} puzzles, easiest first`,
-              `${TEST_MINUTES} minutes on the clock`,
+              "A timer if you want one",
               "Six choices in each puzzle",
               "No sign-in, nothing saved",
             ].map((t) => (
@@ -124,12 +218,22 @@ function Intro({ onStart }: { onStart: () => void }) {
               </li>
             ))}
           </ul>
-          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
-            <button type="button" onClick={onStart} className={BTN_PRIMARY}>
+          <TimerSetting timer={timer} setTimer={setTimer} />
+          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
+            <button
+              type="button"
+              onClick={onStart}
+              disabled={timer.on && minutes === null}
+              className={BTN_PRIMARY}
+            >
               Start the test
               <ArrowRight className="h-4 w-4" aria-hidden />
             </button>
-            <span className={`text-sm ${MUTED}`}>The clock starts when you press it.</span>
+            {minutes !== null && (
+              <span className={`text-sm ${MUTED}`}>
+                The {minutes}-minute timer starts when you press it.
+              </span>
+            )}
           </div>
           <p
             className={`mt-8 rounded-[12px] border border-border bg-card px-4 py-3 text-sm leading-relaxed ${MUTED}`}
@@ -203,8 +307,8 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
   const [index, setIndex] = useState(0);
   const [confirming, setConfirming] = useState(false);
   const advance = useRef<number | undefined>(undefined);
-  const now = useNow(true);
-  const left = run.deadline - now;
+  const now = useNow(run.deadline !== null);
+  const left = run.deadline === null ? null : run.deadline - now;
   const puzzle = run.puzzles[index];
   const chosen = run.answers[index];
   const unanswered = run.answers.filter((a) => a === null).length;
@@ -212,7 +316,7 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
   const finish = useCallback(() => setRun({ ...run, finishedAt: Date.now() }), [run, setRun]);
 
   useEffect(() => {
-    if (left <= 0) finish();
+    if (left !== null && left <= 0) finish();
   }, [left, finish]);
 
   // Leaving the page by accident would lose the answers.
@@ -276,18 +380,20 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
           </span>
         </p>
         <div className="flex items-center gap-3">
-          <p
-            role="timer"
-            aria-label="Time left"
-            className={`inline-flex items-center gap-1.5 rounded-[10px] border px-3 py-1.5 font-mono text-sm font-bold tabular-nums ${
-              left < 60_000
-                ? "border-[#e86fa6] text-[#c2185b] dark:text-[#ff8bbb]"
-                : "border-border"
-            }`}
-          >
-            <Clock3 className="h-4 w-4" aria-hidden />
-            {clock(left)}
-          </p>
+          {left !== null && (
+            <p
+              role="timer"
+              aria-label="Time left"
+              className={`inline-flex items-center gap-1.5 rounded-[10px] border px-3 py-1.5 font-mono text-sm font-bold tabular-nums ${
+                left < 60_000
+                  ? "border-[#e86fa6] text-[#c2185b] dark:text-[#ff8bbb]"
+                  : "border-border"
+              }`}
+            >
+              <Clock3 className="h-4 w-4" aria-hidden />
+              {clock(left)}
+            </p>
+          )}
           <button type="button" className={BTN_SECONDARY} onClick={() => setConfirming(true)}>
             Finish
           </button>
@@ -363,7 +469,9 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
             <AlertDialogDescription>
               {unanswered === 0
                 ? "You have answered every puzzle. You can't change your answers after this."
-                : `${unanswered} of ${TEST_LENGTH} puzzles have no answer yet, and ${clock(left)} is left. You can't change your answers after this.`}
+                : `${unanswered} of ${TEST_LENGTH} puzzles have no answer yet${
+                    left === null ? "" : `, and ${clock(left)} is left`
+                  }. You can't change your answers after this.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -492,12 +600,22 @@ function Choices({
 
 /* ---------- After the test ---------- */
 
-function Results({ run, onRestart }: { run: Run; onRestart: () => void }) {
+function Results({
+  run,
+  onRestart,
+  onChangeTimer,
+}: {
+  run: Run;
+  onRestart: () => void;
+  onChangeTimer: () => void;
+}) {
   const [onlyMistakes, setOnlyMistakes] = useState(true);
   const rightAt = run.puzzles.map((p, i) => run.answers[i] === p.answer);
   const score = rightAt.filter(Boolean).length;
-  const used = Math.min(run.finishedAt ?? run.deadline, run.deadline) - run.startedAt;
-  const outOfTime = (run.finishedAt ?? 0) >= run.deadline;
+  const finishedAt = run.finishedAt ?? Date.now();
+  const used =
+    (run.deadline === null ? finishedAt : Math.min(finishedAt, run.deadline)) - run.startedAt;
+  const outOfTime = run.deadline !== null && finishedAt >= run.deadline;
   const levels = ([1, 2, 3, 4] as Level[]).map((level) => {
     const items = run.puzzles.map((p, i) => ({ p, i })).filter(({ p }) => p.level === level);
     return { level, total: items.length, right: items.filter(({ i }) => rightAt[i]).length };
@@ -513,8 +631,9 @@ function Results({ run, onRestart }: { run: Run; onRestart: () => void }) {
         {score} of {TEST_LENGTH} right
       </h1>
       <p className={`mt-3 text-lg ${MUTED}`}>
-        In {clock(used)} of {TEST_MINUTES}:00. {run.answers.filter((a) => a === null).length} left
-        unanswered.
+        In {clock(used)}
+        {run.minutes === null ? " with no timer" : ` of ${run.minutes}:00`}.{" "}
+        {run.answers.filter((a) => a === null).length} left unanswered.
       </p>
 
       <dl className="mt-8 grid max-w-2xl grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
@@ -538,6 +657,13 @@ function Results({ run, onRestart }: { run: Run; onRestart: () => void }) {
         <button type="button" onClick={onRestart} className={BTN_PRIMARY}>
           <RotateCcw className="h-4 w-4" aria-hidden />
           Take a new test
+        </button>
+        <button
+          type="button"
+          onClick={onChangeTimer}
+          className="text-sm font-semibold underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground"
+        >
+          {run.minutes === null ? "Set a timer" : "Change the timer"}
         </button>
         <Link
           to="/"
