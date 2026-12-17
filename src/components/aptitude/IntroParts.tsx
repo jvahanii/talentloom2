@@ -3,15 +3,16 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { BTN_PRIMARY, MUTED } from "@/components/aptitude/PuzzleParts";
+import { UI_EN, type UiText } from "@/components/aptitude/uiText";
 
-export function BackLink() {
+export function BackLink({ text: t = UI_EN }: { text?: UiText }) {
   return (
     <Link
       to="/aptitude"
       className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground/70 hover:text-foreground"
     >
       <ArrowLeft className="h-4 w-4" aria-hidden />
-      All aptitude tests
+      {t.allTests}
     </Link>
   );
 }
@@ -33,22 +34,21 @@ export function StartRow({
   onStart,
   disabled,
   minutes,
+  text: t = UI_EN,
 }: {
   onStart: () => void;
   disabled: boolean;
   minutes: number | null;
+  /** What the row says; English by default. */
+  text?: UiText;
 }) {
   return (
     <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
       <button type="button" onClick={onStart} disabled={disabled} className={BTN_PRIMARY}>
-        Start the test
+        {t.startTest}
         <ArrowRight className="h-4 w-4" aria-hidden />
       </button>
-      {minutes !== null && (
-        <span className={`text-sm ${MUTED}`}>
-          The {minutes}-minute timer starts when you press it.
-        </span>
-      )}
+      {minutes !== null && <span className={`text-sm ${MUTED}`}>{t.timerStarts(minutes)}</span>}
     </div>
   );
 }

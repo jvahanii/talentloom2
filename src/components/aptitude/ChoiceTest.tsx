@@ -12,6 +12,7 @@ import {
   MUTED,
 } from "@/components/aptitude/PuzzleParts";
 import { clock, LETTERS, useNow } from "@/components/aptitude/timing";
+import { UI_EN, type UiText } from "@/components/aptitude/uiText";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -49,11 +50,14 @@ type Props = {
   question: string;
   onRestart: () => void;
   onChangeTimer: () => void;
+  /** What the test says; English by default. */
+  text?: UiText;
 };
 
 /** Runs one test from start to results. Give it a new `key` for a new test. */
 export function ChoiceTest(props: Props) {
   const { items, minutes } = props;
+  const t = props.text ?? UI_EN;
   const [startedAt] = useState(() => Date.now());
   const deadline = minutes === null ? null : startedAt + minutes * 60_000;
   const [answers, setAnswers] = useState<(number | null)[]>(() => items.map(() => null));
@@ -68,6 +72,7 @@ export function ChoiceTest(props: Props) {
     return (
       <Running
         {...props}
+        t={t}
         deadline={deadline}
         answers={answers}
         setAnswers={setAnswers}
@@ -80,6 +85,7 @@ export function ChoiceTest(props: Props) {
   return (
     <Results
       {...props}
+      t={t}
       answers={answers}
       shown={shown}
       used={(deadline === null ? finishedAt : Math.min(finishedAt, deadline)) - startedAt}
@@ -101,7 +107,9 @@ function Running({
   shown,
   setShown,
   onFinish,
+  t,
 }: Props & {
+  t: UiText;
   deadline: number | null;
   answers: (number | null)[];
   setAnswers: (a: (number | null)[]) => void;
@@ -201,7 +209,14 @@ function Running({
     <div>
       <div className="text-lg leading-relaxed">{item.prompt}</div>
       <p className={`mt-4 mb-3 text-sm ${MUTED}`}>{question}</p>
-      <Options item={item} chosen={chosen} onChoose={choose} reveal={revealed} layout={layout} />
+      <Options
+        item={item}
+        chosen={chosen}
+        onChoose={choose}
+        reveal={revealed}
+        layout={layout}
+        t={t}
+      />
       <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
@@ -210,7 +225,7 @@ function Running({
           disabled={index === 0}
         >
           <ArrowLeft className="h-4 w-4" aria-hidden />
-          Previous
+          {t.previous}
         </button>
         <button
           type="button"
@@ -219,11 +234,11 @@ function Running({
           aria-pressed={revealed}
           aria-describedby="choice-test-note"
         >
-          {revealed ? "Hide answer" : "Show answer"}
+          {revealed ? t.hideAnswer : t.showAnswer}
         </button>
         {index < total - 1 ? (
           <button type="button" className={BTN_NAV} onClick={() => go(index + 1)}>
-            {chosen === null ? "Skip" : "Next"}
+            {chosen === null ? t.skip : t.next}
             <ArrowRight className="h-4 w-4" aria-hidden />
           </button>
         ) : (
@@ -232,22 +247,22 @@ function Running({
             className={`${BTN_PRIMARY} px-3`}
             onClick={() => setConfirming(true)}
           >
-            Finish
+            {t.finish}
           </button>
         )}
       </div>
       {revealed && (
         <Explanation
           item={item}
+          t={t}
           className="mt-5 rounded-[12px] border border-emerald-600/40 bg-card px-4 py-3"
         />
       )}
       <p id="choice-test-note" className={`mt-3 text-xs ${MUTED}`}>
         <span className="hidden sm:inline">
-          Keys: 1–{item.options.length} or A–{LETTERS[item.options.length - 1]} to choose, ← → to
-          move.{" "}
+          {t.keys(item.options.length, LETTERS[item.options.length - 1])}{" "}
         </span>
-        A question whose answer you look at doesn't count in the score.
+        {t.shownDoesntCount}
       </p>
     </div>
   );
@@ -256,7 +271,7 @@ function Running({
     <section ref={top} className="mx-auto max-w-5xl scroll-mt-16 px-4 py-8 sm:px-6 sm:py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="font-mono text-sm font-bold">
-          Question {index + 1} <span className="text-foreground/50">of {total}</span>
+          {t.question(index + 1)} <span className="text-foreground/50">{t.ofTotal(total)}</span>
           {showGroup && (
             <span className="ml-3 font-sans font-normal text-foreground/60">{item.group}</span>
           )}
@@ -265,7 +280,7 @@ function Running({
           {left !== null && (
             <p
               role="timer"
-              aria-label="Time left"
+              aria-label={t.timeLeft}
               className={`inline-flex items-center gap-1.5 rounded-[10px] border px-3 py-1.5 font-mono text-sm font-bold tabular-nums ${
                 left < 60_000
                   ? "border-[#e86fa6] text-[#c2185b] dark:text-[#ff8bbb]"
@@ -277,7 +292,7 @@ function Running({
             </p>
           )}
           <button type="button" className={BTN_SECONDARY} onClick={() => setConfirming(true)}>
-            Finish
+            {t.finish}
           </button>
         </div>
       </div>
@@ -291,7 +306,7 @@ function Running({
         <div className="mx-auto mt-8 max-w-xl">{questionBlock}</div>
       )}
 
-      <nav aria-label="All questions" className="mt-10 border-t border-border pt-5">
+      <nav aria-label={t.allQuestions} className="mt-10 border-t border-border pt-5">
         <ol className="flex flex-wrap gap-1.5">
           {items.map((_, i) => {
             const answered = answers[i] !== null;
@@ -301,7 +316,7 @@ function Running({
                   type="button"
                   onClick={() => go(i)}
                   aria-current={i === index ? "step" : undefined}
-                  aria-label={`Question ${i + 1}${answered ? ", answered" : ""}`}
+                  aria-label={t.questionAria(i + 1, answered)}
                   className={`h-8 w-8 rounded-[8px] border font-mono text-xs font-bold transition-colors ${
                     answered
                       ? "border-foreground/60 bg-foreground/80 text-background"
@@ -319,18 +334,16 @@ function Running({
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Finish the test?</AlertDialogTitle>
+            <AlertDialogTitle>{t.finishTitle}</AlertDialogTitle>
             <AlertDialogDescription>
               {unanswered === 0
-                ? "You have answered every question. You can't change your answers after this."
-                : `${unanswered} of ${total} questions have no answer yet${
-                    left === null ? "" : `, and ${clock(left)} is left`
-                  }. You can't change your answers after this.`}
+                ? t.allAnswered
+                : t.someUnanswered(unanswered, total, left === null ? null : clock(left))}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep going</AlertDialogCancel>
-            <AlertDialogAction onClick={onFinish}>Finish and see results</AlertDialogAction>
+            <AlertDialogCancel>{t.keepGoing}</AlertDialogCancel>
+            <AlertDialogAction onClick={onFinish}>{t.finishAndSee}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -360,7 +373,9 @@ function Options({
   onChoose,
   reveal = false,
   layout,
+  t,
 }: {
+  t: UiText;
   item: ChoiceItem;
   chosen: number | null;
   onChoose?: (i: number) => void;
@@ -406,14 +421,14 @@ function Options({
               <Check
                 className="ml-auto h-4 w-4 shrink-0 text-emerald-600"
                 strokeWidth={3}
-                aria-label="Right answer"
+                aria-label={t.rightAnswer}
               />
             )}
             {wrongPick && (
               <X
                 className="ml-auto h-4 w-4 shrink-0 text-[#c2185b]"
                 strokeWidth={3}
-                aria-label="Your answer"
+                aria-label={t.yourAnswer}
               />
             )}
           </>
@@ -427,7 +442,7 @@ function Options({
             type="button"
             onClick={() => onChoose(i)}
             aria-pressed={picked}
-            aria-label={`Choice ${LETTERS[i]}: ${text}`}
+            aria-label={t.choiceAria(LETTERS[i], text)}
             className={`${box} transition-colors hover:border-foreground/50`}
           >
             {body}
@@ -442,12 +457,18 @@ function Options({
   );
 }
 
-function Explanation({ item, className = "" }: { item: ChoiceItem; className?: string }) {
+function Explanation({
+  item,
+  t,
+  className = "",
+}: {
+  item: ChoiceItem;
+  t: UiText;
+  className?: string;
+}) {
   return (
     <div className={`text-sm leading-relaxed ${className}`}>
-      <p className="font-semibold">
-        Why {LETTERS[item.answer]}, {item.options[item.answer]}, is right
-      </p>
+      <p className="font-semibold">{t.whyRight(LETTERS[item.answer], item.options[item.answer])}</p>
       <ul className={`mt-1 list-disc space-y-1 pl-5 ${MUTED}`}>
         {item.explanation.map((r) => (
           <li key={r}>{r}</li>
@@ -471,7 +492,14 @@ function Results({
   outOfTime,
   onRestart,
   onChangeTimer,
-}: Props & { answers: (number | null)[]; shown: boolean[]; used: number; outOfTime: boolean }) {
+  t,
+}: Props & {
+  t: UiText;
+  answers: (number | null)[];
+  shown: boolean[];
+  used: number;
+  outOfTime: boolean;
+}) {
   const [onlyMistakes, setOnlyMistakes] = useState(true);
   // A question whose answer was looked at doesn't count, whatever was chosen.
   const rightAt = items.map((it, i) => !shown[i] && answers[i] === it.answer);
@@ -483,20 +511,16 @@ function Results({
   });
   const list = items.map((it, i) => ({ it, i })).filter(({ i }) => !onlyMistakes || !rightAt[i]);
   const status = (i: number) =>
-    shown[i] ? "Answer shown" : rightAt[i] ? "Right" : answers[i] === null ? "No answer" : "Wrong";
+    shown[i] ? t.answerShown : rightAt[i] ? t.right : answers[i] === null ? t.noAnswer : t.wrong;
 
   return (
     <section className="mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-16">
-      <p className={LABEL}>{outOfTime ? "Time is up" : "Test finished"}</p>
+      <p className={LABEL}>{outOfTime ? t.timeIsUp : t.testFinished}</p>
       <h1 className="mt-4 font-sans text-4xl font-semibold tracking-tight sm:text-5xl">
-        {score} of {items.length} right
+        {t.scoreTitle(score, items.length)}
       </h1>
       <p className={`mt-3 text-lg ${MUTED}`}>
-        In {clock(used)}
-        {minutes === null ? " with no timer" : ` of ${minutes}:00`}.{" "}
-        {answers.filter((a) => a === null).length} left unanswered.
-        {shownCount > 0 &&
-          ` You looked at the answer of ${shownCount} ${shownCount === 1 ? "question" : "questions"}, which ${shownCount === 1 ? "doesn't" : "don't"} count.`}
+        {t.summary(clock(used), minutes, answers.filter((a) => a === null).length, shownCount)}
       </p>
 
       <h2 className="mt-8 text-sm font-semibold">{groupHeading}</h2>
@@ -518,27 +542,25 @@ function Results({
       <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-4">
         <button type="button" onClick={onRestart} className={BTN_PRIMARY}>
           <RotateCcw className="h-4 w-4" aria-hidden />
-          Take a new test
+          {t.takeNew}
         </button>
         <button
           type="button"
           onClick={onChangeTimer}
           className="text-sm font-semibold underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground"
         >
-          {minutes === null ? "Set a timer" : "Change the timer"}
+          {minutes === null ? t.setTimer : t.changeTimer}
         </button>
         <Link
           to="/aptitude"
           className="text-sm font-semibold underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground"
         >
-          All aptitude tests
+          {t.allTests}
         </Link>
       </div>
 
       <div className="mt-14 flex flex-wrap items-end justify-between gap-4 border-t border-border pt-8">
-        <h2 className="font-sans text-2xl font-semibold tracking-tight">
-          Go through the questions
-        </h2>
+        <h2 className="font-sans text-2xl font-semibold tracking-tight">{t.goThrough}</h2>
         <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
@@ -546,18 +568,18 @@ function Results({
             onChange={(e) => setOnlyMistakes(e.target.checked)}
             className="h-4 w-4 accent-[#e86fa6]"
           />
-          Only the ones I missed
+          {t.onlyMissed}
         </label>
       </div>
       {list.length === 0 ? (
-        <p className={`mt-6 ${MUTED}`}>Nothing missed. Every answer was right.</p>
+        <p className={`mt-6 ${MUTED}`}>{t.nothingMissed}</p>
       ) : (
         <ol className="mt-6 space-y-10">
           {list.map(({ it, i }) => (
             <li key={i} className="grid gap-6 border-b border-border pb-10 md:grid-cols-2">
               <div>
                 <p className="font-mono text-sm font-bold">
-                  Question {i + 1}
+                  {t.question(i + 1)}
                   <span className="ml-3 font-sans font-normal text-foreground/60">
                     {it.group} · {status(i)}
                   </span>
@@ -565,7 +587,7 @@ function Results({
                 <div className="mt-3 text-[1.05rem] leading-relaxed">{it.prompt}</div>
                 {it.passage && (
                   <details className="mt-3 text-sm">
-                    <summary className="cursor-pointer font-semibold">Show the text</summary>
+                    <summary className="cursor-pointer font-semibold">{t.showText}</summary>
                     <div className="mt-2">
                       <Passage passage={it.passage} />
                     </div>
@@ -573,8 +595,8 @@ function Results({
                 )}
               </div>
               <div className="md:pt-8">
-                <Options item={it} chosen={answers[i]} reveal layout={layout} />
-                <Explanation item={it} className="mt-4" />
+                <Options item={it} chosen={answers[i]} reveal layout={layout} t={t} />
+                <Explanation item={it} t={t} className="mt-4" />
               </div>
             </li>
           ))}

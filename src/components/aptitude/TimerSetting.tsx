@@ -1,21 +1,25 @@
 import { MUTED } from "@/components/aptitude/PuzzleParts";
 import { MAX_MINUTES, parseMinutes, type TimerChoice } from "@/components/aptitude/timing";
+import { UI_EN, type UiText } from "@/components/aptitude/uiText";
 
 /** The timer setting before a test: off by default, or a countdown from whole minutes. */
 export function TimerSetting({
   timer,
   setTimer,
   hint,
+  text: t = UI_EN,
 }: {
   timer: TimerChoice;
   setTimer: (t: TimerChoice) => void;
   /** Said under the minutes, e.g. where the suggested time comes from. */
   hint: string;
+  /** What the setting says; English by default. */
+  text?: UiText;
 }) {
   const invalid = timer.on && parseMinutes(timer.minutes) === null;
   return (
     <fieldset className="mt-8 rounded-[12px] border border-border bg-card px-4 py-4">
-      <legend className="px-1 text-sm font-semibold">Timer</legend>
+      <legend className="px-1 text-sm font-semibold">{t.timer}</legend>
       <label className="flex items-center gap-2 text-[0.95rem]">
         <input
           type="checkbox"
@@ -23,7 +27,7 @@ export function TimerSetting({
           onChange={(e) => setTimer({ ...timer, on: e.target.checked })}
           className="h-4 w-4 accent-[#e86fa6]"
         />
-        Use a timer
+        {t.useTimer}
       </label>
       {timer.on ? (
         <div className="mt-3 pl-6">
@@ -44,22 +48,18 @@ export function TimerSetting({
               }`}
             />
             <label htmlFor="timer-minutes" className="text-[0.95rem]">
-              minutes
+              {t.minutes}
             </label>
           </div>
           <p
             id="timer-help"
             className={`mt-2 text-sm ${invalid ? "text-[#c2185b] dark:text-[#ff8bbb]" : MUTED}`}
           >
-            {invalid
-              ? `Give the time in whole minutes, from 1 to ${MAX_MINUTES}.`
-              : `The timer counts down from this and ends the test at zero. ${hint}`}
+            {invalid ? t.wholeMinutes(MAX_MINUTES) : `${t.countsDown} ${hint}`}
           </p>
         </div>
       ) : (
-        <p className={`mt-2 pl-6 text-sm ${MUTED}`}>
-          No timer: take as long as you like. The results show how long you took.
-        </p>
+        <p className={`mt-2 pl-6 text-sm ${MUTED}`}>{t.noTimer}</p>
       )}
     </fieldset>
   );
