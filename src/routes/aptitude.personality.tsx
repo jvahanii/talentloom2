@@ -5,17 +5,19 @@ import { MarketingShell } from "@/components/MarketingShell";
 import { BackLink, Facts } from "@/components/aptitude/IntroParts";
 import { BTN_PRIMARY, BTN_SECONDARY, LABEL, MUTED } from "@/components/aptitude/PuzzleParts";
 import {
-  ITEMS,
+  LENGTHS,
   makePersonalityTest,
+  minutesFor,
   SCALE,
   scoreTraits,
   TRAITS,
   type Item,
+  type Length,
 } from "@/lib/personalityTest";
 
 const TITLE = "Personality practice test — Talentloom Aptitude";
 const DESCRIPTION =
-  "Get to know the personality questionnaires used in hiring: 30 statements on five broad traits, and your own profile at the end. Free, no sign-in.";
+  "Get to know the personality questionnaires used in hiring: 10, 20 or 30 statements on five broad traits, and your own profile at the end. Free, no sign-in.";
 
 export const Route = createFileRoute("/aptitude/personality")({
   head: () => ({
@@ -36,9 +38,10 @@ const PAGE = 6;
 
 function PersonalityTest() {
   const [run, setRun] = useState<{ key: number; items: Item[] } | null>(null);
+  const [count, setCount] = useState<Length>(LENGTHS[LENGTHS.length - 1]);
   const start = () => {
     const seed = Math.floor(Math.random() * 2 ** 31);
-    setRun({ key: seed, items: makePersonalityTest(seed) });
+    setRun({ key: seed, items: makePersonalityTest(seed, count) });
     window.scrollTo({ top: 0 });
   };
   return (
@@ -46,13 +49,61 @@ function PersonalityTest() {
       {run ? (
         <Questionnaire key={run.key} items={run.items} onRestart={start} />
       ) : (
-        <Intro onStart={start} />
+        <Intro onStart={start} count={count} setCount={setCount} />
       )}
     </MarketingShell>
   );
 }
 
-function Intro({ onStart }: { onStart: () => void }) {
+/** How many statements to answer: fewer is quicker, more gives a steadier profile. */
+function LengthSetting({ count, setCount }: { count: Length; setCount: (c: Length) => void }) {
+  return (
+    <fieldset className="mt-8 rounded-[14px] border border-border bg-card p-4">
+      <legend className={`px-1 ${LABEL}`}>How many statements</legend>
+      <div className="grid grid-cols-3 gap-2">
+        {LENGTHS.map((n) => {
+          const picked = n === count;
+          return (
+            <label
+              key={n}
+              className={`flex cursor-pointer flex-col items-center gap-0.5 rounded-[10px] border px-2 py-2.5 text-center transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#e86fa6] ${
+                picked
+                  ? "border-[#e86fa6] bg-primary/20"
+                  : "border-border hover:border-foreground/50"
+              }`}
+            >
+              <input
+                type="radio"
+                name="statement-count"
+                checked={picked}
+                onChange={() => setCount(n)}
+                aria-label={`${n} statements, about ${minutesFor(n)} minutes`}
+                className="sr-only"
+              />
+              <span className="font-mono text-lg font-bold">{n}</span>
+              <span className="text-xs text-foreground/65">about {minutesFor(n)} min</span>
+            </label>
+          );
+        })}
+      </div>
+      <p className={`mt-3 text-sm ${MUTED}`}>
+        {count === LENGTHS[LENGTHS.length - 1]
+          ? "Every statement: the steadiest profile."
+          : `${count / TRAITS.length} statements on each trait. More statements give a steadier profile.`}
+      </p>
+    </fieldset>
+  );
+}
+
+function Intro({
+  onStart,
+  count,
+  setCount,
+}: {
+  onStart: () => void;
+  count: Length;
+  setCount: (c: Length) => void;
+}) {
   return (
     <section className="mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-20">
       <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
@@ -69,13 +120,14 @@ function Intro({ onStart }: { onStart: () => void }) {
           </p>
           <Facts
             facts={[
-              `${ITEMS.length} statements, about 5 minutes`,
+              `${LENGTHS.slice(0, -1).join(", ")} or ${LENGTHS[LENGTHS.length - 1]} statements, your choice`,
               "No right or wrong answers",
               "Your profile on five traits",
               "No sign-in, nothing saved",
             ]}
           />
-          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
+          <LengthSetting count={count} setCount={setCount} />
+          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
             <button type="button" onClick={onStart} className={BTN_PRIMARY}>
               Start
               <ArrowRight className="h-4 w-4" aria-hidden />

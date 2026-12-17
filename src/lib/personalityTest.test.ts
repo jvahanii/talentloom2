@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import { deepStrictEqual, ok, strictEqual } from "node:assert";
-import { ITEMS, makePersonalityTest, scoreTraits, TRAITS } from "./personalityTest";
+import { ITEMS, LENGTHS, makePersonalityTest, scoreTraits, TRAITS } from "./personalityTest";
 
 describe("personality test", () => {
   test("each trait has six statements, three of them worded the other way round", () => {
@@ -9,6 +9,20 @@ describe("personality test", () => {
       strictEqual(mine.length, 6, id);
       strictEqual(mine.filter((i) => i.reversed).length, 3, id);
     }
+  });
+
+  test("each length takes as many statements from every trait, half of them worded the other way round", () => {
+    for (const count of LENGTHS) {
+      const items = makePersonalityTest(7, count);
+      strictEqual(items.length, count);
+      strictEqual(new Set(items.map((i) => i.text)).size, count);
+      for (const { id } of TRAITS) {
+        const mine = items.filter((i) => i.trait === id);
+        strictEqual(mine.length, count / TRAITS.length, `${count} ${id}`);
+        strictEqual(mine.filter((i) => i.reversed).length, count / TRAITS.length / 2);
+      }
+    }
+    strictEqual(makePersonalityTest(7).length, ITEMS.length);
   });
 
   test("agreeing with a trait and disagreeing with its opposites scores 100", () => {

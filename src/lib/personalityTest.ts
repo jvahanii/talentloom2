@@ -124,9 +124,29 @@ function shuffle<T>(rng: Rng, xs: readonly T[]): T[] {
   return out;
 }
 
-/** The statements in a mixed order, so the traits take turns. */
-export function makePersonalityTest(seed: number): Item[] {
-  return shuffle(makeRng(seed), ITEMS);
+/**
+ * How many statements the visitor can choose to answer. Each length takes the
+ * same number from every trait, half of them worded the other way round.
+ */
+export const LENGTHS = [10, 20, 30] as const;
+export type Length = (typeof LENGTHS)[number];
+
+/** About how many minutes a length takes, at some ten seconds a statement. */
+export const minutesFor = (count: number) => Math.max(1, Math.round(count / 6));
+
+/** `count` statements in a mixed order, so the traits take turns; all of them by default. */
+export function makePersonalityTest(seed: number, count: number = ITEMS.length): Item[] {
+  const rng = makeRng(seed);
+  const perHalf = Math.max(1, Math.round(count / TRAITS.length / 2));
+  const chosen = TRAITS.flatMap(({ id }) =>
+    [false, true].flatMap((reversed) =>
+      shuffle(
+        rng,
+        ITEMS.filter((it) => it.trait === id && it.reversed === reversed),
+      ).slice(0, perHalf),
+    ),
+  );
+  return shuffle(rng, chosen);
 }
 
 export type TraitScore = {
