@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { LINE_SEGMENTS, PATH_EDGES, SHAPES, type Cell, type ShapesCell } from "@/lib/reasoningTest";
 
 /** Where one to four shapes go in a 100 × 100 picture. */
@@ -23,11 +23,23 @@ const LAYOUTS: [number, number][][] = [
 const RADII = [7, 10.5, 14];
 const STROKE = 2.5;
 
-function polygon(n: number, cx: number, cy: number, r: number, startDeg: number) {
+function polygonPoints(
+  n: number,
+  cx: number,
+  cy: number,
+  r: number,
+  startDeg: number,
+): [number, number][] {
   return Array.from({ length: n }, (_, i) => {
     const a = ((startDeg + (360 / n) * i) * Math.PI) / 180;
-    return `${(cx + r * Math.cos(a)).toFixed(2)},${(cy + r * Math.sin(a)).toFixed(2)}`;
-  }).join(" ");
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  });
+}
+
+function polygon(n: number, cx: number, cy: number, r: number, startDeg: number) {
+  return polygonPoints(n, cx, cy, r, startDeg)
+    .map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`)
+    .join(" ");
 }
 
 function Shape({ cell, x, y, fill }: { cell: ShapesCell; x: number; y: number; fill: string }) {
@@ -57,9 +69,370 @@ function Shape({ cell, x, y, fill }: { cell: ShapesCell; x: number; y: number; f
   }
 }
 
+/** Draws a puzzle cell directly onto a 100×100 logical canvas so no SVG geometry sits in the DOM. */
+function drawCellToCanvas(ctx: CanvasRenderingContext2D, cell: Cell, color: string) {
+  // Faint diagonal micro-grain makes automated vector/OCR extraction harder without hurting readability.
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.globalAlpha = 0.045;
+  ctx.lineWidth = 0.6;
+  for (let d = -100; d <= 200; d += 11) {
+    ctx.beginPath();
+    ctx.moveTo(d, 0);
+    ctx.lineTo(d + 100, 100);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+
+  const drawPoly = (pts: [number, number][]) => {
+    ctx.beginPath();
+    pts.forEach(([px, py], idx) => (idx === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+    ctx.closePath();
+  };
+
+  const makeHatchPattern = () => {
+    const pCanvas = document.createElement("canvas");
+    pCanvas.width = 8;
+    pCanvas.height = 8;
+    const pCtx = pCanvas.getContext("2d");
+    if (!pCtx) return null;
+    pCtx.strokeStyle = color;
+    pCtx.lineWidth = 2.2;
+    pCtx.beginPath();
+    pCtx.moveTo(-2, 8);
+    pCtx.lineTo(8, -2);
+    pCtx.moveTo(0, 10);
+    pCtx.lineTo(10, 0);
+    pCtx.stroke();
+    return ctx.createPattern(pCanvas, "repeat");
+  };
+
+  if (cell.kind === "shapes") {
+    const hatchPattern = cell.fill === 3 ? makeHatchPattern() : null;
+    const r = RADII[cell.size] * cell.scale;
+    for (const [x, y] of LAYOUTS[cell.count - 1]) {
+      ctx.save();
+      ctx.beginPath();
+      switch (SHAPES[cell.shape]) {
+        case "circle":
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          break;
+        case "square":
+          ctx.rect(x - r * 0.88, y - r * 0.88, r * 1.76, r * 1.76);
+          break;
+        case "triangle":
+          drawPoly(polygonPoints(3, x, y + r * 0.15, r * 1.2, -90));
+          break;
+        case "diamond":
+          drawPoly(polygonPoints(4, x, y, r * 1.2, -90));
+          break;
+        case "pentagon":
+          drawPoly(polygonPoints(5, x, y + r * 0.05, r * 1.1, -90));
+          break;
+        case "hexagon":
+          drawPoly(polygonPoints(6, x, y, r * 1.08, 0));
+          break;
+      }
+      if (cell.fill === 1) {
+        ctx.save();
+        ctx.globalAlpha = 0.35;
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.restore();
+      } else if (cell.fill === 2) {
+        ctx.fillStyle = color;
+        ctx.fill();
+      } else if (cell.fill === 3 && hatchPattern) {
+        ctx.fillStyle = hatchPattern;
+        ctx.fill();
+      }
+      ctx.lineWidth = STROKE;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (cell.kind === "dial") {
+    const rad = (deg: number) => ((deg - 90) * Math.PI) / 180;
+    const a = rad(cell.hand * 45);
+    const tipX = 50 + 25 * Math.cos(a);
+    const tipY = 50 + 25 * Math.sin(a);
+    const d = rad(45 + cell.dot * 90);
+    ctx.save();
+    if (cell.rim === 0) {
+      ctx.lineWidth = STROKE;
+      ctx.beginPath();
+      ctx.arc(50, 50, 36, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (cell.rim === 1) {
+      ctx.lineWidth = STROKE;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.arc(50, 50, 36, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(50, 50, 37, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(50, 50, 32, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(50, 50);
+    ctx.lineTo(tipX, tipY);
+    ctx.stroke();
+    drawPoly(
+      polygonPoints(3, 50 + 27 * Math.cos(a), 50 + 27 * Math.sin(a), 6, cell.hand * 45 - 90),
+    );
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(50, 50, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(50 + 45 * Math.cos(d), 50 + 45 * Math.sin(d), 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  if (cell.kind === "tiles") {
+    ctx.save();
+    TILE_POINTS.forEach(([x, y], i) => {
+      if (!(cell.black & (1 << i))) return;
+      const [x2, y2] = TILE_POINTS[(i + 1) % 8];
+      drawPoly([
+        [50, 50],
+        [x, y],
+        [x2, y2],
+      ]);
+      ctx.fill();
+      ctx.lineWidth = 0.6;
+      ctx.stroke();
+    });
+    ctx.lineWidth = 2;
+    ctx.strokeRect(14, 14, 72, 72);
+    ctx.restore();
+    return;
+  }
+
+  if (cell.kind === "stripes") {
+    const gap = 14;
+    const width = [2.5, 5, 9][cell.weight];
+    const angle = ([0, 90, -45][cell.dir] * Math.PI) / 180;
+    ctx.save();
+    ctx.translate(50, 50);
+    ctx.rotate(angle);
+    ctx.translate(-50, -50);
+    ctx.lineWidth = width;
+    ctx.lineCap = "butt";
+    for (let i = 0; i < cell.count; i++) {
+      const y = 50 + (i - (cell.count - 1) / 2) * gap;
+      ctx.beginPath();
+      ctx.moveTo(24, y);
+      ctx.lineTo(76, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (cell.kind === "arrows") {
+    const gap = 15;
+    ctx.save();
+    ctx.translate(50, 50);
+    ctx.rotate((cell.dir * 45 * Math.PI) / 180);
+    ctx.translate(-50, -50);
+    for (let i = 0; i < cell.count; i++) {
+      const x = 50 + (i - (cell.count - 1) / 2) * gap;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(x, 76);
+      ctx.lineTo(x, 28);
+      ctx.stroke();
+      drawPoly([
+        [x, 20],
+        [x - 6, 31],
+        [x + 6, 31],
+      ]);
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      if (cell.heads === 1) {
+        drawPoly([
+          [x, 30],
+          [x - 6, 41],
+          [x + 6, 41],
+        ]);
+        ctx.fill();
+        ctx.stroke();
+      }
+      if (cell.heads === 2) {
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x - 6, 78);
+        ctx.lineTo(x + 6, 78);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (cell.kind === "bars") {
+    ctx.save();
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(18, 82);
+    ctx.lineTo(82, 82);
+    ctx.stroke();
+    cell.heights.forEach((h, i) => {
+      ctx.fillRect(26 + i * 18, 82 - h * 12, 12, h * 12);
+    });
+    ctx.restore();
+    return;
+  }
+
+  if (cell.kind === "frames") {
+    const half = [9, 15, 21][cell.size];
+    ctx.save();
+    if (cell.rim === 0) {
+      ctx.lineWidth = 2;
+      ctx.strokeRect(16, 16, 68, 68);
+    } else if (cell.rim === 1) {
+      ctx.lineWidth = 7;
+      ctx.strokeRect(18, 18, 64, 64);
+    } else {
+      ctx.lineWidth = 2;
+      ctx.strokeRect(14, 14, 72, 72);
+      ctx.strokeRect(20, 20, 60, 60);
+    }
+    if (cell.fill === 1) {
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      ctx.fillRect(50 - half, 50 - half, half * 2, half * 2);
+      ctx.restore();
+    } else if (cell.fill === 2) {
+      ctx.fillRect(50 - half, 50 - half, half * 2, half * 2);
+    }
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(50 - half, 50 - half, half * 2, half * 2);
+    ctx.restore();
+    return;
+  }
+
+  const drawGridDots = (coords: number[]) => {
+    ctx.save();
+    ctx.globalAlpha = 0.25;
+    for (const x of coords) {
+      for (const y of coords) {
+        ctx.beginPath();
+        ctx.arc(x, y, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  };
+
+  if (cell.kind === "paths") {
+    drawGridDots([20, 50, 80]);
+    ctx.lineWidth = 4;
+    PATH_EDGES.forEach(([[r1, c1], [r2, c2]], i) => {
+      if (!(cell.edges & (1 << i))) return;
+      ctx.beginPath();
+      ctx.moveTo(20 + 30 * c1, 20 + 30 * r1);
+      ctx.lineTo(20 + 30 * c2, 20 + 30 * r2);
+      ctx.stroke();
+    });
+    return;
+  }
+
+  if (cell.kind === "dots") {
+    drawGridDots([25, 50, 75]);
+    for (let i = 0; i < 9; i++) {
+      if (!(cell.dots & (1 << i))) continue;
+      ctx.fillRect(25 * (1 + (i % 3)) - 9, 25 * (1 + Math.floor(i / 3)) - 9, 18, 18);
+    }
+    return;
+  }
+
+  if (cell.kind === "lines") {
+    drawGridDots([20, 50, 80]);
+    ctx.lineWidth = 4;
+    LINE_SEGMENTS.forEach(([x1, y1, x2, y2], i) => {
+      if (!(cell.segments & (1 << i))) return;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    });
+  }
+}
+
+function ProtectedCanvasFigure({ cell, className }: { cell: Cell; className?: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const render = () => {
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
+      const size = Math.round(160 * dpr);
+      if (canvas.width !== size || canvas.height !== size) {
+        canvas.width = size;
+        canvas.height = size;
+      }
+      ctx.setTransform(size / 100, 0, 0, size / 100, 0, 0);
+      ctx.clearRect(0, 0, 100, 100);
+      const color = window.getComputedStyle(canvas).color || "#111111";
+      drawCellToCanvas(ctx, cell, color);
+    };
+    render();
+    // Re-render if light/dark theme class changes while a test is open.
+    const observer = new MutationObserver(render);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, [cell]);
+
+  return (
+    <canvas
+      ref={ref}
+      aria-hidden
+      onContextMenu={(e) => e.preventDefault()}
+      className={`${className ?? ""} pointer-events-none select-none`}
+    />
+  );
+}
+
 /** One picture of a puzzle. Drawn in currentColor, so it follows the text colour and dark mode. */
-export function PuzzleFigure({ cell, className }: { cell: Cell; className?: string }) {
+export function PuzzleFigure({
+  cell,
+  className,
+  protectedCanvas = false,
+}: {
+  cell: Cell;
+  className?: string;
+  /** When true, draws on `<canvas>` instead of DOM `<svg>` to block DOM-reading AI extensions. */
+  protectedCanvas?: boolean;
+}) {
   const hatch = `hatch-${useId().replace(/[^a-zA-Z0-9-]/g, "")}`;
+  if (protectedCanvas) {
+    return <ProtectedCanvasFigure cell={cell} className={className} />;
+  }
   return (
     <svg viewBox="0 0 100 100" className={className} aria-hidden focusable="false">
       {cell.kind === "shapes" && (

@@ -83,8 +83,9 @@ function AptitudeTests() {
           Practise for aptitude tests
         </h1>
         <p className={`mt-5 max-w-2xl text-lg leading-relaxed ${MUTED}`}>
-          Choose a test to practise. Each one is free, needs no sign-in and is new every time you
-          take it.
+          Choose a test to practise. Each one is free, needs no sign-in, is new every time you take
+          it, and supports an optional anti-cheat &amp; integrity mode with a summary report at the
+          end.
         </p>
 
         <ul className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

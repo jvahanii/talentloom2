@@ -25,6 +25,21 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  AntiCheatSetting,
+  IntegrityProtectedArea,
+  IntegrityReportCard,
+  IntegrityStatusBar,
+} from "@/components/aptitude/IntegrityGuard";
+import {
+  requestTestFullscreen,
+  useIntegrityMonitor,
+} from "@/components/aptitude/useIntegrityMonitor";
+import {
+  DEFAULT_INTEGRITY_SETTINGS,
+  type IntegritySettings,
+  type IntegritySnapshot,
+} from "@/lib/aptitudeIntegrity";
 import { nextLevel } from "@/lib/adaptiveLevel";
 import {
   LEVEL_NAMES,
@@ -77,6 +92,8 @@ type Run = {
   /** When the whole test's time runs out, or null without time limits. */
   deadline: number | null;
   finishedAt: number | null;
+  integrity: IntegritySettings;
+  integritySnapshot: IntegritySnapshot | null;
 };
 
 const isRight = (item: Item) => !item.shown && item.chosen === item.puzzle.answer;
@@ -93,10 +110,14 @@ function nextItem(seed: number, items: Item[], now: number): Item {
 function MatrigmaTest() {
   const [run, setRun] = useState<Run | null>(null);
   const [timed, setTimed] = useState(false);
+  const [integrity, setIntegrity] = useState<IntegritySettings>(DEFAULT_INTEGRITY_SETTINGS);
 
   const start = () => {
     const now = Date.now();
     const seed = Math.floor(Math.random() * 2 ** 31);
+    if (integrity.enabled && integrity.requireFullscreen) {
+      void requestTestFullscreen();
+    }
     setRun({
       seed,
       timed,
@@ -104,6 +125,8 @@ function MatrigmaTest() {
       startedAt: now,
       deadline: timed ? now + TOTAL_MINUTES * 60_000 : null,
       finishedAt: null,
+      integrity,
+      integritySnapshot: null,
     });
     window.scrollTo({ top: 0 });
   };
@@ -111,7 +134,13 @@ function MatrigmaTest() {
   return (
     <MarketingShell plain>
       {!run ? (
-        <Intro timed={timed} setTimed={setTimed} onStart={start} />
+        <Intro
+          timed={timed}
+          setTimed={setTimed}
+          integrity={integrity}
+          setIntegrity={setIntegrity}
+          onStart={start}
+        />
       ) : run.finishedAt === null ? (
         <Test run={run} setRun={setRun} />
       ) : (
@@ -133,10 +162,14 @@ function MatrigmaTest() {
 function Intro({
   timed,
   setTimed,
+  integrity,
+  setIntegrity,
   onStart,
 }: {
   timed: boolean;
   setTimed: (t: boolean) => void;
+  integrity: IntegritySettings;
+  setIntegrity: (next: IntegritySettings) => void;
   onStart: () => void;
 }) {
   // A fixed example, the same on the server and in the browser.
@@ -192,6 +225,8 @@ function Intro({
                 : "No time limits: take as long as you like. The results show how long you took."}
             </p>
           </fieldset>
+
+          <AntiCheatSetting settings={integrity} setSettings={setIntegrity} hasVisualPuzzles />
 
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
             <button type="button" onClick={onStart} className={BTN_PRIMARY}>
@@ -253,10 +288,20 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
   const [confirming, setConfirming] = useState(false);
   /** The current puzzle's answer is on screen (it may be hidden again). */
   const [answerVisible, setAnswerVisible] = useState(false);
+  const finishedRef = useRef(false);
   const now = useNow(run.timed);
   const index = run.items.length - 1;
   const item = run.items[index];
   const last = index === ITEMS - 1;
+
+  const monitor = useIntegrityMonitor({
+    testName: "Matrigma",
+    settings: run.integrity,
+    active: run.finishedAt === null,
+    questionIndex: index,
+    questionLabel: `Puzzle ${index + 1}`,
+    questionGroup: LEVEL_NAMES[item.puzzle.level],
+  });
 
   const totalLeft = run.deadline === null ? null : run.deadline - now;
   const itemLeft = run.timed ? item.startedAt + ITEM_SECONDS * 1000 - now : null;
@@ -269,10 +314,23 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
       const items = [...run.items];
       items[index] = { ...item, timedOut: timedOut && item.chosen === null };
       setAnswerVisible(false);
-      if (end || items.length >= ITEMS) setRun({ ...run, items, finishedAt: t });
-      else setRun({ ...run, items: [...items, nextItem(run.seed, items, t)] });
+      if (end || items.length >= ITEMS) {
+        if (finishedRef.current) return;
+        finishedRef.current = true;
+        const outcomes = items.map((it, i) => ({
+          index: i,
+          label: `Puzzle ${i + 1}`,
+          group: LEVEL_NAMES[it.puzzle.level],
+          correct: isRight(it),
+          unanswered: it.chosen === null,
+        }));
+        const integritySnapshot = run.integrity.enabled ? monitor.finalize(outcomes) : null;
+        setRun({ ...run, items, finishedAt: t, integritySnapshot });
+      } else {
+        setRun({ ...run, items: [...items, nextItem(run.seed, items, t)] });
+      }
     },
-    [run, setRun, index, item],
+    [run, setRun, index, item, monitor],
   );
 
   // Time limits: a puzzle's minute moves the test on; the test's own time ends it.
@@ -307,6 +365,7 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
   );
 
   const toggleAnswer = () => {
+    if (run.integrity.enabled) return;
     if (!item.shown) {
       const items = [...run.items];
       items[index] = { ...item, shown: true };
@@ -317,7 +376,8 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (confirming || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (monitor.mouseOnly || monitor.shielded || confirming || e.ctrlKey || e.metaKey || e.altKey)
+        return;
       if (e.target instanceof HTMLElement && e.target.closest("input, textarea, button")) {
         if (e.key === "Enter") return; // Enter on a button presses that button.
       }
@@ -333,10 +393,12 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [choose, advance, confirming, item.chosen]);
+  }, [choose, advance, confirming, item.chosen, monitor.mouseOnly, monitor.shielded]);
 
   return (
     <section ref={top} className="mx-auto max-w-5xl scroll-mt-16 px-4 py-8 sm:px-6 sm:py-10">
+      <IntegrityStatusBar monitor={monitor} />
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="font-mono text-sm font-bold">
           Puzzle {index + 1} <span className="text-foreground/50">of {ITEMS}</span>
@@ -370,53 +432,73 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
         </div>
       </div>
 
-      <div className="mt-6 grid gap-8 md:grid-cols-2 md:items-start">
-        <Matrix
-          puzzle={item.puzzle}
-          filled={answerVisible ? item.puzzle.answer : item.chosen}
-          className={`mx-auto ${TEST_WIDTH}`}
-          label={`Puzzle ${index + 1}: three rows of three pictures, the last picture missing`}
-        />
-        <div className={`mx-auto w-full ${TEST_WIDTH}`}>
-          <p className={`mb-3 text-sm ${MUTED}`}>Which picture completes the grid?</p>
-          <Choices
+      <IntegrityProtectedArea monitor={monitor}>
+        <div className="mt-6 grid gap-8 md:grid-cols-2 md:items-start">
+          <Matrix
             puzzle={item.puzzle}
-            chosen={item.chosen}
-            onChoose={choose}
-            reveal={answerVisible}
+            filled={answerVisible && !run.integrity.enabled ? item.puzzle.answer : item.chosen}
+            protectedCanvas={run.integrity.enabled}
+            className={`mx-auto ${TEST_WIDTH}`}
+            label={`Puzzle ${index + 1}: three rows of three pictures, the last picture missing`}
           />
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
-            <button
-              type="button"
-              className={BTN_NAV}
-              onClick={toggleAnswer}
-              aria-pressed={answerVisible}
-              aria-describedby="matrigma-note"
-            >
-              {answerVisible ? "Hide answer" : "Show answer"}
-            </button>
-            <button
-              type="button"
-              className={`${BTN_PRIMARY} px-4`}
-              onClick={() => advance()}
-              disabled={item.chosen === null}
-            >
-              {last ? "Finish" : "Next"}
-              <ArrowRight className="h-4 w-4" aria-hidden />
-            </button>
-          </div>
-          {answerVisible && (
-            <Explanation
+          <div className={`mx-auto w-full ${TEST_WIDTH}`}>
+            <p className={`mb-3 text-sm ${MUTED}`}>Which picture completes the grid?</p>
+            <Choices
               puzzle={item.puzzle}
-              className="mt-5 rounded-[12px] border border-emerald-600/40 bg-card px-4 py-3"
+              chosen={item.chosen}
+              onChoose={choose}
+              reveal={answerVisible && !run.integrity.enabled}
+              protectedCanvas={run.integrity.enabled}
             />
-          )}
-          <p id="matrigma-note" className={`mt-3 text-xs ${MUTED}`}>
-            <span className="hidden sm:inline">Keys: 1–6 or A–F to choose, Enter for Next. </span>
-            You can't go back to a puzzle. One whose answer you look at counts as wrong.
-          </p>
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+              {!run.integrity.enabled ? (
+                <button
+                  type="button"
+                  className={BTN_NAV}
+                  onClick={toggleAnswer}
+                  aria-pressed={answerVisible}
+                  aria-describedby="matrigma-note"
+                >
+                  {answerVisible ? "Hide answer" : "Show answer"}
+                </button>
+              ) : (
+                <span />
+              )}
+              <button
+                type="button"
+                className={`${BTN_PRIMARY} px-4`}
+                onClick={() => advance()}
+                disabled={item.chosen === null}
+              >
+                {last ? "Finish" : "Next"}
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </button>
+            </div>
+            {answerVisible && !run.integrity.enabled && (
+              <Explanation
+                puzzle={item.puzzle}
+                className="mt-5 rounded-[12px] border border-emerald-600/40 bg-card px-4 py-3"
+              />
+            )}
+            <p id="matrigma-note" className={`mt-3 text-xs ${MUTED}`}>
+              {run.integrity.enabled ? (
+                monitor.mouseOnly ? (
+                  "Mouse / touch mode: keyboard shortcuts and answer hints are disabled. You can't go back to a puzzle."
+                ) : (
+                  "Anti-cheat mode: answer hints are disabled. You can't go back to a puzzle."
+                )
+              ) : (
+                <>
+                  <span className="hidden sm:inline">
+                    Keys: 1–6 or A–F to choose, Enter for Next.{" "}
+                  </span>
+                  You can't go back to a puzzle. One whose answer you look at counts as wrong.
+                </>
+              )}
+            </p>
+          </div>
         </div>
-      </div>
+      </IntegrityProtectedArea>
 
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
@@ -503,6 +585,13 @@ function Results({
       </dl>
 
       <LevelPath items={items} />
+
+      {run.integritySnapshot && (
+        <IntegrityReportCard
+          snapshot={run.integritySnapshot}
+          scoreSummary={`${right} of ${items.length} right, highest level ${LEVEL_NAMES[highest]} (${clock(used)})`}
+        />
+      )}
 
       <p className={`mt-8 max-w-2xl text-sm leading-relaxed ${MUTED}`}>
         In an adaptive test the level you reach and keep says more than the count of right answers:

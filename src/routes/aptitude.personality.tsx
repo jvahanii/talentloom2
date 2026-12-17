@@ -3,8 +3,23 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, RotateCcw } from "lucide-react";
 import { MarketingShell } from "@/components/MarketingShell";
 import { Facts } from "@/components/aptitude/IntroParts";
+import {
+  AntiCheatSetting,
+  IntegrityProtectedArea,
+  IntegrityReportCard,
+  IntegrityStatusBar,
+} from "@/components/aptitude/IntegrityGuard";
 import { LanguagePicker } from "@/components/aptitude/LanguagePicker";
 import { BTN_PRIMARY, BTN_SECONDARY, LABEL, MUTED } from "@/components/aptitude/PuzzleParts";
+import {
+  requestTestFullscreen,
+  useIntegrityMonitor,
+} from "@/components/aptitude/useIntegrityMonitor";
+import {
+  DEFAULT_INTEGRITY_SETTINGS,
+  type IntegritySettings,
+  type IntegritySnapshot,
+} from "@/lib/aptitudeIntegrity";
 import { useAptitudeLang, type Lang } from "@/lib/i18n/lang";
 import {
   DEFAULT_COUNT,
@@ -43,20 +58,35 @@ const PAGE = 6;
 function PersonalityTest() {
   const [lang, setLang] = useAptitudeLang();
   const t = TEXTS[lang];
-  const [run, setRun] = useState<{ key: number; items: Item[] } | null>(null);
+  const [run, setRun] = useState<{
+    key: number;
+    items: Item[];
+    integrity: IntegritySettings;
+  } | null>(null);
   // What the visitor typed, kept as text so a half-typed number can be corrected.
   const [countText, setCountText] = useState(String(DEFAULT_COUNT));
+  const [integrity, setIntegrity] = useState<IntegritySettings>(DEFAULT_INTEGRITY_SETTINGS);
   const count = parseCount(countText);
   const start = () => {
     if (count === null) return;
+    if (integrity.enabled && integrity.requireFullscreen) {
+      void requestTestFullscreen();
+    }
     const seed = Math.floor(Math.random() * 2 ** 31);
-    setRun({ key: seed, items: makePersonalityTest(seed, count) });
+    setRun({ key: seed, items: makePersonalityTest(seed, count), integrity });
     window.scrollTo({ top: 0 });
   };
   return (
     <MarketingShell plain>
       {run ? (
-        <Questionnaire key={run.key} items={run.items} lang={lang} t={t} onRestart={start} />
+        <Questionnaire
+          key={run.key}
+          items={run.items}
+          integrity={run.integrity}
+          lang={lang}
+          t={t}
+          onRestart={start}
+        />
       ) : (
         <Intro
           lang={lang}
@@ -65,6 +95,8 @@ function PersonalityTest() {
           onStart={start}
           countText={countText}
           setCountText={setCountText}
+          integrity={integrity}
+          setIntegrity={setIntegrity}
         />
       )}
     </MarketingShell>
@@ -162,6 +194,8 @@ function Intro({
   onStart,
   countText,
   setCountText,
+  integrity,
+  setIntegrity,
 }: {
   lang: Lang;
   setLang: (lang: Lang) => void;
@@ -169,6 +203,8 @@ function Intro({
   onStart: () => void;
   countText: string;
   setCountText: (t: string) => void;
+  integrity: IntegritySettings;
+  setIntegrity: (next: IntegritySettings) => void;
 }) {
   return (
     <section lang={lang} className="mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-20">
@@ -185,6 +221,7 @@ function Intro({
           <p className={`mt-5 text-lg leading-relaxed ${MUTED}`}>{t.intro}</p>
           <Facts facts={t.facts(MIN_COUNT, MAX_COUNT)} />
           <LengthSetting countText={countText} setCountText={setCountText} t={t} />
+          <AntiCheatSetting settings={integrity} setSettings={setIntegrity} />
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
             <button
               type="button"
@@ -228,11 +265,13 @@ function Intro({
 
 function Questionnaire({
   items,
+  integrity,
   lang,
   t,
   onRestart,
 }: {
   items: Item[];
+  integrity: IntegritySettings;
   lang: Lang;
   t: PersonalityText;
   onRestart: () => void;
@@ -240,11 +279,21 @@ function Questionnaire({
   const [answers, setAnswers] = useState<(number | null)[]>(() => items.map(() => null));
   const [page, setPage] = useState(0);
   const [done, setDone] = useState(false);
+  const [integritySnapshot, setIntegritySnapshot] = useState<IntegritySnapshot | null>(null);
   const pages = Math.ceil(items.length / PAGE);
   const onPage = items.map((it, i) => ({ it, i })).slice(page * PAGE, page * PAGE + PAGE);
   const pageDone = onPage.every(({ i }) => answers[i] !== null);
   const answeredCount = answers.filter((a) => a !== null).length;
   const top = useRef<HTMLElement>(null);
+
+  const monitor = useIntegrityMonitor({
+    testName: "Personality",
+    settings: integrity,
+    active: !done,
+    questionIndex: page,
+    questionLabel: `Page ${page + 1}`,
+    questionGroup: `Statements ${page * PAGE + 1}–${Math.min((page + 1) * PAGE, items.length)}`,
+  });
 
   useEffect(() => {
     if (top.current && top.current.getBoundingClientRect().top < 64) {
@@ -252,11 +301,25 @@ function Questionnaire({
     }
   }, [page, done]);
 
+  const finish = () => {
+    if (integrity.enabled) {
+      const outcomes = Array.from({ length: pages }, (_, p) => ({
+        index: p,
+        label: `Page ${p + 1}`,
+        group: `Statements ${p * PAGE + 1}–${Math.min((p + 1) * PAGE, items.length)}`,
+        correct: null,
+      }));
+      setIntegritySnapshot(monitor.finalize(outcomes));
+    }
+    setDone(true);
+  };
+
   if (done) {
     return (
       <Profile
         items={items}
         answers={answers as number[]}
+        integritySnapshot={integritySnapshot}
         lang={lang}
         t={t}
         onRestart={onRestart}
@@ -270,6 +333,8 @@ function Questionnaire({
       lang={lang}
       className="mx-auto max-w-3xl scroll-mt-16 px-4 py-8 sm:px-6 sm:py-10"
     >
+      <IntegrityStatusBar monitor={monitor} />
+
       <div className="flex items-center justify-between gap-3">
         <p className="font-mono text-sm font-bold">{t.page(page + 1, pages)}</p>
         <p className="text-sm text-foreground/60">{t.answered(answeredCount, items.length)}</p>
@@ -287,80 +352,83 @@ function Questionnaire({
           style={{ width: `${(answeredCount / items.length) * 100}%` }}
         />
       </div>
-      <p className={`mt-6 text-sm ${MUTED}`}>{t.howWell}</p>
 
-      <ol className="mt-4 space-y-4">
-        {onPage.map(({ it, i }) => (
-          <li key={i} className="rounded-[14px] border border-border bg-card p-4">
-            <fieldset>
-              <legend className="text-[1.02rem] font-semibold">{statementText(lang, it)}</legend>
-              {/* One under another on a phone, where the longer languages' answers don't fit five across. */}
-              <div className="mt-3 grid gap-1.5 sm:grid-cols-5">
-                {t.scale.map((label, v) => {
-                  const picked = answers[i] === v;
-                  return (
-                    <label
-                      key={v}
-                      className={`flex cursor-pointer items-center gap-2.5 rounded-[10px] border px-3 py-2 text-sm leading-tight transition-colors sm:flex-col sm:gap-1.5 sm:px-1 sm:text-center sm:text-xs sm:hyphens-auto ${
-                        picked
-                          ? "border-[#e86fa6] bg-primary/20 font-semibold"
-                          : "border-border hover:border-foreground/50"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name={`statement-${i}`}
-                        checked={picked}
-                        onChange={() => {
-                          const next = [...answers];
-                          next[i] = v;
-                          setAnswers(next);
-                        }}
-                        className="h-4 w-4 accent-[#e86fa6]"
-                      />
-                      {label}
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
-          </li>
-        ))}
-      </ol>
+      <IntegrityProtectedArea monitor={monitor}>
+        <p className={`mt-6 text-sm ${MUTED}`}>{t.howWell}</p>
 
-      <div className="mt-6 flex items-center justify-between gap-3">
-        <button
-          type="button"
-          className={BTN_SECONDARY}
-          onClick={() => setPage(page - 1)}
-          disabled={page === 0}
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden />
-          {t.previous}
-        </button>
-        {page < pages - 1 ? (
+        <ol className="mt-4 space-y-4">
+          {onPage.map(({ it, i }) => (
+            <li key={i} className="rounded-[14px] border border-border bg-card p-4">
+              <fieldset>
+                <legend className="text-[1.02rem] font-semibold">{statementText(lang, it)}</legend>
+                {/* One under another on a phone, where the longer languages' answers don't fit five across. */}
+                <div className="mt-3 grid gap-1.5 sm:grid-cols-5">
+                  {t.scale.map((label, v) => {
+                    const picked = answers[i] === v;
+                    return (
+                      <label
+                        key={v}
+                        className={`flex cursor-pointer items-center gap-2.5 rounded-[10px] border px-3 py-2 text-sm leading-tight transition-colors sm:flex-col sm:gap-1.5 sm:px-1 sm:text-center sm:text-xs sm:hyphens-auto ${
+                          picked
+                            ? "border-[#e86fa6] bg-primary/20 font-semibold"
+                            : "border-border hover:border-foreground/50"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name={`statement-${i}`}
+                          checked={picked}
+                          onChange={() => {
+                            const next = [...answers];
+                            next[i] = v;
+                            setAnswers(next);
+                          }}
+                          className="h-4 w-4 accent-[#e86fa6]"
+                        />
+                        {label}
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            </li>
+          ))}
+        </ol>
+
+        <div className="mt-6 flex items-center justify-between gap-3">
           <button
             type="button"
-            className={BTN_PRIMARY}
-            onClick={() => setPage(page + 1)}
-            disabled={!pageDone}
+            className={BTN_SECONDARY}
+            onClick={() => setPage(page - 1)}
+            disabled={page === 0}
           >
-            {t.nextPage}
-            <ArrowRight className="h-4 w-4" aria-hidden />
+            <ArrowLeft className="h-4 w-4" aria-hidden />
+            {t.previous}
           </button>
-        ) : (
-          <button
-            type="button"
-            className={BTN_PRIMARY}
-            onClick={() => setDone(true)}
-            disabled={answeredCount < items.length}
-          >
-            {t.seeProfile}
-            <ArrowRight className="h-4 w-4" aria-hidden />
-          </button>
-        )}
-      </div>
-      {!pageDone && <p className={`mt-3 text-right text-xs ${MUTED}`}>{t.answerAll}</p>}
+          {page < pages - 1 ? (
+            <button
+              type="button"
+              className={BTN_PRIMARY}
+              onClick={() => setPage(page + 1)}
+              disabled={!pageDone}
+            >
+              {t.nextPage}
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={BTN_PRIMARY}
+              onClick={finish}
+              disabled={answeredCount < items.length}
+            >
+              {t.seeProfile}
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </button>
+          )}
+        </div>
+        {!pageDone && <p className={`mt-3 text-right text-xs ${MUTED}`}>{t.answerAll}</p>}
+      </IntegrityProtectedArea>
     </section>
   );
 }
@@ -368,12 +436,14 @@ function Questionnaire({
 function Profile({
   items,
   answers,
+  integritySnapshot,
   lang,
   t,
   onRestart,
 }: {
   items: Item[];
   answers: number[];
+  integritySnapshot: IntegritySnapshot | null;
   lang: Lang;
   t: PersonalityText;
   onRestart: () => void;
@@ -442,6 +512,13 @@ function Profile({
         <p className="mt-10 rounded-[12px] border border-[#e86fa6]/60 bg-primary/10 px-4 py-3 text-sm leading-relaxed">
           {t.inconsistent(list.format(inconsistent.map((s) => t.traits[s.trait].name)))}
         </p>
+      )}
+
+      {integritySnapshot && (
+        <IntegrityReportCard
+          snapshot={integritySnapshot}
+          scoreSummary={`${items.length} statements completed`}
+        />
       )}
 
       <p className={`mt-10 text-sm leading-relaxed ${MUTED}`}>{t.notValidated}</p>

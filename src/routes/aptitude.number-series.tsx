@@ -6,6 +6,9 @@ import { BackLink, Facts, StartRow } from "@/components/aptitude/IntroParts";
 import { LABEL, MUTED } from "@/components/aptitude/PuzzleParts";
 import { TimerSetting } from "@/components/aptitude/TimerSetting";
 import { parseMinutes, type TimerChoice } from "@/components/aptitude/timing";
+import { AntiCheatSetting } from "@/components/aptitude/IntegrityGuard";
+import { requestTestFullscreen } from "@/components/aptitude/useIntegrityMonitor";
+import { DEFAULT_INTEGRITY_SETTINGS, type IntegritySettings } from "@/lib/aptitudeIntegrity";
 import {
   makeSeries,
   makeSeriesTest,
@@ -77,18 +80,29 @@ const toItem = (s: Series): ChoiceItem => ({
 function NumberSeriesTest() {
   const [timer, setTimer] = useState<TimerChoice>({ on: false, minutes: String(SERIES_MINUTES) });
   const [next, setNext] = useState<Next>(1);
+  const [integrity, setIntegrity] = useState<IntegritySettings>(DEFAULT_INTEGRITY_SETTINGS);
   const [run, setRun] = useState<{
     key: number;
     next: Next;
     items: ChoiceItem[];
     minutes: number | null;
+    integrity: IntegritySettings;
   } | null>(null);
 
   const start = () => {
     const minutes = timer.on ? parseMinutes(timer.minutes) : null;
     if (timer.on && minutes === null) return;
+    if (integrity.enabled && integrity.requireFullscreen) {
+      void requestTestFullscreen();
+    }
     const seed = Math.floor(Math.random() * 2 ** 31);
-    setRun({ key: seed, next, items: makeSeriesTest(seed, next).map(toItem), minutes });
+    setRun({
+      key: seed,
+      next,
+      items: makeSeriesTest(seed, next).map(toItem),
+      minutes,
+      integrity: { ...integrity },
+    });
     window.scrollTo({ top: 0 });
   };
 
@@ -97,6 +111,8 @@ function NumberSeriesTest() {
       {run ? (
         <ChoiceTest
           key={run.key}
+          testName="Number series"
+          integrity={run.integrity}
           items={run.items}
           minutes={run.minutes}
           groups={SERIES_LEVELS.map((l) => SERIES_LEVEL_NAMES[l])}
@@ -115,7 +131,15 @@ function NumberSeriesTest() {
           }}
         />
       ) : (
-        <Intro timer={timer} setTimer={setTimer} next={next} setNext={setNext} onStart={start} />
+        <Intro
+          timer={timer}
+          setTimer={setTimer}
+          next={next}
+          setNext={setNext}
+          integrity={integrity}
+          setIntegrity={setIntegrity}
+          onStart={start}
+        />
       )}
     </MarketingShell>
   );
@@ -126,12 +150,16 @@ function Intro({
   setTimer,
   next,
   setNext,
+  integrity,
+  setIntegrity,
   onStart,
 }: {
   timer: TimerChoice;
   setTimer: (t: TimerChoice) => void;
   next: Next;
   setNext: (n: Next) => void;
+  integrity: IntegritySettings;
+  setIntegrity: (i: IntegritySettings) => void;
   onStart: () => void;
 }) {
   // A fixed example, the same on the server and in the browser.
@@ -156,7 +184,7 @@ function Intro({
               `${SERIES_LENGTH} series, easiest first`,
               "Six choices for each",
               "Every answer explained",
-              "No sign-in, nothing saved",
+              "Optional anti-cheat mode",
             ]}
           />
           <NextSetting next={next} setNext={setNext} />
@@ -165,6 +193,7 @@ function Intro({
             setTimer={setTimer}
             hint={`${SERIES_MINUTES} minutes is about 45 seconds a series.`}
           />
+          <AntiCheatSetting settings={integrity} setSettings={setIntegrity} />
           <StartRow onStart={onStart} disabled={timer.on && minutes === null} minutes={minutes} />
         </div>
         <div className="lg:col-span-5">

@@ -27,11 +27,13 @@ export function Matrix({
   filled,
   className = "",
   label,
+  protectedCanvas = false,
 }: {
   puzzle: Puzzle;
   filled: number | null;
   className?: string;
   label?: string;
+  protectedCanvas?: boolean;
 }) {
   return (
     <div
@@ -47,9 +49,17 @@ export function Matrix({
             className={`${PICTURE_BOX} ${last ? "border-dashed border-[#e86fa6] bg-primary/15" : "border-foreground/25"}`}
           >
             {!last ? (
-              <PuzzleFigure cell={cell} className="h-full w-full" />
+              <PuzzleFigure
+                cell={cell}
+                className="h-full w-full"
+                protectedCanvas={protectedCanvas}
+              />
             ) : filled !== null ? (
-              <PuzzleFigure cell={puzzle.options[filled]} className="h-full w-full" />
+              <PuzzleFigure
+                cell={puzzle.options[filled]}
+                className="h-full w-full"
+                protectedCanvas={protectedCanvas}
+              />
             ) : (
               <span className="grid h-full w-full place-items-center font-mono text-3xl font-bold text-foreground/40">
                 ?
@@ -69,12 +79,14 @@ export function Choices({
   onChoose,
   reveal = false,
   className = "",
+  protectedCanvas = false,
 }: {
   puzzle: Puzzle;
   chosen: number | null;
   onChoose?: (i: number) => void;
   reveal?: boolean;
   className?: string;
+  protectedCanvas?: boolean;
 }) {
   return (
     <div className={`${PICTURE_GRID} ${className}`}>
@@ -108,7 +120,7 @@ export function Choices({
                 aria-label="Your answer"
               />
             )}
-            <PuzzleFigure cell={cell} className="h-full w-full" />
+            <PuzzleFigure cell={cell} className="h-full w-full" protectedCanvas={protectedCanvas} />
           </>
         );
         const box = `${PICTURE_BOX} ${look}`;

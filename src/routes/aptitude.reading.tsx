@@ -6,6 +6,9 @@ import { BackLink, Facts, StartRow } from "@/components/aptitude/IntroParts";
 import { LABEL, MUTED } from "@/components/aptitude/PuzzleParts";
 import { TimerSetting } from "@/components/aptitude/TimerSetting";
 import { parseMinutes, type TimerChoice } from "@/components/aptitude/timing";
+import { AntiCheatSetting } from "@/components/aptitude/IntegrityGuard";
+import { requestTestFullscreen } from "@/components/aptitude/useIntegrityMonitor";
+import { DEFAULT_INTEGRITY_SETTINGS, type IntegritySettings } from "@/lib/aptitudeIntegrity";
 import {
   makeReadingTest,
   READING_MINUTES,
@@ -57,19 +60,30 @@ const toItems = (passages: Passage[]): ChoiceItem[] =>
 
 function ReadingTest() {
   const [timer, setTimer] = useState<TimerChoice>({ on: false, minutes: String(READING_MINUTES) });
+  const [integrity, setIntegrity] = useState<IntegritySettings>(DEFAULT_INTEGRITY_SETTINGS);
   const [run, setRun] = useState<{
     key: number;
     passages: Passage[];
     items: ChoiceItem[];
     minutes: number | null;
+    integrity: IntegritySettings;
   } | null>(null);
 
   const start = () => {
     const minutes = timer.on ? parseMinutes(timer.minutes) : null;
     if (timer.on && minutes === null) return;
+    if (integrity.enabled && integrity.requireFullscreen) {
+      void requestTestFullscreen();
+    }
     const seed = Math.floor(Math.random() * 2 ** 31);
     const passages = makeReadingTest(seed);
-    setRun({ key: seed, passages, items: toItems(passages), minutes });
+    setRun({
+      key: seed,
+      passages,
+      items: toItems(passages),
+      minutes,
+      integrity: { ...integrity },
+    });
     window.scrollTo({ top: 0 });
   };
 
@@ -78,6 +92,8 @@ function ReadingTest() {
       {run ? (
         <ChoiceTest
           key={run.key}
+          testName="Reading comprehension"
+          integrity={run.integrity}
           items={run.items}
           minutes={run.minutes}
           groups={run.passages.map((p) => p.title)}
@@ -91,7 +107,13 @@ function ReadingTest() {
           }}
         />
       ) : (
-        <Intro timer={timer} setTimer={setTimer} onStart={start} />
+        <Intro
+          timer={timer}
+          setTimer={setTimer}
+          integrity={integrity}
+          setIntegrity={setIntegrity}
+          onStart={start}
+        />
       )}
     </MarketingShell>
   );
@@ -100,10 +122,14 @@ function ReadingTest() {
 function Intro({
   timer,
   setTimer,
+  integrity,
+  setIntegrity,
   onStart,
 }: {
   timer: TimerChoice;
   setTimer: (t: TimerChoice) => void;
+  integrity: IntegritySettings;
+  setIntegrity: (i: IntegritySettings) => void;
   onStart: () => void;
 }) {
   const minutes = timer.on ? parseMinutes(timer.minutes) : null;
@@ -126,7 +152,7 @@ function Intro({
               `${READING_PASSAGES} short texts, ${count} statements`,
               "True, False or Cannot say",
               "Every answer explained",
-              "No sign-in, nothing saved",
+              "Optional anti-cheat mode",
             ]}
           />
           <TimerSetting
@@ -134,6 +160,7 @@ function Intro({
             setTimer={setTimer}
             hint={`${READING_MINUTES} minutes is about a minute a statement.`}
           />
+          <AntiCheatSetting settings={integrity} setSettings={setIntegrity} />
           <StartRow onStart={onStart} disabled={timer.on && minutes === null} minutes={minutes} />
         </div>
         <div className="lg:col-span-5">
