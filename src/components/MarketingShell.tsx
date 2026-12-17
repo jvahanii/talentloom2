@@ -80,8 +80,11 @@ export function MarketingShell({
             <Link to="/pulse" className={`${NAV_LINK} hidden md:inline-block`}>
               Surveys
             </Link>
-            <Link to="/apply" className={`${NAV_LINK} mr-2 hidden md:inline-block`}>
+            <Link to="/apply" className={`${NAV_LINK} hidden md:inline-block`}>
               Find a job
+            </Link>
+            <Link to="/practice-test" className={`${NAV_LINK} mr-2 hidden md:inline-block`}>
+              Aptitude
             </Link>
             <HeaderActions />
           </div>

@@ -44,8 +44,6 @@ const LABEL = "font-mono text-xs font-bold uppercase tracking-[0.12em] text-fore
 const MUTED = "text-foreground/70";
 const BTN_PRIMARY =
   "inline-flex items-center gap-2 rounded-[10px] border border-[#e86fa6] bg-primary px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-[#ff8bbb]";
-const BTN_SECONDARY =
-  "inline-flex items-center gap-2 rounded-[10px] border border-foreground/20 bg-card px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-foreground/50";
 const TEXT_LINK =
   "inline-flex items-center gap-1.5 rounded-sm text-sm font-semibold text-foreground underline decoration-foreground/30 underline-offset-4 transition-colors hover:decoration-foreground";
 /** The inside of a section: the page's width and padding. */
@@ -157,9 +155,6 @@ function Hero(org: Org) {
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
             <StartButton {...org} />
-            <Link to="/practice-test" className={BTN_SECONDARY}>
-              Practise for the Mensa test
-            </Link>
             <Link to="/docs" className={TEXT_LINK}>
               Read the user guide
             </Link>
