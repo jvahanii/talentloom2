@@ -308,6 +308,8 @@ const clock = (ms: number) => {
 function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
   const [index, setIndex] = useState(0);
   const [confirming, setConfirming] = useState(false);
+  /** Puzzles whose answer was shown and then hidden again. */
+  const [hidden, setHidden] = useState<Set<number>>(() => new Set());
   const advance = useRef<number | undefined>(undefined);
   const now = useNow(run.deadline !== null);
   const left = run.deadline === null ? null : run.deadline - now;
@@ -350,19 +352,27 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
       answers[index] = option;
       setRun({ ...run, answers });
       window.clearTimeout(advance.current);
-      // With the answer shown, stay to read the explanation.
-      if (index < TEST_LENGTH - 1 && !run.shown[index])
+      // With the answer on screen, stay to read the explanation.
+      if (index < TEST_LENGTH - 1 && !(run.shown[index] && !hidden.has(index)))
         advance.current = window.setTimeout(() => setIndex(index + 1), 250);
     },
-    [run, setRun, index],
+    [run, setRun, index, hidden],
   );
 
-  const revealed = run.shown[index];
-  const showAnswer = () => {
+  /* Showing an answer marks the puzzle as looked at for good (run.shown);
+     hiding it again only takes it off the screen. */
+  const revealed = run.shown[index] && !hidden.has(index);
+  const toggleAnswer = () => {
     window.clearTimeout(advance.current);
-    const shown = [...run.shown];
-    shown[index] = true;
-    setRun({ ...run, shown });
+    const rest = new Set(hidden);
+    if (revealed) rest.add(index);
+    else rest.delete(index);
+    setHidden(rest);
+    if (!run.shown[index]) {
+      const shown = [...run.shown];
+      shown[index] = true;
+      setRun({ ...run, shown });
+    }
   };
 
   useEffect(() => {
@@ -434,11 +444,11 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
             <button
               type="button"
               className={BTN_NAV}
-              onClick={showAnswer}
-              disabled={revealed}
+              onClick={toggleAnswer}
+              aria-pressed={revealed}
               aria-describedby="show-answer-note"
             >
-              {revealed ? "Answer shown" : "Show answer"}
+              {revealed ? "Hide answer" : "Show answer"}
             </button>
             {index < TEST_LENGTH - 1 ? (
               <button type="button" className={BTN_NAV} onClick={() => go(index + 1)}>
