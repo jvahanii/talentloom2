@@ -41,6 +41,9 @@ import { Route as ApplyOrgIdRouteImport } from './routes/apply.$orgId'
 import { Route as AptitudeIndexRouteImport } from './routes/aptitude.index'
 import { Route as AptitudeMatrigmaRouteImport } from './routes/aptitude.matrigma'
 import { Route as AptitudeMensaRouteImport } from './routes/aptitude.mensa'
+import { Route as AptitudeNumberSeriesRouteImport } from './routes/aptitude.number-series'
+import { Route as AptitudePersonalityRouteImport } from './routes/aptitude.personality'
+import { Route as AptitudeReadingRouteImport } from './routes/aptitude.reading'
 import { Route as CandidateApplicationsRouteImport } from './routes/candidate.applications'
 import { Route as CandidateAuthRouteImport } from './routes/candidate.auth'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
@@ -215,6 +218,21 @@ const AptitudeMensaRoute = AptitudeMensaRouteImport.update({
   path: '/aptitude/mensa',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AptitudeNumberSeriesRoute = AptitudeNumberSeriesRouteImport.update({
+  id: '/aptitude/number-series',
+  path: '/aptitude/number-series',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AptitudePersonalityRoute = AptitudePersonalityRouteImport.update({
+  id: '/aptitude/personality',
+  path: '/aptitude/personality',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AptitudeReadingRoute = AptitudeReadingRouteImport.update({
+  id: '/aptitude/reading',
+  path: '/aptitude/reading',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CandidateApplicationsRoute = CandidateApplicationsRouteImport.update({
   id: '/candidate/applications',
   path: '/candidate/applications',
@@ -294,6 +312,9 @@ export interface FileRoutesByFullPath {
   '/apply/$orgId': typeof ApplyOrgIdRoute
   '/aptitude/matrigma': typeof AptitudeMatrigmaRoute
   '/aptitude/mensa': typeof AptitudeMensaRoute
+  '/aptitude/number-series': typeof AptitudeNumberSeriesRoute
+  '/aptitude/personality': typeof AptitudePersonalityRoute
+  '/aptitude/reading': typeof AptitudeReadingRoute
   '/candidate/applications': typeof CandidateApplicationsRoute
   '/candidate/auth': typeof CandidateAuthRoute
   '/invite/$token': typeof InviteTokenRoute
@@ -335,6 +356,9 @@ export interface FileRoutesByTo {
   '/apply/$orgId': typeof ApplyOrgIdRoute
   '/aptitude/matrigma': typeof AptitudeMatrigmaRoute
   '/aptitude/mensa': typeof AptitudeMensaRoute
+  '/aptitude/number-series': typeof AptitudeNumberSeriesRoute
+  '/aptitude/personality': typeof AptitudePersonalityRoute
+  '/aptitude/reading': typeof AptitudeReadingRoute
   '/candidate/applications': typeof CandidateApplicationsRoute
   '/candidate/auth': typeof CandidateAuthRoute
   '/invite/$token': typeof InviteTokenRoute
@@ -379,6 +403,9 @@ export interface FileRoutesById {
   '/apply/$orgId': typeof ApplyOrgIdRoute
   '/aptitude/matrigma': typeof AptitudeMatrigmaRoute
   '/aptitude/mensa': typeof AptitudeMensaRoute
+  '/aptitude/number-series': typeof AptitudeNumberSeriesRoute
+  '/aptitude/personality': typeof AptitudePersonalityRoute
+  '/aptitude/reading': typeof AptitudeReadingRoute
   '/candidate/applications': typeof CandidateApplicationsRoute
   '/candidate/auth': typeof CandidateAuthRoute
   '/invite/$token': typeof InviteTokenRoute
@@ -423,6 +450,9 @@ export interface FileRouteTypes {
     | '/apply/$orgId'
     | '/aptitude/matrigma'
     | '/aptitude/mensa'
+    | '/aptitude/number-series'
+    | '/aptitude/personality'
+    | '/aptitude/reading'
     | '/candidate/applications'
     | '/candidate/auth'
     | '/invite/$token'
@@ -464,6 +494,9 @@ export interface FileRouteTypes {
     | '/apply/$orgId'
     | '/aptitude/matrigma'
     | '/aptitude/mensa'
+    | '/aptitude/number-series'
+    | '/aptitude/personality'
+    | '/aptitude/reading'
     | '/candidate/applications'
     | '/candidate/auth'
     | '/invite/$token'
@@ -507,6 +540,9 @@ export interface FileRouteTypes {
     | '/apply/$orgId'
     | '/aptitude/matrigma'
     | '/aptitude/mensa'
+    | '/aptitude/number-series'
+    | '/aptitude/personality'
+    | '/aptitude/reading'
     | '/candidate/applications'
     | '/candidate/auth'
     | '/invite/$token'
@@ -534,6 +570,9 @@ export interface RootRouteChildren {
   ApiImportJobAdsRoute: typeof ApiImportJobAdsRoute
   AptitudeMatrigmaRoute: typeof AptitudeMatrigmaRoute
   AptitudeMensaRoute: typeof AptitudeMensaRoute
+  AptitudeNumberSeriesRoute: typeof AptitudeNumberSeriesRoute
+  AptitudePersonalityRoute: typeof AptitudePersonalityRoute
+  AptitudeReadingRoute: typeof AptitudeReadingRoute
   CandidateApplicationsRoute: typeof CandidateApplicationsRoute
   CandidateAuthRoute: typeof CandidateAuthRoute
   InviteTokenRoute: typeof InviteTokenRoute
@@ -767,6 +806,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AptitudeMensaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/aptitude/number-series': {
+      id: '/aptitude/number-series'
+      path: '/aptitude/number-series'
+      fullPath: '/aptitude/number-series'
+      preLoaderRoute: typeof AptitudeNumberSeriesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/aptitude/personality': {
+      id: '/aptitude/personality'
+      path: '/aptitude/personality'
+      fullPath: '/aptitude/personality'
+      preLoaderRoute: typeof AptitudePersonalityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/aptitude/reading': {
+      id: '/aptitude/reading'
+      path: '/aptitude/reading'
+      fullPath: '/aptitude/reading'
+      preLoaderRoute: typeof AptitudeReadingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/candidate/applications': {
       id: '/candidate/applications'
       path: '/candidate/applications'
@@ -912,6 +972,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiImportJobAdsRoute: ApiImportJobAdsRoute,
   AptitudeMatrigmaRoute: AptitudeMatrigmaRoute,
   AptitudeMensaRoute: AptitudeMensaRoute,
+  AptitudeNumberSeriesRoute: AptitudeNumberSeriesRoute,
+  AptitudePersonalityRoute: AptitudePersonalityRoute,
+  AptitudeReadingRoute: AptitudeReadingRoute,
   CandidateApplicationsRoute: CandidateApplicationsRoute,
   CandidateAuthRoute: CandidateAuthRoute,
   InviteTokenRoute: InviteTokenRoute,

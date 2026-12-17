@@ -4,7 +4,7 @@ import { MarketingShell } from "@/components/MarketingShell";
 
 const TITLE = "Aptitude tests — Talentloom";
 const DESCRIPTION =
-  "Free practice for aptitude tests used in admissions and hiring, such as Mensa's admission test. No sign-in, a new test every time.";
+  "Free practice for aptitude tests used in admissions and hiring: picture puzzles, number series, reading comprehension and personality questionnaires. No sign-in.";
 
 export const Route = createFileRoute("/aptitude/")({
   head: () => ({
@@ -29,7 +29,12 @@ type Test = {
   text?: string;
   facts?: string[];
   /** The test's page, once it is ready. */
-  to?: "/aptitude/mensa" | "/aptitude/matrigma";
+  to?:
+    | "/aptitude/mensa"
+    | "/aptitude/matrigma"
+    | "/aptitude/number-series"
+    | "/aptitude/reading"
+    | "/aptitude/personality";
 };
 
 /** The tests, ready ones first. A test without `to` shows as coming soon. */
@@ -45,6 +50,24 @@ const TESTS: Test[] = [
     text: "Picture matrix puzzles like those in Matrigma, a reasoning test employers use when hiring. The puzzles adapt: right answers make the next one harder.",
     facts: ["15 puzzles", "Adapts to you", "Real time limits if you want them"],
     to: "/aptitude/matrigma",
+  },
+  {
+    name: "Number series",
+    text: "Find the next number in a series. Number series are a common part of numerical reasoning in aptitude tests.",
+    facts: ["20 series", "Easy to hard", "Every answer explained"],
+    to: "/aptitude/number-series",
+  },
+  {
+    name: "Reading comprehension",
+    text: "Read short texts and decide whether each statement is true, false, or something the text can't tell.",
+    facts: ["4 texts", "16 statements", "Every answer explained"],
+    to: "/aptitude/reading",
+  },
+  {
+    name: "Personality",
+    text: "Get to know the personality questionnaires employers use: say how well statements describe you and see your profile on five traits.",
+    facts: ["30 statements", "About 5 minutes", "No right answers"],
+    to: "/aptitude/personality",
   },
   {
     name: "Kiemurajono",
