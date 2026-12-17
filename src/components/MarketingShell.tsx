@@ -1,8 +1,9 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { LogOut } from "lucide-react";
 import { clerkSignOut } from "@/lib/clerk";
 import { useSession } from "@/lib/auth";
+import { PENDING_INVITE_KEY } from "@/routes/invite.$token";
 import loomLogo from "@/assets/kawaii-loom-logo.png";
 
 const NAV_LINK =
@@ -11,6 +12,19 @@ const NAV_LINK =
 function HeaderActions() {
   const { user, loading } = useSession();
   const navigate = useNavigate();
+  const signedIn = !loading && Boolean(user);
+  // Signed in with an invite link still unused in this tab (e.g. sign-in ended on a
+  // public page): carry on to the invite, which joins the organisation.
+  useEffect(() => {
+    if (!signedIn) return;
+    let token: string | null = null;
+    try {
+      token = window.sessionStorage.getItem(PENDING_INVITE_KEY);
+    } catch {
+      /* ignore */
+    }
+    if (token) navigate({ to: "/invite/$token", params: { token }, replace: true });
+  }, [signedIn, navigate]);
   if (loading || !user) {
     return (
       <Link

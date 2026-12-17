@@ -51,7 +51,13 @@ function AuthPage() {
   const [mode, setMode] = useState<"signin" | "signup">(
     searchMode === "signup" ? "signup" : "signin",
   );
-  const [invited, setInvited] = useState(false);
+  // Token of an invite link opened before signing in, if any.
+  const [inviteToken, setInviteToken] = useState<string | null>(null);
+  const invited = Boolean(inviteToken);
+  // Where Clerk goes after signing in or up. Set for sign-up too: someone new who
+  // picks Google on the sign-in form becomes a sign-up, and without its own
+  // fallback Clerk sends them to the home page, leaving the invite unused.
+  const afterAuth = inviteToken ? `/invite/${inviteToken}` : "/pipeline";
 
   useEffect(() => {
     if (searchMode !== "signup") return;
@@ -67,7 +73,7 @@ function AuthPage() {
 
   useEffect(() => {
     try {
-      setInvited(Boolean(window.sessionStorage.getItem(PENDING_INVITE_KEY)));
+      setInviteToken(window.sessionStorage.getItem(PENDING_INVITE_KEY));
     } catch {
       /* ignore */
     }
@@ -137,13 +143,15 @@ function AuthPage() {
                 routing="virtual"
                 withSignUp
                 appearance={clerkAppearance}
-                fallbackRedirectUrl="/pipeline"
+                fallbackRedirectUrl={afterAuth}
+                signUpFallbackRedirectUrl={afterAuth}
               />
             ) : (
               <SignUp
                 routing="virtual"
                 appearance={clerkAppearance}
-                fallbackRedirectUrl="/pipeline"
+                fallbackRedirectUrl={afterAuth}
+                signInFallbackRedirectUrl={afterAuth}
               />
             )}
           </div>

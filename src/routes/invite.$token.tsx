@@ -46,6 +46,12 @@ function InvitePage() {
       try {
         result = await redeemInvite(token);
       } catch (e) {
+        // Forget an unusable invite, so public pages don't keep sending them back here.
+        try {
+          window.sessionStorage.removeItem(PENDING_INVITE_KEY);
+        } catch {
+          /* ignore */
+        }
         if (!cancelled) {
           setMessage(e instanceof Error ? e.message : "This invite is invalid or has expired.");
         }

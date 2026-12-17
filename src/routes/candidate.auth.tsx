@@ -69,12 +69,14 @@ function CandidateAuthPage() {
                 withSignUp
                 appearance={clerkAppearance}
                 fallbackRedirectUrl={afterSignIn}
+                signUpFallbackRedirectUrl={afterSignIn}
               />
             ) : (
               <SignUp
                 routing="virtual"
                 appearance={clerkAppearance}
                 fallbackRedirectUrl={afterSignIn}
+                signInFallbackRedirectUrl={afterSignIn}
               />
             )}
           </div>
