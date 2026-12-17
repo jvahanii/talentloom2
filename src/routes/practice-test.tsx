@@ -14,6 +14,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
+  describeCell,
   LEVEL_NAMES,
   makePuzzle,
   makeRng,
@@ -48,6 +49,8 @@ const BTN_PRIMARY =
   "inline-flex items-center gap-2 rounded-[10px] border border-[#e86fa6] bg-primary px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-[#ff8bbb] disabled:opacity-50";
 const BTN_SECONDARY =
   "inline-flex items-center gap-2 rounded-[10px] border border-foreground/20 bg-card px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:border-foreground/50 disabled:opacity-40 disabled:hover:border-foreground/20";
+/** The buttons under the choices: three must fit in a row in the narrow column. */
+const BTN_NAV = BTN_SECONDARY.replace("px-4", "px-3").replace("gap-2", "gap-1.5");
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 /* The grid and the choices are laid out alike, so at the same width their
    pictures are the same size and sizes can be compared between them. */
@@ -60,6 +63,8 @@ const SMALL_WIDTH = "max-w-[17rem]";
 type Run = {
   puzzles: Puzzle[];
   answers: (number | null)[];
+  /** The puzzles whose answer the visitor looked at during the test. */
+  shown: boolean[];
   startedAt: number;
   /** The test's time limit in minutes, or null when there is no timer. */
   minutes: number | null;
@@ -90,6 +95,7 @@ function PracticeTest() {
     setRun({
       puzzles: makeTest(Math.floor(Math.random() * 2 ** 31)),
       answers: Array(TEST_LENGTH).fill(null),
+      shown: Array(TEST_LENGTH).fill(false),
       startedAt: now,
       minutes,
       deadline: minutes === null ? null : now + minutes * 60_000,
@@ -273,11 +279,7 @@ function Intro({
             <details className="mt-4 text-sm">
               <summary className="cursor-pointer font-semibold">Show the answer</summary>
               <Choices puzzle={example} chosen={null} reveal className={`mt-3 ${SMALL_WIDTH}`} />
-              <ul className={`mt-3 space-y-1 ${MUTED}`}>
-                {example.rules.map((r) => (
-                  <li key={r}>{r}</li>
-                ))}
-              </ul>
+              <Explanation puzzle={example} className="mt-3" />
             </details>
           </div>
         </div>
@@ -348,11 +350,20 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
       answers[index] = option;
       setRun({ ...run, answers });
       window.clearTimeout(advance.current);
-      if (index < TEST_LENGTH - 1)
+      // With the answer shown, stay to read the explanation.
+      if (index < TEST_LENGTH - 1 && !run.shown[index])
         advance.current = window.setTimeout(() => setIndex(index + 1), 250);
     },
     [run, setRun, index],
   );
+
+  const revealed = run.shown[index];
+  const showAnswer = () => {
+    window.clearTimeout(advance.current);
+    const shown = [...run.shown];
+    shown[index] = true;
+    setRun({ ...run, shown });
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -403,36 +414,56 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
       <div className="mt-6 grid gap-8 md:grid-cols-2 md:items-start">
         <Matrix
           puzzle={puzzle}
-          filled={chosen}
+          filled={revealed ? puzzle.answer : chosen}
           className={`mx-auto ${TEST_WIDTH}`}
           label={`Puzzle ${index + 1}: three rows of three pictures, the last picture missing`}
         />
         <div className={`mx-auto w-full ${TEST_WIDTH}`}>
           <p className={`mb-3 text-sm ${MUTED}`}>Which picture completes the grid?</p>
-          <Choices puzzle={puzzle} chosen={chosen} onChoose={choose} />
-          <div className="mt-5 flex items-center justify-between gap-3">
+          <Choices puzzle={puzzle} chosen={chosen} onChoose={choose} reveal={revealed} />
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
-              className={BTN_SECONDARY}
+              className={BTN_NAV}
               onClick={() => go(index - 1)}
               disabled={index === 0}
             >
               <ArrowLeft className="h-4 w-4" aria-hidden />
               Previous
             </button>
+            <button
+              type="button"
+              className={BTN_NAV}
+              onClick={showAnswer}
+              disabled={revealed}
+              aria-describedby="show-answer-note"
+            >
+              {revealed ? "Answer shown" : "Show answer"}
+            </button>
             {index < TEST_LENGTH - 1 ? (
-              <button type="button" className={BTN_SECONDARY} onClick={() => go(index + 1)}>
+              <button type="button" className={BTN_NAV} onClick={() => go(index + 1)}>
                 {chosen === null ? "Skip" : "Next"}
                 <ArrowRight className="h-4 w-4" aria-hidden />
               </button>
             ) : (
-              <button type="button" className={BTN_PRIMARY} onClick={() => setConfirming(true)}>
+              <button
+                type="button"
+                className={`${BTN_PRIMARY} px-3`}
+                onClick={() => setConfirming(true)}
+              >
                 Finish
               </button>
             )}
           </div>
-          <p className={`mt-3 hidden text-xs sm:block ${MUTED}`}>
-            Keys: 1–6 or A–F to choose, ← → to move.
+          {revealed && (
+            <Explanation
+              puzzle={puzzle}
+              className="mt-5 rounded-[12px] border border-emerald-600/40 bg-card px-4 py-3"
+            />
+          )}
+          <p id="show-answer-note" className={`mt-3 text-xs ${MUTED}`}>
+            <span className="hidden sm:inline">Keys: 1–6 or A–F to choose, ← → to move. </span>A
+            puzzle whose answer you look at doesn't count in the score.
           </p>
         </div>
       </div>
@@ -598,6 +629,25 @@ function Choices({
   );
 }
 
+/** Why the answer is right: the rules, and the picture they lead to. */
+function Explanation({ puzzle, className = "" }: { puzzle: Puzzle; className?: string }) {
+  const letter = LETTERS[puzzle.answer];
+  return (
+    <div className={`text-sm leading-relaxed ${className}`}>
+      <p className="font-semibold">Why {letter} is right</p>
+      <ul className={`mt-1 list-disc space-y-1 pl-5 ${MUTED}`}>
+        {puzzle.rules.map((r) => (
+          <li key={r}>{r}</li>
+        ))}
+      </ul>
+      <p className="mt-2">
+        So the missing picture has {describeCell(puzzle.options[puzzle.answer])}. Only {letter} has
+        that; every other choice breaks at least one of the rules.
+      </p>
+    </div>
+  );
+}
+
 /* ---------- After the test ---------- */
 
 function Results({
@@ -610,7 +660,9 @@ function Results({
   onChangeTimer: () => void;
 }) {
   const [onlyMistakes, setOnlyMistakes] = useState(true);
-  const rightAt = run.puzzles.map((p, i) => run.answers[i] === p.answer);
+  // A puzzle whose answer was looked at doesn't count, whatever was chosen.
+  const rightAt = run.puzzles.map((p, i) => !run.shown[i] && run.answers[i] === p.answer);
+  const shownCount = run.shown.filter(Boolean).length;
   const score = rightAt.filter(Boolean).length;
   const finishedAt = run.finishedAt ?? Date.now();
   const used =
@@ -634,6 +686,8 @@ function Results({
         In {clock(used)}
         {run.minutes === null ? " with no timer" : ` of ${run.minutes}:00`}.{" "}
         {run.answers.filter((a) => a === null).length} left unanswered.
+        {shownCount > 0 &&
+          ` You looked at the answer of ${shownCount} ${shownCount === 1 ? "puzzle" : "puzzles"}, which ${shownCount === 1 ? "doesn't" : "don't"} count.`}
       </p>
 
       <dl className="mt-8 grid max-w-2xl grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
@@ -696,19 +750,20 @@ function Results({
                   Puzzle {i + 1}
                   <span className="ml-3 font-sans font-normal text-foreground/60">
                     {LEVEL_NAMES[p.level]} ·{" "}
-                    {rightAt[i] ? "Right" : run.answers[i] === null ? "No answer" : "Wrong"}
+                    {run.shown[i]
+                      ? "Answer shown"
+                      : rightAt[i]
+                        ? "Right"
+                        : run.answers[i] === null
+                          ? "No answer"
+                          : "Wrong"}
                   </span>
                 </p>
                 <Matrix puzzle={p} filled={p.answer} className={`mt-3 ${SMALL_WIDTH}`} />
               </div>
               <div className="md:pt-8">
                 <Choices puzzle={p} chosen={run.answers[i]} reveal className={SMALL_WIDTH} />
-                <p className="mt-4 text-sm font-semibold">The rule</p>
-                <ul className={`mt-1 space-y-1 text-sm leading-relaxed ${MUTED}`}>
-                  {p.rules.map((r) => (
-                    <li key={r}>{r}</li>
-                  ))}
-                </ul>
+                <Explanation puzzle={p} className="mt-4" />
               </div>
             </li>
           ))}

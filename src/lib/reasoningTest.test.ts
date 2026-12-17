@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import { deepStrictEqual, ok, strictEqual } from "node:assert";
-import { cellKey, makeTest, TEST_LENGTH } from "./reasoningTest";
+import { cellKey, describeCell, makeTest, TEST_LENGTH } from "./reasoningTest";
 
 describe("reasoning practice test", () => {
   test("the same seed gives the same test", () => {
@@ -19,6 +19,15 @@ describe("reasoning practice test", () => {
         strictEqual(keys.filter((k) => k === cellKey(p.cells[8])).length, 1);
         strictEqual(keys[p.answer], cellKey(p.cells[8]));
         ok(p.rules.length > 0);
+      }
+    }
+  });
+
+  test("the answer's description fits no other choice", () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      for (const p of makeTest(seed)) {
+        const words = p.options.map(describeCell);
+        strictEqual(new Set(words).size, 6, `seed ${seed}: ${words.join(" | ")}`);
       }
     }
   });

@@ -68,6 +68,45 @@ export const LINE_SEGMENTS: [number, number, number, number][] = [
   [50, 20, 50, 80], // down the middle
 ];
 
+const NUMBER_WORDS = ["one", "two", "three", "four"];
+const DIRECTIONS = [
+  "up",
+  "up and right",
+  "right",
+  "down and right",
+  "down",
+  "down and left",
+  "left",
+  "up and left",
+];
+const CORNERS = ["top right", "bottom right", "bottom left", "top left"];
+const LINE_NAMES = [
+  "the top edge",
+  "the bottom edge",
+  "the left edge",
+  "the right edge",
+  "the diagonal from top left",
+  "the diagonal from top right",
+  "the line across the middle",
+  "the line down the middle",
+];
+
+/** A picture in words, such as "two large black triangles". */
+export function describeCell(c: Cell): string {
+  switch (c.kind) {
+    case "shapes": {
+      const shape = SHAPES[c.shape] + (c.count > 1 ? "s" : "");
+      return `${NUMBER_WORDS[c.count - 1]} ${SIZES[c.size]} ${FILLS[c.fill]} ${shape}`;
+    }
+    case "dial":
+      return `a hand pointing ${DIRECTIONS[c.hand]}, the dot at the ${CORNERS[c.dot]} and a ${RIMS[c.rim]} rim`;
+    case "lines": {
+      const names = LINE_NAMES.filter((_, i) => c.segments & (1 << i));
+      return names.length === 1 ? `only ${names[0]}` : list(names);
+    }
+  }
+}
+
 export function cellKey(c: Cell): string {
   switch (c.kind) {
     case "shapes":
