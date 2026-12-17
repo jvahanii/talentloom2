@@ -88,6 +88,10 @@ function Onboarding() {
   const navigate = useNavigate();
   const [uid, setUid] = useState<string | null>(null);
   const [orgId, setOrgId] = useState<string | null>(null);
+  // Set when they already belong to an organisation (they came through an invite):
+  // then onboarding only asks for their name.
+  const [joinedOrgName, setJoinedOrgName] = useState<string | null>(null);
+  const joined = joinedOrgName !== null;
   const [state, setState] = useState<ProfileState>(EMPTY);
   // The new organisation's name. It names the organisation only, not the person.
   const [orgName, setOrgName] = useState("");
@@ -123,6 +127,7 @@ function Onboarding() {
       }
       setUid(uid);
       let joinedViaInvite = false;
+      let joinedOrgId: string | null = null;
       // Accept a pending workspace invite, if the user arrived via one
       try {
         const token = window.sessionStorage.getItem(PENDING_INVITE_KEY);
@@ -136,6 +141,7 @@ function Onboarding() {
           }
           window.localStorage.setItem("talently:current-org", result.orgId);
           setOrgId(result.orgId);
+          joinedOrgId = result.orgId;
           joinedViaInvite = true;
           toast.success("You joined the organisation");
         }
@@ -153,8 +159,17 @@ function Onboarding() {
           .maybeSingle();
         if (m?.org_id) {
           setOrgId(m.org_id);
+          joinedOrgId = m.org_id;
           joinedViaInvite = true;
         }
+      }
+      if (joinedOrgId) {
+        const { data: org } = await supabase
+          .from("organizations")
+          .select("name")
+          .eq("id", joinedOrgId)
+          .maybeSingle();
+        setJoinedOrgName(org?.name ?? "");
       }
       const { data: p } = await supabase
         .from("profiles")
@@ -179,7 +194,7 @@ function Onboarding() {
           startStep = 2;
           setAskNameInStep2(!(p.full_name ?? "").trim());
         }
-        setStep(startStep);
+        setStep(joinedViaInvite ? 1 : startStep);
       }
       setLoading(false);
     })();
@@ -192,22 +207,22 @@ function Onboarding() {
     await supabase.from("profiles").update(next).eq("id", uid);
   };
 
-  const step1Valid = state.full_name.trim().length > 0 && accountType !== "";
+  const step1Valid = state.full_name.trim().length > 0 && (joined || accountType !== "");
   const step2Valid =
     orgName.trim().length > 0 && (!askNameInStep2 || state.full_name.trim().length > 0);
 
   const goNext = async () => {
     if (step === 1 && !step1Valid) return;
     if (step === 2 && !step2Valid) return;
-    if (step === 1 && accountType === "candidate") {
-      // Candidates don't need a hiring workspace — send them to their portal.
-      navigate({ to: "/candidate/applications" });
-      return;
-    }
     // Someone who joined through an invite already has an organisation: they
     // neither name one nor fill it with candidates, so they're done.
     if (step === 1 && orgId) {
       await complete({ seedSamples: false });
+      return;
+    }
+    if (step === 1 && accountType === "candidate") {
+      // Candidates don't need a hiring workspace — send them to their portal.
+      navigate({ to: "/candidate/applications" });
       return;
     }
     const next = step + 1;
@@ -295,10 +310,17 @@ function Onboarding() {
       </header>
 
       <main className="mx-auto max-w-3xl px-4 pb-16 sm:px-6">
-        <Progress step={step} />
+        {!joined && <Progress step={step} />}
 
         <div className="glass-strong mt-6 rounded-3xl p-6 sm:p-8">
-          {step === 1 && (
+          {joined && (
+            <JoinStep
+              orgName={joinedOrgName}
+              state={state}
+              onChange={(patch) => setState({ ...state, ...patch })}
+            />
+          )}
+          {step === 1 && !joined && (
             <Step1
               state={state}
               accountType={accountType}
@@ -334,7 +356,7 @@ function Onboarding() {
               <button
                 onClick={goBack}
                 disabled={step === 1}
-                className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground disabled:opacity-40"
+                className={`${joined ? "invisible " : ""}inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground disabled:opacity-40`}
               >
                 <ArrowLeft className="h-4 w-4" /> Back
               </button>
@@ -344,7 +366,8 @@ function Onboarding() {
                   disabled={(step === 1 && !step1Valid) || (step === 2 && !step2Valid)}
                   className="btn-teal inline-flex items-center gap-1.5 rounded-xl px-5 py-2 text-sm font-semibold disabled:opacity-50"
                 >
-                  Continue <ArrowRight className="h-4 w-4" />
+                  {joined ? `Open ${joinedOrgName || "your organisation"}` : "Continue"}{" "}
+                  <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
             </div>
@@ -421,6 +444,39 @@ function Field({
 
 const inputCls =
   "w-full rounded-xl border border-input bg-white/70 dark:bg-white/5 px-3 py-2 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/30";
+
+/** Onboarding for someone who joined through an invite: only their name. */
+function JoinStep({
+  orgName,
+  state,
+  onChange,
+}: {
+  orgName: string;
+  state: ProfileState;
+  onChange: (patch: Partial<ProfileState>) => void;
+}) {
+  return (
+    <div>
+      <h1 className="font-display text-2xl font-bold sm:text-3xl">
+        Welcome to {orgName || "your organisation"}
+      </h1>
+      <p className="mt-1 text-sm text-muted-foreground">
+        You've joined. Check your name: it's how your colleagues will see you.
+      </p>
+      <div className="mt-6 space-y-4">
+        <Field label="Full name" required>
+          <input
+            className={inputCls}
+            value={state.full_name}
+            onChange={(e) => onChange({ full_name: e.target.value })}
+            placeholder="Alex Rivera"
+            autoFocus
+          />
+        </Field>
+      </div>
+    </div>
+  );
+}
 
 function Step1({
   state,

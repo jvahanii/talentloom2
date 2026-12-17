@@ -55,12 +55,13 @@ function InvitePage() {
         return;
       }
       let result: InviteResult;
+      let onboarded = true;
       try {
         if (!(await waitForBackendToken()))
           throw new Error("Could not confirm your sign-in. Reload the page to try again.");
         if (cancelled) return;
         // Creates the profile of a new account, which the invite is used as.
-        await ensureMyProfile();
+        onboarded = (await ensureMyProfile()).onboardingCompleted;
         if (cancelled) return;
         result = await redeemInvite(token);
       } catch (e) {
@@ -90,8 +91,8 @@ function InvitePage() {
         );
         return;
       }
-      // Members skip onboarding: the app opens on the organisation they joined.
-      navigate({ to: "/pipeline", replace: true });
+      // Someone new only confirms their name; others go straight to the organisation.
+      navigate({ to: onboarded ? "/pipeline" : "/onboarding", replace: true });
     })();
     return () => {
       cancelled = true;
