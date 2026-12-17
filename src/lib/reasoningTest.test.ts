@@ -37,6 +37,17 @@ describe("reasoning practice test", () => {
     deepStrictEqual(levels, [...levels].sort());
   });
 
+  test("the test ends with expert puzzles, each with a rule beyond the plain row rules", () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const expert = makeTest(seed).filter((p) => p.level === 5);
+      strictEqual(expert.length, 12);
+      for (const p of expert) {
+        const text = p.rules.join(" ");
+        ok(/column|together|turned a quarter turn/.test(text), `seed ${seed}: ${text}`);
+      }
+    }
+  });
+
   test("the answer is not always in the same place", () => {
     const places = new Set(makeTest(3).map((p) => p.answer));
     ok(places.size >= 4);

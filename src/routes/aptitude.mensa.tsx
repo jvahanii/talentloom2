@@ -1,8 +1,20 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Clock3, RotateCcw, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Clock3, RotateCcw } from "lucide-react";
 import { MarketingShell } from "@/components/MarketingShell";
-import { PuzzleFigure } from "@/components/aptitude/PuzzleFigure";
+import {
+  BTN_NAV,
+  BTN_PRIMARY,
+  BTN_SECONDARY,
+  Choices,
+  Explanation,
+  LABEL,
+  Matrix,
+  MUTED,
+  SMALL_WIDTH,
+  TEST_WIDTH,
+} from "@/components/aptitude/PuzzleParts";
+import { clock, LETTERS, useNow } from "@/components/aptitude/timing";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,8 +26,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-  describeCell,
   LEVEL_NAMES,
+  LEVELS,
   makePuzzle,
   makeRng,
   makeTest,
@@ -42,23 +54,6 @@ export const Route = createFileRoute("/aptitude/mensa")({
   }),
   component: PracticeTest,
 });
-
-const LABEL = "font-mono text-xs font-bold uppercase tracking-[0.12em] text-foreground/60";
-const MUTED = "text-foreground/70";
-const BTN_PRIMARY =
-  "inline-flex items-center gap-2 rounded-[10px] border border-[#e86fa6] bg-primary px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-[#ff8bbb] disabled:opacity-50";
-const BTN_SECONDARY =
-  "inline-flex items-center gap-2 rounded-[10px] border border-foreground/20 bg-card px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:border-foreground/50 disabled:opacity-40 disabled:hover:border-foreground/20";
-/** The buttons under the choices: three must fit in a row in the narrow column. */
-const BTN_NAV = BTN_SECONDARY.replace("px-4", "px-3").replace("gap-2", "gap-1.5");
-const LETTERS = ["A", "B", "C", "D", "E", "F"];
-/* The grid and the choices are laid out alike, so at the same width their
-   pictures are the same size and sizes can be compared between them. */
-const PICTURE_GRID = "grid w-full grid-cols-3 gap-2.5 sm:gap-3";
-const PICTURE_BOX = "relative aspect-square rounded-[10px] border bg-card p-[12%]";
-/** The width of a grid or a set of choices in the test, the example and the review. */
-const TEST_WIDTH = "max-w-[22rem]";
-const SMALL_WIDTH = "max-w-[17rem]";
 
 type Run = {
   puzzles: Puzzle[];
@@ -216,7 +211,8 @@ function Intro({
           <p className={`mt-5 text-lg leading-relaxed ${MUTED}`}>
             Mensa's admission test in Finland is a test of reasoning with pictures. Practise the
             same kind of puzzle here: each one is a grid of nine pictures with the last one missing.
-            Find the rule along the rows and pick the picture that completes it.
+            Find the rules along the rows and down the columns and pick the picture that completes
+            it.
           </p>
           <ul className="mt-6 grid gap-2 text-[0.95rem] sm:grid-cols-2">
             {[
@@ -272,7 +268,10 @@ function Intro({
           <ol
             className={`mt-3 list-decimal space-y-2 pl-5 text-[0.95rem] leading-relaxed ${MUTED}`}
           >
-            <li>Read along the rows. Each row follows the same rules.</li>
+            <li>
+              Read along the rows. Each row follows the same rules. In the hardest puzzles, read
+              down the columns too: some rules go that way.
+            </li>
             <li>
               Look at one thing at a time: the shape, how many, the fill, the size, which way
               something turns, which lines are added or taken away.
@@ -296,21 +295,6 @@ function Intro({
 }
 
 /* ---------- The test ---------- */
-
-function useNow(running: boolean) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!running) return;
-    const id = window.setInterval(() => setNow(Date.now()), 500);
-    return () => window.clearInterval(id);
-  }, [running]);
-  return now;
-}
-
-const clock = (ms: number) => {
-  const s = Math.max(0, Math.ceil(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-};
 
 function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
   const [index, setIndex] = useState(0);
@@ -532,139 +516,6 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
   );
 }
 
-/* ---------- Pictures ---------- */
-
-/** The grid of nine; the missing picture shows the chosen answer, or a question mark. */
-function Matrix({
-  puzzle,
-  filled,
-  className = "",
-  label,
-}: {
-  puzzle: Puzzle;
-  filled: number | null;
-  className?: string;
-  label?: string;
-}) {
-  return (
-    <div
-      role="img"
-      aria-label={label ?? "Three rows of three pictures, the last picture missing"}
-      className={`${PICTURE_GRID} ${className}`}
-    >
-      {puzzle.cells.map((cell, i) => {
-        const last = i === 8;
-        return (
-          <div
-            key={i}
-            className={`${PICTURE_BOX} ${last ? "border-dashed border-[#e86fa6] bg-primary/15" : "border-foreground/25"}`}
-          >
-            {!last ? (
-              <PuzzleFigure cell={cell} className="h-full w-full" />
-            ) : filled !== null ? (
-              <PuzzleFigure cell={puzzle.options[filled]} className="h-full w-full" />
-            ) : (
-              <span className="grid h-full w-full place-items-center font-mono text-3xl font-bold text-foreground/40">
-                ?
-              </span>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-/** The six choices. With `reveal`, marks the right one (and a wrong pick). */
-function Choices({
-  puzzle,
-  chosen,
-  onChoose,
-  reveal = false,
-  className = "",
-}: {
-  puzzle: Puzzle;
-  chosen: number | null;
-  onChoose?: (i: number) => void;
-  reveal?: boolean;
-  className?: string;
-}) {
-  return (
-    <div className={`${PICTURE_GRID} ${className}`}>
-      {puzzle.options.map((cell, i) => {
-        const right = reveal && i === puzzle.answer;
-        const wrongPick = reveal && i === chosen && chosen !== puzzle.answer;
-        const picked = !reveal && i === chosen;
-        const look = right
-          ? "border-emerald-600 ring-2 ring-emerald-600/40"
-          : wrongPick
-            ? "border-[#c2185b] ring-2 ring-[#e86fa6]/50"
-            : picked
-              ? "border-[#e86fa6] bg-primary/20 ring-2 ring-[#e86fa6]"
-              : "border-border";
-        const body = (
-          <>
-            <span className="absolute top-1.5 left-2 font-mono text-xs font-bold text-foreground/55">
-              {LETTERS[i]}
-            </span>
-            {right && (
-              <Check
-                className="absolute top-1.5 right-1.5 h-4 w-4 text-emerald-600"
-                strokeWidth={3}
-                aria-label="Right answer"
-              />
-            )}
-            {wrongPick && (
-              <X
-                className="absolute top-1.5 right-1.5 h-4 w-4 text-[#c2185b]"
-                strokeWidth={3}
-                aria-label="Your answer"
-              />
-            )}
-            <PuzzleFigure cell={cell} className="h-full w-full" />
-          </>
-        );
-        const box = `${PICTURE_BOX} ${look}`;
-        return onChoose ? (
-          <button
-            key={i}
-            type="button"
-            onClick={() => onChoose(i)}
-            aria-pressed={picked}
-            aria-label={`Choice ${LETTERS[i]}`}
-            className={`${box} transition-colors hover:border-foreground/50`}
-          >
-            {body}
-          </button>
-        ) : (
-          <div key={i} className={box}>
-            {body}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-/** Why the answer is right: the rules, and the picture they lead to. */
-function Explanation({ puzzle, className = "" }: { puzzle: Puzzle; className?: string }) {
-  const letter = LETTERS[puzzle.answer];
-  return (
-    <div className={`text-sm leading-relaxed ${className}`}>
-      <p className="font-semibold">Why {letter} is right</p>
-      <ul className={`mt-1 list-disc space-y-1 pl-5 ${MUTED}`}>
-        {puzzle.rules.map((r) => (
-          <li key={r}>{r}</li>
-        ))}
-      </ul>
-      <p className="mt-2">
-        So the missing picture has {describeCell(puzzle.options[puzzle.answer])}. Only {letter} has
-        that; every other choice breaks at least one of the rules.
-      </p>
-    </div>
-  );
-}
-
 /* ---------- After the test ---------- */
 
 function Results({
@@ -685,7 +536,7 @@ function Results({
   const used =
     (run.deadline === null ? finishedAt : Math.min(finishedAt, run.deadline)) - run.startedAt;
   const outOfTime = run.deadline !== null && finishedAt >= run.deadline;
-  const levels = ([1, 2, 3, 4] as Level[]).map((level) => {
+  const levels = LEVELS.map((level) => {
     const items = run.puzzles.map((p, i) => ({ p, i })).filter(({ p }) => p.level === level);
     return { level, total: items.length, right: items.filter(({ i }) => rightAt[i]).length };
   });
@@ -707,7 +558,7 @@ function Results({
           ` You looked at the answer of ${shownCount} ${shownCount === 1 ? "puzzle" : "puzzles"}, which ${shownCount === 1 ? "doesn't" : "don't"} count.`}
       </p>
 
-      <dl className="mt-8 grid max-w-2xl grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
+      <dl className="mt-8 grid max-w-2xl grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-5">
         {levels.map(({ level, total, right }) => (
           <div key={level} className="border-t-2 border-foreground pt-3">
             <dt className="text-sm text-foreground/65">{LEVEL_NAMES[level]}</dt>

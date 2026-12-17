@@ -118,12 +118,14 @@ export function cellKey(c: Cell): string {
   }
 }
 
-export type Level = 1 | 2 | 3 | 4;
+export type Level = 1 | 2 | 3 | 4 | 5;
+export const LEVELS: Level[] = [1, 2, 3, 4, 5];
 export const LEVEL_NAMES: Record<Level, string> = {
   1: "Warm-up",
   2: "Basic",
   3: "Hard",
-  4: "Hardest",
+  4: "Harder",
+  5: "Expert",
 };
 
 export type Puzzle = {
@@ -181,6 +183,99 @@ function steps(rng: Rng, n: number, step: number, cyclic: boolean, text: string)
     }),
     text,
   };
+}
+
+/** Each column keeps one value; the columns differ. */
+function perColumn(rng: Rng, n: number, text: string): Grid {
+  const vals = shuffle(rng, range(n)).slice(0, 3);
+  return { values: at((_, c) => vals[c]), text };
+}
+
+/** Like `steps`, but down the columns: the value moves by `step` from row to row. */
+function columnSteps(rng: Rng, n: number, step: number, cyclic: boolean, text: string): Grid {
+  const g = steps(rng, n, step, cyclic, text);
+  return { values: at((r, c) => g.values[c * 3 + r]), text };
+}
+
+/** The number of shapes: the third picture in a row has as many as the first two together. */
+function countSum(rng: Rng): Grid {
+  // Stored as 0–3 for one to four shapes. The rows add up to two, three and
+  // four in some order, so the last picture can't be told from the others.
+  const bySum = [
+    [[1, 1]],
+    [
+      [1, 2],
+      [2, 1],
+    ],
+    [
+      [1, 3],
+      [3, 1],
+      [2, 2],
+    ],
+  ];
+  const rows = shuffle(rng, bySum).map((pairs) => pick(rng, pairs));
+  return {
+    values: at((r, c) => (c < 2 ? rows[r][c] : rows[r][0] + rows[r][1]) - 1),
+    text: "The third picture in a row has as many shapes as the first two together.",
+  };
+}
+
+/**
+ * What the missing value could be, by every simple rule a solver might see in
+ * the eight pictures shown: along the rows or down the columns, the same value,
+ * the same three values in a new order, a steady step, or (for counts) a sum or
+ * a difference. A fair puzzle gives one answer only.
+ */
+function predictions(
+  values: number[],
+  o: { n: number; ordered: boolean; cyclic: boolean; arithmetic: boolean },
+): Set<number> {
+  const out = new Set<number>();
+  const add = (v: number) => {
+    if (o.cyclic) out.add(((v % o.n) + o.n) % o.n);
+    else if (v >= 0 && v < o.n) out.add(v);
+  };
+  for (const across of [true, false]) {
+    // Line i, place j: a row when `across`, else a column.
+    const L = (i: number, j: number) => (across ? values[i * 3 + j] : values[j * 3 + i]);
+    const [a, b] = [L(2, 0), L(2, 1)];
+    if ([0, 1].every((i) => L(i, 0) === L(i, 1) && L(i, 1) === L(i, 2)) && a === b) add(a);
+
+    const s0 = [L(0, 0), L(0, 1), L(0, 2)];
+    const s1 = [L(1, 0), L(1, 1), L(1, 2)];
+    if (
+      new Set(s0).size === 3 &&
+      s1.every((v) => s0.includes(v)) &&
+      new Set(s1).size === 3 &&
+      a !== b &&
+      s0.includes(a) &&
+      s0.includes(b)
+    )
+      add(s0.find((v) => v !== a && v !== b)!);
+
+    if (o.ordered) {
+      const d = (x: number, y: number) => (o.cyclic ? (((y - x) % o.n) + o.n) % o.n : y - x);
+      if ([0, 1].every((i) => d(L(i, 0), L(i, 1)) === d(L(i, 1), L(i, 2)))) add(b + d(a, b));
+    }
+    if (o.arithmetic) {
+      // Values are stored from 0 for one.
+      const fits = (f: (x: number, y: number) => number) =>
+        [0, 1].every((i) => f(L(i, 0) + 1, L(i, 1) + 1) === L(i, 2) + 1);
+      for (const f of [
+        (x: number, y: number) => x + y,
+        (x: number, y: number) => x - y,
+        (x: number, y: number) => y - x,
+      ])
+        if (fits(f)) add(f(a + 1, b + 1) - 1);
+    }
+  }
+  return out;
+}
+
+/** True when the grid's own rule, and no other simple rule, gives its last value. */
+function fair(g: Grid, o: { n: number; ordered: boolean; cyclic: boolean; arithmetic: boolean }) {
+  const p = predictions(g.values, o);
+  return p.size === 1 && p.has(g.values[8]);
 }
 
 const list = (words: string[]) => `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
@@ -257,6 +352,133 @@ function shapesGrid(rng: Rng, attr: ShapesAttr, vary: boolean): Grid {
   }
 }
 
+/**
+ * Expert puzzles: every attribute changes, and at least one follows a rule
+ * down the columns or a sum, not the plain row rules of the easier levels.
+ */
+function expertShapesGrid(rng: Rng, attr: ShapesAttr): { grid: Grid; byRow: boolean } {
+  const r = rng();
+  const step = pick(rng, [1, -1]);
+  switch (attr) {
+    case "shape":
+      return r < 0.5
+        ? { grid: shapesGrid(rng, "shape", true), byRow: true }
+        : {
+            grid: perColumn(
+              rng,
+              SHAPES.length,
+              "The shape stays the same down each column and changes from column to column.",
+            ),
+            byRow: false,
+          };
+    case "count":
+      if (r < 0.5) return { grid: countSum(rng), byRow: false };
+      if (r < 0.75)
+        return {
+          grid: columnSteps(
+            rng,
+            COUNTS,
+            step,
+            false,
+            `Down each column, the number of shapes goes ${step > 0 ? "up" : "down"} by one from row to row.`,
+          ),
+          byRow: false,
+        };
+      return {
+        grid: threeOfEach(
+          rng,
+          COUNTS,
+          (v) => `Each row has ${list(v.map((i) => String(i + 1)))} shapes.`,
+        ),
+        byRow: true,
+      };
+    case "fill":
+      if (r < 0.35)
+        return {
+          grid: columnSteps(
+            rng,
+            3,
+            step,
+            false,
+            `Down each column, the fill gets ${step > 0 ? "darker" : "lighter"} from row to row: ${step > 0 ? "white, grey, black" : "black, grey, white"}.`,
+          ),
+          byRow: false,
+        };
+      if (r < 0.65)
+        return {
+          grid: perColumn(
+            rng,
+            FILLS.length,
+            "The fill stays the same down each column and changes from column to column.",
+          ),
+          byRow: false,
+        };
+      return {
+        grid: threeOfEach(
+          rng,
+          FILLS.length,
+          (v) => `Each row has ${list(v.map((i) => FILLS[i]))} shapes.`,
+        ),
+        byRow: true,
+      };
+    case "size":
+      return r < 0.5
+        ? {
+            grid: columnSteps(
+              rng,
+              SIZES.length,
+              step,
+              false,
+              `Down each column, the shapes get ${step > 0 ? "bigger" : "smaller"} from row to row.`,
+            ),
+            byRow: false,
+          }
+        : {
+            grid: threeOfEach(
+              rng,
+              SIZES.length,
+              () => "Each row has small, medium and large shapes.",
+            ),
+            byRow: true,
+          };
+  }
+}
+
+function shapesFairness(attr: ShapesAttr, g: Grid) {
+  switch (attr) {
+    case "shape":
+      return { n: SHAPES.length, ordered: false, cyclic: false, arithmetic: false };
+    case "count":
+      return { n: COUNTS, ordered: true, cyclic: false, arithmetic: true };
+    case "fill": {
+      // White, grey and black have an order; striped has none.
+      const ordered = g.values.every((v) => v < 3);
+      return { n: ordered ? 3 : FILLS.length, ordered, cyclic: false, arithmetic: false };
+    }
+    case "size":
+      return { n: SIZES.length, ordered: true, cyclic: false, arithmetic: false };
+  }
+}
+
+function shapesGrids(rng: Rng, level: Level, varying: Set<ShapesAttr>) {
+  if (level < 5)
+    return Object.fromEntries(
+      SHAPES_ATTRS.map((a) => [a, shapesGrid(rng, a, varying.has(a))]),
+    ) as Record<ShapesAttr, Grid>;
+  for (;;) {
+    let tricky = false;
+    const grids = Object.fromEntries(
+      SHAPES_ATTRS.map((a) => {
+        const { grid, byRow } = expertShapesGrid(rng, a);
+        if (!byRow) tricky = true;
+        return [a, grid];
+      }),
+    ) as Record<ShapesAttr, Grid>;
+    if (tricky && SHAPES_ATTRS.every((a) => fair(grids[a], shapesFairness(a, grids[a]))))
+      return grids;
+  }
+}
+
 /** Another value for an attribute, close enough to the right one to tempt. */
 function shapesAlternative(rng: Rng, attr: ShapesAttr, right: number, seen: number[]): number {
   if (attr === "count" || attr === "size") {
@@ -275,9 +497,7 @@ function shapesAlternative(rng: Rng, attr: ShapesAttr, right: number, seen: numb
 
 function shapesPuzzle(rng: Rng, level: Level): Puzzle {
   const varying = new Set(shuffle(rng, SHAPES_ATTRS).slice(0, level));
-  const grids = Object.fromEntries(
-    SHAPES_ATTRS.map((a) => [a, shapesGrid(rng, a, varying.has(a))]),
-  ) as Record<ShapesAttr, Grid>;
+  const grids = shapesGrids(rng, level, varying);
 
   const base = (i: number) => ({
     shape: grids.shape.values[i],
@@ -327,7 +547,9 @@ function shapesPuzzle(rng: Rng, level: Level): Puzzle {
     answer: answerIndex,
     rules: [
       ...SHAPES_ATTRS.map((a) => grids[a].text).filter((t): t is string => t !== null),
-      "Everything else stays the same.",
+      ...(SHAPES_ATTRS.some((a) => grids[a].text === null)
+        ? ["Everything else stays the same."]
+        : []),
     ],
   };
 }
@@ -347,7 +569,45 @@ function turnText(step: number) {
   return `${words[deg]} (${deg}°) ${way}`;
 }
 
-function dialPuzzle(rng: Rng, level: Level): Puzzle {
+/** Expert dials: the hand and the dot follow their rules in different directions, one of them down the columns. */
+function expertDialGrids(rng: Rng): { hand: Grid; dot: Grid; rim: Grid } {
+  const cyclicFair = (n: number) => ({ n, ordered: true, cyclic: true, arithmetic: false });
+  for (;;) {
+    const handStep = pick(rng, [1, 2, 3, -1, -2, -3]);
+    const dotStep = pick(rng, [1, -1]);
+    const dotText = (where: string) =>
+      `${where}, the dot moves one corner ${dotStep > 0 ? "clockwise" : "anticlockwise"} at each picture.`;
+    const handByRow = rng() < 0.5;
+    const hand = handByRow
+      ? steps(rng, 8, handStep, true, `The hand turns ${turnText(handStep)} at each picture.`)
+      : columnSteps(
+          rng,
+          8,
+          handStep,
+          true,
+          `Down each column, the hand turns ${turnText(handStep)} from row to row.`,
+        );
+    const dot = handByRow
+      ? columnSteps(rng, 4, dotStep, true, dotText("Down each column"))
+      : steps(rng, 4, dotStep, true, dotText("Along each row"));
+    const rim =
+      rng() < 0.5
+        ? threeOfEach(rng, RIMS.length, () => "Each row has a solid, a dashed and a double rim.")
+        : perColumn(
+            rng,
+            RIMS.length,
+            "The rim stays the same down each column and changes from column to column.",
+          );
+    if (
+      fair(hand, cyclicFair(8)) &&
+      fair(dot, cyclicFair(4)) &&
+      fair(rim, { n: RIMS.length, ordered: false, cyclic: false, arithmetic: false })
+    )
+      return { hand, dot, rim };
+  }
+}
+
+function dialGrids(rng: Rng, level: Level): { hand: Grid; dot: Grid; rim: Grid } {
   const handStep =
     level >= 4
       ? pick(rng, [3, -3])
@@ -387,7 +647,11 @@ function dialPuzzle(rng: Rng, level: Level): Puzzle {
       ? threeOfEach(rng, RIMS.length, () => "Each row has a solid, a dashed and a double rim.")
       : perRow(rng, RIMS.length, "The rim stays the same along a row and changes from row to row.")
     : constant(rng, RIMS.length);
+  return { hand, dot, rim };
+}
 
+function dialPuzzle(rng: Rng, level: Level): Puzzle {
+  const { hand, dot, rim } = level === 5 ? expertDialGrids(rng) : dialGrids(rng, level);
   const cells: DialCell[] = range(9).map((i) => ({
     kind: "dial",
     hand: hand.values[i],
@@ -412,9 +676,12 @@ function dialPuzzle(rng: Rng, level: Level): Puzzle {
     cells,
     options,
     answer: answerIndex,
-    rules: [hand.text, dot.text, rim.text, "Everything else stays the same."].filter(
-      (t): t is string => t !== null,
-    ),
+    rules: [
+      hand.text,
+      dot.text,
+      rim.text,
+      dot.text === null || rim.text === null ? "Everything else stays the same." : null,
+    ].filter((t): t is string => t !== null),
   };
 }
 
@@ -444,7 +711,67 @@ function randomLines(rng: Rng) {
     .reduce((m, b) => m | (1 << b), 0);
 }
 
+/* Where each line goes when the picture turns or flips. */
+const QUARTER_TURN = [3, 2, 0, 1, 5, 4, 7, 6]; // clockwise: top → right, left → top, …
+const MIRROR_SIDEWAYS = [0, 1, 3, 2, 5, 4, 6, 7];
+const MIRROR_UPSIDE_DOWN = [1, 0, 2, 3, 5, 4, 6, 7];
+const mapLines = (map: number[]) => (m: number) =>
+  bits(m).reduce((out, b) => out | (1 << map[b]), 0);
+const turn = mapLines(QUARTER_TURN);
+const TRANSFORMS: ((m: number) => number)[] = [
+  (m) => m,
+  turn,
+  (m) => turn(turn(m)),
+  (m) => turn(turn(turn(m))),
+  mapLines(MIRROR_SIDEWAYS),
+  mapLines(MIRROR_UPSIDE_DOWN),
+];
+/** Ways to make a third picture from the first two that a solver might try. */
+const LINE_RULES: ((a: number, b: number) => number)[] = TRANSFORMS.flatMap((t) => [
+  ...Object.values(OPS).map((op) => (a: number, b: number) => t(op(a, b))),
+  (a: number) => t(a),
+  (_: number, b: number) => t(b),
+]);
+
+/**
+ * Expert line puzzles: the pictures turn. Either each picture is the one
+ * before it turned a quarter turn, or the third is the lines of only one of
+ * the first two, turned a quarter turn. No other rule from LINE_RULES may fit.
+ */
+function expertLinesRows(rng: Rng): { rows: number[][]; rule: string } {
+  const clockwise = rng() < 0.5;
+  const t = clockwise ? turn : (m: number) => turn(turn(turn(m)));
+  const way = clockwise ? "clockwise" : "anticlockwise";
+  const progression = rng() < 0.5;
+  for (;;) {
+    const rows = range(3).map(() => {
+      const a = randomLines(rng);
+      if (progression) return [a, t(a), t(t(a))];
+      const b = randomLines(rng);
+      return [a, b, t(a ^ b)];
+    });
+    if (rows.some(([a, b, c]) => c === 0 || a === b || c === a || c === b)) continue;
+    const ambiguous = LINE_RULES.some(
+      (f) =>
+        f(rows[0][0], rows[0][1]) === rows[0][2] &&
+        f(rows[1][0], rows[1][1]) === rows[1][2] &&
+        f(rows[2][0], rows[2][1]) !== rows[2][2],
+    );
+    if (ambiguous) continue;
+    return {
+      rows,
+      rule: progression
+        ? `Each picture is the one before it turned a quarter turn ${way}.`
+        : `The third picture in a row has the lines that are in only one of the first two, turned a quarter turn ${way}.`,
+    };
+  }
+}
+
 function linesPuzzle(rng: Rng, level: Level): Puzzle {
+  if (level === 5) {
+    const { rows, rule } = expertLinesRows(rng);
+    return linesChoices(rng, level, rows, rule);
+  }
   const op: LineOp =
     level <= 2 ? "or" : level === 3 ? pick(rng, ["and", "aNotB", "xor"] as LineOp[]) : "xor";
   for (;;) {
@@ -464,10 +791,18 @@ function linesPuzzle(rng: Rng, level: Level): Puzzle {
         OPS[o](rows[2][0], rows[2][1]) !== result[2],
     );
     if (ambiguous) continue;
+    return linesChoices(rng, level, rows, OP_TEXT[op]);
+  }
+}
 
-    const answer = result[2];
-    const near = bits(rows[2][0] | rows[2][1]);
-    const flips = shuffle(rng, near.length >= 3 ? near : range(LINE_SEGMENTS.length)).slice(0, 3);
+/** The six choices: the answer with up to three of the lines nearby added or taken away. */
+function linesChoices(rng: Rng, level: Level, rows: number[][], rule: string): Puzzle {
+  const answer = rows[2][2];
+  // With four or more lines to choose from, some three of them leave a picture whatever is taken away.
+  const near = bits(rows[2][0] | rows[2][1] | answer);
+  const pool = near.length >= 4 ? near : range(LINE_SEGMENTS.length);
+  for (;;) {
+    const flips = shuffle(rng, pool).slice(0, 3);
     const choice = (mask: number) =>
       flips.reduce((m, b, i) => (mask & (1 << i) ? m ^ (1 << b) : m), answer) & ALL_LINES;
     if (range(8).some((mask) => choice(mask) === 0)) continue;
@@ -478,7 +813,7 @@ function linesPuzzle(rng: Rng, level: Level): Puzzle {
       cells: rows.flat().map(cell),
       options: options.map(cell),
       answer: answerIndex,
-      rules: [OP_TEXT[op]],
+      rules: [rule],
     };
   }
 }
@@ -506,10 +841,11 @@ export const TEST_MINUTES = 20;
 
 /** How many puzzles of each level, easiest first. */
 const PLAN: [Level, number][] = [
-  [1, 9],
-  [2, 12],
-  [3, 14],
+  [1, 5],
+  [2, 8],
+  [3, 10],
   [4, 10],
+  [5, 12],
 ];
 
 export function makePuzzle(rng: Rng, level: Level): Puzzle {
@@ -523,6 +859,8 @@ export function makePuzzle(rng: Rng, level: Level): Puzzle {
       return r < 0.45 ? shapesPuzzle(rng, 3) : r < 0.7 ? dialPuzzle(rng, 3) : linesPuzzle(rng, 3);
     case 4:
       return r < 0.6 ? shapesPuzzle(rng, 4) : r < 0.75 ? dialPuzzle(rng, 4) : linesPuzzle(rng, 4);
+    case 5:
+      return r < 0.5 ? shapesPuzzle(rng, 5) : r < 0.75 ? dialPuzzle(rng, 5) : linesPuzzle(rng, 5);
   }
 }
 
