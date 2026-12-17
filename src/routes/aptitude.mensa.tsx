@@ -274,7 +274,8 @@ function Intro({
             </li>
             <li>
               Look at one thing at a time: the shape, how many, the fill, the size, which way
-              something turns, which lines are added or taken away.
+              something turns, which lines are added or taken away. In black and white pictures,
+              check whether one is another turned, mirrored or with black and white swapped.
             </li>
             <li>Work out what the missing picture must be, then find it among the choices.</li>
             <li>Stuck? Skip it and come back. Every puzzle counts the same.</li>

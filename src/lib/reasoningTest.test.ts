@@ -43,9 +43,23 @@ describe("reasoning practice test", () => {
       strictEqual(expert.length, 12);
       for (const p of expert) {
         const text = p.rules.join(" ");
-        ok(/column|together|turned a quarter turn/.test(text), `seed ${seed}: ${text}`);
+        ok(/column|together|turned a quarter turn|neither/.test(text), `seed ${seed}: ${text}`);
       }
     }
+  });
+
+  test("black and white tiles and dots puzzles come up, never with an empty picture", () => {
+    const kinds = new Set<string>();
+    for (let seed = 1; seed <= 100; seed++) {
+      for (const p of makeTest(seed)) {
+        kinds.add(p.cells[0].kind);
+        for (const c of [...p.cells, ...p.options]) {
+          if (c.kind === "tiles") ok(c.black > 0 && c.black < 255);
+          if (c.kind === "dots") ok(c.dots > 0);
+        }
+      }
+    }
+    ok(kinds.has("tiles") && kinds.has("dots"));
   });
 
   test("the answer is not always in the same place", () => {

@@ -54,7 +54,15 @@ export type ShapesCell = {
 export type DialCell = { kind: "dial"; hand: number; dot: number; rim: number };
 /** Lines on a square, as a bitmask of LINE_SEGMENTS. */
 export type LinesCell = { kind: "lines"; segments: number };
-export type Cell = ShapesCell | DialCell | LinesCell;
+/**
+ * A square cut by its diagonals and its middle lines into eight triangles,
+ * each black or white; `black` is a bitmask. Triangle 0 runs from the middle
+ * of the top edge to the top right corner, and the rest follow clockwise.
+ */
+export type TilesCell = { kind: "tiles"; black: number };
+/** Small squares in a 3 × 3 grid; `dots` is a bitmask, bit row × 3 + column. */
+export type DotsCell = { kind: "dots"; dots: number };
+export type Cell = ShapesCell | DialCell | LinesCell | TilesCell | DotsCell;
 
 /** The lines a lines picture is made of, in a 100 × 100 box. */
 export const LINE_SEGMENTS: [number, number, number, number][] = [
@@ -104,8 +112,43 @@ export function describeCell(c: Cell): string {
       const names = LINE_NAMES.filter((_, i) => c.segments & (1 << i));
       return names.length === 1 ? `only ${names[0]}` : list(names);
     }
+    case "tiles": {
+      if (c.black === 0) return "all white";
+      if (c.black === 255) return "all black";
+      // By edge: each edge has two triangles, one for each half.
+      const names = TILE_EDGES.flatMap(([edge, [i, j], [hi, hj]]) => {
+        const [a, b] = [c.black & (1 << i), c.black & (1 << j)];
+        return a && b ? [edge] : a ? [`${edge} (${hi} half)`] : b ? [`${edge} (${hj} half)`] : [];
+      });
+      return `black at the ${names.length === 1 ? names[0] : list(names)}`;
+    }
+    case "dots": {
+      const names = DOT_NAMES.filter((_, i) => c.dots & (1 << i));
+      const n = names.length;
+      return `${n === 1 ? "a square" : `${COUNT_WORDS[n]} squares`}: ${n === 1 ? names[0] : list(names)}`;
+    }
   }
 }
+
+/** The tile's edges, the triangles along each, and which half of the edge each one covers. */
+const TILE_EDGES: [string, [number, number], [string, string]][] = [
+  ["top", [7, 0], ["left", "right"]],
+  ["right", [1, 2], ["top", "bottom"]],
+  ["bottom", [4, 3], ["left", "right"]],
+  ["left", [6, 5], ["top", "bottom"]],
+];
+const COUNT_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+const DOT_NAMES = [
+  "top left",
+  "top",
+  "top right",
+  "left",
+  "centre",
+  "right",
+  "bottom left",
+  "bottom",
+  "bottom right",
+];
 
 export function cellKey(c: Cell): string {
   switch (c.kind) {
@@ -115,6 +158,10 @@ export function cellKey(c: Cell): string {
       return `d${c.hand}.${c.dot}.${c.rim}`;
     case "lines":
       return `l${c.segments}`;
+    case "tiles":
+      return `t${c.black}`;
+    case "dots":
+      return `p${c.dots}`;
   }
 }
 
@@ -818,6 +865,249 @@ function linesChoices(rng: Rng, level: Level, rows: number[][], rule: string): P
   }
 }
 
+/* ---------- Tiles and dots ---------- */
+
+/**
+ * Pictures made of parts that are on or off: the black triangles of a tile, or
+ * the small squares of a dots picture. Their rules turn, mirror, swap black
+ * and white (the negative), or lay the first two pictures of a row together.
+ */
+type MaskSpec = {
+  kind: "tiles" | "dots";
+  size: number;
+  /** Where each part goes on a quarter turn clockwise. */
+  turn: number[];
+  /** Where each part goes in a mirror image from left to right. */
+  mirror: number[];
+  /** Tiles only: where each part goes on an eighth of a turn, one place round the centre. */
+  eighth?: number[];
+};
+
+const TILES: MaskSpec = {
+  kind: "tiles",
+  size: 8,
+  turn: range(8).map((i) => (i + 2) % 8),
+  mirror: range(8).map((i) => 7 - i),
+  eighth: range(8).map((i) => (i + 1) % 8),
+};
+const DOTS: MaskSpec = {
+  kind: "dots",
+  size: 9,
+  turn: range(9).map((i) => (i % 3) * 3 + (2 - Math.floor(i / 3))),
+  mirror: range(9).map((i) => Math.floor(i / 3) * 3 + (2 - (i % 3))),
+};
+
+type Mask = (m: number) => number;
+const permute =
+  (map: number[]): Mask =>
+  (m) =>
+    map.reduce((out, to, from) => (m & (1 << from) ? out | (1 << to) : out), 0);
+const full = (spec: MaskSpec) => (1 << spec.size) - 1;
+const popcount = (m: number) => {
+  let n = 0;
+  for (let x = m; x; x &= x - 1) n++;
+  return n;
+};
+
+/** Every turn and mirror image of a picture, with and without black and white swapped. */
+function maskTransforms(spec: MaskSpec): Mask[] {
+  const gens = [spec.turn, spec.mirror, ...(spec.eighth ? [spec.eighth] : [])];
+  const seen = new Map<string, number[]>([[range(spec.size).join(), range(spec.size)]]);
+  const queue = [range(spec.size)];
+  while (queue.length > 0) {
+    const p = queue.shift()!;
+    for (const g of gens) {
+      const q = p.map((i) => g[i]);
+      const key = q.join();
+      if (!seen.has(key)) {
+        seen.set(key, q);
+        queue.push(q);
+      }
+    }
+  }
+  const moves = [...seen.values()].map(permute);
+  return [...moves, ...moves.map((t) => (m: number) => t(m) ^ full(spec))];
+}
+
+const MASK_RULES = new Map<MaskSpec, ((a: number, b: number) => number)[]>();
+/** Ways to make a third picture from the first two that a solver might try. */
+function maskRules(spec: MaskSpec) {
+  let rules = MASK_RULES.get(spec);
+  if (!rules) {
+    rules = maskTransforms(spec).flatMap((t) => [
+      ...Object.values(OPS).map((op) => (a: number, b: number) => t(op(a, b))),
+      (a: number) => t(a),
+      (_: number, b: number) => t(b),
+    ]);
+    MASK_RULES.set(spec, rules);
+  }
+  return rules;
+}
+
+type MaskRule = {
+  /** The third picture of a row (or column) from the first two. */
+  third: (a: number, b: number) => number;
+  /** For a rule where each picture comes from the one before: the step. */
+  step?: Mask;
+  text: (column: boolean) => string;
+};
+
+function maskRule(rng: Rng, spec: MaskSpec, level: Level): MaskRule {
+  const all = full(spec);
+  const tiles = spec.kind === "tiles";
+  const cw = rng() < 0.5;
+  const way = cw ? "clockwise" : "anticlockwise";
+  const turn = permute(spec.turn);
+  const quarter: Mask = cw ? turn : (m) => turn(turn(turn(m)));
+  const third = (column: boolean) =>
+    column ? "The bottom picture in a column" : "The third picture in a row";
+  const firstTwo = (column: boolean) => (column ? "the two above it" : "the first two");
+  const each = (column: boolean) =>
+    column
+      ? "Down each column, each picture is the one above it"
+      : "Each picture is the one before it";
+  const on = tiles ? "is black" : "has a square";
+  const where = (what: string) => (column: boolean) =>
+    `${third(column)} ${on} ${what.replaceAll("FIRST_TWO", firstTwo(column))}.`;
+
+  const combine = (
+    op: "or" | "xor" | "and" | "nor" | "xnor",
+    after: Mask = (m) => m,
+    also = "",
+  ): MaskRule => {
+    const f = {
+      or: OPS.or,
+      xor: OPS.xor,
+      and: OPS.and,
+      nor: (a: number, b: number) => (a | b) ^ all,
+      xnor: (a: number, b: number) => a ^ b ^ all,
+    }[op];
+    const text = {
+      or: where(`wherever either of FIRST_TWO ${tiles ? "is black" : "has one"}`),
+      xor: where(
+        tiles
+          ? "where exactly one of FIRST_TWO is black; where both are black, it is white"
+          : "where exactly one of FIRST_TWO has one; squares in both disappear",
+      ),
+      and: where(`only where both of FIRST_TWO ${tiles ? "are black" : "have one"}`),
+      nor: where(`only where neither of FIRST_TWO ${tiles ? "is black" : "has one"}`),
+      xnor: (column: boolean) =>
+        tiles
+          ? `${third(column)} is the negative of ${firstTwo(column)} laid together: white where exactly one of them is black, black everywhere else.`
+          : `${third(column)} has a square in every place where both or neither of ${firstTwo(column)} have one.`,
+    }[op];
+    return {
+      third: (a: number, b: number) => after(f(a, b)),
+      text: (column: boolean) => text(column).replace(/\.$/, `${also}.`),
+    };
+  };
+  const progression = (step: Mask, how: string): MaskRule => ({
+    third: (_, b) => step(b),
+    step,
+    text: (column) => `${each(column)} ${how}.`,
+  });
+
+  switch (level) {
+    case 1:
+    case 2:
+      return combine("or");
+    case 3:
+      return pick(rng, [
+        () => progression(quarter, `turned a quarter turn ${way}`),
+        () => combine("xor"),
+        () => combine("and"),
+      ])();
+    case 4:
+      return pick(rng, [
+        () =>
+          tiles
+            ? progression(
+                permute(cw ? spec.eighth! : range(8).map((i) => (i + 7) % 8)),
+                `turned an eighth of a turn ${way}: every black triangle moves one place round the centre`,
+              )
+            : progression(quarter, `turned a quarter turn ${way}`),
+        () => combine("nor"),
+        () => combine(tiles ? "xnor" : "xor"),
+      ])();
+    case 5:
+      return pick(rng, [
+        () =>
+          progression(
+            (m) => quarter(m) ^ all,
+            tiles
+              ? `turned a quarter turn ${way}, with black and white swapped`
+              : `turned a quarter turn ${way}, with the squares moved to the empty places`,
+          ),
+        () => combine("xor", quarter, `, all turned a quarter turn ${way}`),
+        () => combine("nor"),
+      ])();
+  }
+}
+
+function randomMask(rng: Rng, spec: MaskSpec) {
+  return shuffle(rng, range(spec.size))
+    .slice(0, 2 + int(rng, 3))
+    .reduce((m, b) => m | (1 << b), 0);
+}
+
+/** True when a rule other than the puzzle's own fits the rows, or the columns, and gives another answer. */
+function maskAmbiguous(spec: MaskSpec, grid: number[]) {
+  return [true, false].some((across) => {
+    const L = (i: number, j: number) => (across ? grid[i * 3 + j] : grid[j * 3 + i]);
+    return maskRules(spec).some(
+      (f) =>
+        f(L(0, 0), L(0, 1)) === L(0, 2) &&
+        f(L(1, 0), L(1, 1)) === L(1, 2) &&
+        f(L(2, 0), L(2, 1)) !== L(2, 2),
+    );
+  });
+}
+
+function maskPuzzle(rng: Rng, spec: MaskSpec, level: Level): Puzzle {
+  const all = full(spec);
+  const rule = maskRule(rng, spec, level);
+  const column = level === 5 && rng() < 0.5;
+  for (;;) {
+    const rows = range(3).map(() => {
+      const a = randomMask(rng, spec);
+      const b = rule.step ? rule.step(a) : randomMask(rng, spec);
+      return [a, b, rule.third(a, b)];
+    });
+    if (rows.some(([a, b, c]) => c === 0 || c === all || a === b || c === a || c === b)) continue;
+    const grid = column ? range(9).map((i) => rows[i % 3][Math.floor(i / 3)]) : rows.flat();
+    if (maskAmbiguous(spec, grid)) continue;
+
+    // Choices: the answer, two from rules that don't fit (the kind of mistake
+    // people make, such as forgetting the negative), and small changes to the answer.
+    const answer = grid[8];
+    const [a, b] = column ? [grid[2], grid[5]] : [grid[6], grid[7]];
+    const traps = shuffle(rng, [...new Set(maskRules(spec).map((f) => f(a, b)))])
+      .filter((m) => m !== answer && m !== 0 && m !== all)
+      .sort((x, y) => popcount(x ^ answer) - popcount(y ^ answer))
+      .slice(0, 2);
+    const near = shuffle(rng, range(spec.size));
+    const flips = [
+      ...near.map((i) => answer ^ (1 << i)),
+      ...near.flatMap((i, k) => near.slice(k + 1).map((j) => answer ^ (1 << i) ^ (1 << j))),
+    ];
+    const options = [answer, ...traps];
+    for (const m of flips) {
+      if (options.length === 6) break;
+      if (m !== 0 && m !== all && !options.includes(m)) options.push(m);
+    }
+    const order = shuffle(rng, options);
+    const cell = (m: number): Cell =>
+      spec.kind === "tiles" ? { kind: "tiles", black: m } : { kind: "dots", dots: m };
+    return {
+      level,
+      cells: grid.map(cell),
+      options: order.map(cell),
+      answer: order.indexOf(answer),
+      rules: [rule.text(column)],
+    };
+  }
+}
+
 /* ---------- Choices ---------- */
 
 /**
@@ -853,14 +1143,22 @@ export function makePuzzle(rng: Rng, level: Level): Puzzle {
   switch (level) {
     case 1:
       return r < 0.65 ? shapesPuzzle(rng, 1) : dialPuzzle(rng, 1);
-    case 2:
-      return r < 0.5 ? shapesPuzzle(rng, 2) : r < 0.75 ? dialPuzzle(rng, 2) : linesPuzzle(rng, 2);
-    case 3:
-      return r < 0.45 ? shapesPuzzle(rng, 3) : r < 0.7 ? dialPuzzle(rng, 3) : linesPuzzle(rng, 3);
-    case 4:
-      return r < 0.6 ? shapesPuzzle(rng, 4) : r < 0.75 ? dialPuzzle(rng, 4) : linesPuzzle(rng, 4);
-    case 5:
-      return r < 0.5 ? shapesPuzzle(rng, 5) : r < 0.75 ? dialPuzzle(rng, 5) : linesPuzzle(rng, 5);
+    default: {
+      // Shares of each kind of puzzle at levels 2 to 5.
+      const shares: [number, (rng: Rng, level: Level) => Puzzle][] = [
+        [level === 4 ? 0.35 : 0.3, shapesPuzzle],
+        [0.2, dialPuzzle],
+        [0.15, linesPuzzle],
+        [0.2, (rng, level) => maskPuzzle(rng, TILES, level)],
+        [level === 4 ? 0.1 : 0.15, (rng, level) => maskPuzzle(rng, DOTS, level)],
+      ];
+      let sum = 0;
+      for (const [share, make] of shares) {
+        sum += share;
+        if (r < sum) return make(rng, level);
+      }
+      return shares[shares.length - 1][1](rng, level);
+    }
   }
 }
 
