@@ -5,19 +5,21 @@ import { MarketingShell } from "@/components/MarketingShell";
 import { BackLink, Facts } from "@/components/aptitude/IntroParts";
 import { BTN_PRIMARY, BTN_SECONDARY, LABEL, MUTED } from "@/components/aptitude/PuzzleParts";
 import {
-  LENGTHS,
+  DEFAULT_COUNT,
   makePersonalityTest,
+  MAX_COUNT,
+  MIN_COUNT,
   minutesFor,
+  parseCount,
   SCALE,
   scoreTraits,
+  SUGGESTED_COUNTS,
   TRAITS,
   type Item,
-  type Length,
 } from "@/lib/personalityTest";
 
 const TITLE = "Personality practice test — Talentloom Aptitude";
-const DESCRIPTION =
-  "Get to know the personality questionnaires used in hiring: 10, 20 or 30 statements on five broad traits, and your own profile at the end. Free, no sign-in.";
+const DESCRIPTION = `Get to know the personality questionnaires used in hiring: answer ${MIN_COUNT} to ${MAX_COUNT} statements on five broad traits and see your own profile at the end. Free, no sign-in.`;
 
 export const Route = createFileRoute("/aptitude/personality")({
   head: () => ({
@@ -38,8 +40,11 @@ const PAGE = 6;
 
 function PersonalityTest() {
   const [run, setRun] = useState<{ key: number; items: Item[] } | null>(null);
-  const [count, setCount] = useState<Length>(LENGTHS[LENGTHS.length - 1]);
+  // What the visitor typed, kept as text so a half-typed number can be corrected.
+  const [countText, setCountText] = useState(String(DEFAULT_COUNT));
+  const count = parseCount(countText);
   const start = () => {
+    if (count === null) return;
     const seed = Math.floor(Math.random() * 2 ** 31);
     setRun({ key: seed, items: makePersonalityTest(seed, count) });
     window.scrollTo({ top: 0 });
@@ -49,47 +54,78 @@ function PersonalityTest() {
       {run ? (
         <Questionnaire key={run.key} items={run.items} onRestart={start} />
       ) : (
-        <Intro onStart={start} count={count} setCount={setCount} />
+        <Intro onStart={start} countText={countText} setCountText={setCountText} />
       )}
     </MarketingShell>
   );
 }
 
-/** How many statements to answer: fewer is quicker, more gives a steadier profile. */
-function LengthSetting({ count, setCount }: { count: Length; setCount: (c: Length) => void }) {
+/** What a length means for the profile, in a sentence. */
+function lengthNote(n: number) {
+  if (n === MAX_COUNT) return "Every statement: the steadiest profile.";
+  if (n < TRAITS.length)
+    return "Fewer statements than traits: some traits get none, so the profile covers only some of them.";
+  const each =
+    n % TRAITS.length === 0
+      ? `${n / TRAITS.length}`
+      : `${Math.floor(n / TRAITS.length)}–${Math.ceil(n / TRAITS.length)}`;
+  return `${each} statements on each trait. ${n < 20 ? "A short test gives only a rough profile." : "More statements give a steadier profile."}`;
+}
+
+/** How many statements to answer, from 1 to 200: fewer is quicker, more gives a steadier profile. */
+function LengthSetting({
+  countText,
+  setCountText,
+}: {
+  countText: string;
+  setCountText: (t: string) => void;
+}) {
+  const count = parseCount(countText);
   return (
     <fieldset className="mt-8 rounded-[14px] border border-border bg-card p-4">
       <legend className={`px-1 ${LABEL}`}>How many statements</legend>
-      <div className="grid grid-cols-3 gap-2">
-        {LENGTHS.map((n) => {
-          const picked = n === count;
-          return (
-            <label
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <input
+            type="number"
+            inputMode="numeric"
+            min={MIN_COUNT}
+            max={MAX_COUNT}
+            step={1}
+            value={countText}
+            onChange={(e) => setCountText(e.target.value)}
+            aria-label={`Number of statements, ${MIN_COUNT} to ${MAX_COUNT}`}
+            aria-invalid={count === null}
+            aria-describedby="count-note"
+            className="w-24 rounded-[10px] border border-border bg-background px-3 py-2 font-mono text-lg font-bold focus:border-[#e86fa6] focus:outline-none aria-[invalid=true]:border-[#c2185b]"
+          />
+          of {MAX_COUNT}
+        </label>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick choices">
+          {SUGGESTED_COUNTS.map((n) => (
+            <button
               key={n}
-              className={`flex cursor-pointer flex-col items-center gap-0.5 rounded-[10px] border px-2 py-2.5 text-center transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#e86fa6] ${
-                picked
+              type="button"
+              onClick={() => setCountText(String(n))}
+              aria-pressed={count === n}
+              className={`rounded-[8px] border px-2.5 py-1 font-mono text-sm font-bold transition-colors ${
+                count === n
                   ? "border-[#e86fa6] bg-primary/20"
                   : "border-border hover:border-foreground/50"
               }`}
             >
-              <input
-                type="radio"
-                name="statement-count"
-                checked={picked}
-                onChange={() => setCount(n)}
-                aria-label={`${n} statements, about ${minutesFor(n)} minutes`}
-                className="sr-only"
-              />
-              <span className="font-mono text-lg font-bold">{n}</span>
-              <span className="text-xs text-foreground/65">about {minutesFor(n)} min</span>
-            </label>
-          );
-        })}
+              {n}
+            </button>
+          ))}
+        </div>
       </div>
-      <p className={`mt-3 text-sm ${MUTED}`}>
-        {count === LENGTHS[LENGTHS.length - 1]
-          ? "Every statement: the steadiest profile."
-          : `${count / TRAITS.length} statements on each trait. More statements give a steadier profile.`}
+      <p
+        id="count-note"
+        className={`mt-3 text-sm ${count === null ? "text-[#c2185b] dark:text-[#ff8bbb]" : MUTED}`}
+      >
+        {count === null
+          ? `Choose a whole number from ${MIN_COUNT} to ${MAX_COUNT}.`
+          : `About ${minutesFor(count)} min. ${lengthNote(count)}`}
       </p>
     </fieldset>
   );
@@ -97,12 +133,12 @@ function LengthSetting({ count, setCount }: { count: Length; setCount: (c: Lengt
 
 function Intro({
   onStart,
-  count,
-  setCount,
+  countText,
+  setCountText,
 }: {
   onStart: () => void;
-  count: Length;
-  setCount: (c: Length) => void;
+  countText: string;
+  setCountText: (t: string) => void;
 }) {
   return (
     <section className="mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-20">
@@ -120,15 +156,20 @@ function Intro({
           </p>
           <Facts
             facts={[
-              `${LENGTHS.slice(0, -1).join(", ")} or ${LENGTHS[LENGTHS.length - 1]} statements, your choice`,
+              `${MIN_COUNT} to ${MAX_COUNT} statements, your choice`,
               "No right or wrong answers",
               "Your profile on five traits",
               "No sign-in, nothing saved",
             ]}
           />
-          <LengthSetting count={count} setCount={setCount} />
+          <LengthSetting countText={countText} setCountText={setCountText} />
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
-            <button type="button" onClick={onStart} className={BTN_PRIMARY}>
+            <button
+              type="button"
+              onClick={onStart}
+              className={BTN_PRIMARY}
+              disabled={parseCount(countText) === null}
+            >
               Start
               <ArrowRight className="h-4 w-4" aria-hidden />
             </button>
@@ -323,6 +364,15 @@ function Profile({
       <ol className="mt-10 space-y-7">
         {scores.map((s) => {
           const t = TRAITS.find((x) => x.id === s.trait)!;
+          if (s.score === null)
+            return (
+              <li key={s.trait}>
+                <h2 className="font-sans text-lg font-semibold tracking-tight">{t.name}</h2>
+                <p className={`mt-1 text-sm ${MUTED}`}>
+                  No statements on this trait in a test this short, so no score.
+                </p>
+              </li>
+            );
           const b = band(s.score);
           return (
             <li key={s.trait}>
@@ -372,7 +422,7 @@ function Profile({
 
       <p className={`mt-10 text-sm leading-relaxed ${MUTED}`}>
         This is practice, not a validated test: the scores aren't compared with other people's. Real
-        questionnaires have more statements and compare you with a large group.
+        questionnaires are tried out on a large group first and compare you with it.
       </p>
 
       <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">

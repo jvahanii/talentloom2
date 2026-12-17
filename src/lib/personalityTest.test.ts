@@ -1,28 +1,58 @@
 import { describe, test } from "node:test";
 import { deepStrictEqual, ok, strictEqual } from "node:assert";
-import { ITEMS, LENGTHS, makePersonalityTest, scoreTraits, TRAITS } from "./personalityTest";
+import {
+  ITEMS,
+  MAX_COUNT,
+  makePersonalityTest,
+  parseCount,
+  scoreTraits,
+  TRAITS,
+} from "./personalityTest";
 
 describe("personality test", () => {
-  test("each trait has six statements, three of them worded the other way round", () => {
+  test("each trait has forty statements, twenty of them worded the other way round", () => {
+    strictEqual(ITEMS.length, 200);
+    strictEqual(new Set(ITEMS.map((i) => i.text)).size, ITEMS.length, "a statement repeats");
     for (const { id } of TRAITS) {
       const mine = ITEMS.filter((i) => i.trait === id);
-      strictEqual(mine.length, 6, id);
-      strictEqual(mine.filter((i) => i.reversed).length, 3, id);
+      strictEqual(mine.length, 40, id);
+      strictEqual(mine.filter((i) => i.reversed).length, 20, id);
     }
   });
 
-  test("each length takes as many statements from every trait, half of them worded the other way round", () => {
-    for (const count of LENGTHS) {
-      const items = makePersonalityTest(7, count);
+  test("any length from 1 to 200 shares the statements evenly between the traits and both ways", () => {
+    for (let count = 1; count <= MAX_COUNT; count++) {
+      const items = makePersonalityTest(count * 31, count);
       strictEqual(items.length, count);
-      strictEqual(new Set(items.map((i) => i.text)).size, count);
-      for (const { id } of TRAITS) {
-        const mine = items.filter((i) => i.trait === id);
-        strictEqual(mine.length, count / TRAITS.length, `${count} ${id}`);
-        strictEqual(mine.filter((i) => i.reversed).length, count / TRAITS.length / 2);
+      strictEqual(new Set(items.map((i) => i.text)).size, count, `${count}: a statement repeats`);
+      const perTrait = TRAITS.map(({ id }) => items.filter((i) => i.trait === id));
+      const sizes = perTrait.map((m) => m.length);
+      ok(Math.max(...sizes) - Math.min(...sizes) <= 1, `${count}: ${sizes.join(",")}`);
+      for (const mine of perTrait) {
+        const reversed = mine.filter((i) => i.reversed).length;
+        ok(Math.abs(mine.length - 2 * reversed) <= 1, `${count}: ${reversed} of ${mine.length}`);
       }
     }
     strictEqual(makePersonalityTest(7).length, ITEMS.length);
+  });
+
+  test("the length typed must be a whole number from 1 to 200", () => {
+    strictEqual(parseCount("45"), 45);
+    strictEqual(parseCount(" 200 "), 200);
+    for (const bad of ["", "0", "201", "4.5", "-3", "ten"]) strictEqual(parseCount(bad), null, bad);
+  });
+
+  test("a trait without statements has no score and isn't flagged", () => {
+    const items = makePersonalityTest(3, 2);
+    const scores = scoreTraits(
+      items,
+      items.map(() => 4),
+    );
+    strictEqual(scores.filter((s) => s.count === 0).length, 3);
+    for (const s of scores.filter((s) => s.count === 0)) {
+      strictEqual(s.score, null);
+      strictEqual(s.inconsistent, false);
+    }
   });
 
   test("agreeing with a trait and disagreeing with its opposites scores 100", () => {

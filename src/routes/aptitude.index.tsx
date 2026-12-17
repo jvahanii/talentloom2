@@ -66,7 +66,7 @@ const TESTS: Test[] = [
   {
     name: "Personality",
     text: "Get to know the personality questionnaires employers use: say how well statements describe you and see your profile on five traits.",
-    facts: ["10, 20 or 30 statements", "2 to 5 minutes", "No right answers"],
+    facts: ["1 to 200 statements", "Your choice of length", "No right answers"],
     to: "/aptitude/personality",
   },
   {
