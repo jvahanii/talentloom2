@@ -142,6 +142,20 @@ function Onboarding() {
       } catch {
         /* invite issues are non-fatal here */
       }
+      if (!joinedViaInvite) {
+        // The invite page uses the invite before sending them here, so look for the
+        // organisation they joined: they don't create one of their own.
+        const { data: m } = await supabase
+          .from("organization_members")
+          .select("org_id")
+          .eq("user_id", uid)
+          .limit(1)
+          .maybeSingle();
+        if (m?.org_id) {
+          setOrgId(m.org_id);
+          joinedViaInvite = true;
+        }
+      }
       const { data: p } = await supabase
         .from("profiles")
         .select("full_name, onboarding_step")
@@ -190,9 +204,13 @@ function Onboarding() {
       navigate({ to: "/candidate/applications" });
       return;
     }
-    // Someone who joined through an invite already has an organisation, so
-    // they skip naming one.
-    const next = step === 1 && orgId ? 3 : step + 1;
+    // Someone who joined through an invite already has an organisation: they
+    // neither name one nor fill it with candidates, so they're done.
+    if (step === 1 && orgId) {
+      await complete({ seedSamples: false });
+      return;
+    }
+    const next = step + 1;
     await persist({ onboarding_step: next });
     if (step === 2 && uid && !orgId) {
       // Create the organisation as soon as we know its name; the creator is an Admin in it.

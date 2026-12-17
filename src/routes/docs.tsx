@@ -257,8 +257,8 @@ function Docs() {
                   text: (
                     <>
                       Invited by email? Open the link in your invitation and sign in with the email
-                      it was sent to. You join that organisation directly. A shared invite link only
-                      creates your account; you join once someone in the organisation adds you.
+                      it was sent to. You join that organisation directly. A shared invite link
+                      works the same way: sign in, or create your account, and you join as a User.
                     </>
                   ),
                 },
@@ -502,10 +502,9 @@ function Docs() {
                       To bring someone in, an Admin enters their email on the People page and picks
                       their access: User, unless Admin is chosen. Someone who already has an account
                       is added straight away; anyone else gets an invitation email that only they
-                      can use, once. Or share an invite link: anyone who opens it can create an
-                      account, but they join only when someone adds them from{" "}
-                      <strong>Signed up with a link</strong>. Invites and links expire after 7 days;
-                      you can email an invite again, copy its link, or revoke it.
+                      can use, once. Or share an invite link: anyone who opens it and signs in joins
+                      as a User, so share it only with people you want in. Invites and links expire
+                      after 7 days; you can email an invite again, copy its link, or revoke it.
                     </>
                   ),
                 },

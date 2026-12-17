@@ -210,7 +210,7 @@ function PeoplePage() {
   const [email, setEmail] = useState("");
   const [newRole, setNewRole] = useState<OrgRole>("employee");
   const [adding, setAdding] = useState(false);
-  // Sign-up link: creates accounts; someone in the organisation then adds each person by hand.
+  // Share link: whoever opens it and signs in joins the organisation as a User.
   const [creatingLink, setCreatingLink] = useState(false);
   const [lastLink, setLastLink] = useState<string | null>(null);
 
@@ -559,8 +559,9 @@ function PeoplePage() {
           <div className="border-t border-border pt-3">
             <p className="text-sm font-medium">Or share an invite link</p>
             <p className="text-xs text-muted-foreground">
-              Send this link to anyone you want to invite. They create a Talentloom account with it,
-              but they don't join this organisation until you add them here.
+              Send this link to the people you want in {orgName}. Whoever opens it and signs in
+              joins as a User. Anyone with the link can use it until it expires in 7 days; revoke it
+              below to stop it sooner.
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <Button variant="outline" onClick={createLink} disabled={creatingLink}>
@@ -844,7 +845,7 @@ function PeoplePage() {
             {(invites.data ?? []).map((inv) => (
               <li key={inv.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
                 <span className="min-w-0 flex-1 truncate">
-                  {inv.email ?? "Sign-up link"} · expires {formatDate(inv.expires_at)}
+                  {inv.email ?? "Share link"} · expires {formatDate(inv.expires_at)}
                 </span>
                 {inv.email && (
                   <Button
