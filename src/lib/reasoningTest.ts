@@ -1,5 +1,5 @@
 /**
- * Picture puzzles for the reasoning practice test (/practice-test).
+ * Picture puzzles for the Mensa practice test (/aptitude/mensa).
  *
  * Each puzzle is a 3×3 grid whose last picture is missing. Every attribute of
  * the pictures follows a rule along the rows, and the solver picks the missing

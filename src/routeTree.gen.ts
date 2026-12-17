@@ -38,6 +38,8 @@ import { Route as AuthenticatedWorkspaceRouteImport } from './routes/_authentica
 import { Route as ApiImportJobAdsRouteImport } from './routes/api/import-job-ads'
 import { Route as ApplyIndexRouteImport } from './routes/apply.index'
 import { Route as ApplyOrgIdRouteImport } from './routes/apply.$orgId'
+import { Route as AptitudeIndexRouteImport } from './routes/aptitude.index'
+import { Route as AptitudeMensaRouteImport } from './routes/aptitude.mensa'
 import { Route as CandidateApplicationsRouteImport } from './routes/candidate.applications'
 import { Route as CandidateAuthRouteImport } from './routes/candidate.auth'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
@@ -197,6 +199,16 @@ const ApplyOrgIdRoute = ApplyOrgIdRouteImport.update({
   path: '/$orgId',
   getParentRoute: () => ApplyRouteRoute,
 } as any)
+const AptitudeIndexRoute = AptitudeIndexRouteImport.update({
+  id: '/aptitude/',
+  path: '/aptitude/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AptitudeMensaRoute = AptitudeMensaRouteImport.update({
+  id: '/aptitude/mensa',
+  path: '/aptitude/mensa',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CandidateApplicationsRoute = CandidateApplicationsRouteImport.update({
   id: '/candidate/applications',
   path: '/candidate/applications',
@@ -274,11 +286,13 @@ export interface FileRoutesByFullPath {
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/api/import-job-ads': typeof ApiImportJobAdsRoute
   '/apply/$orgId': typeof ApplyOrgIdRoute
+  '/aptitude/mensa': typeof AptitudeMensaRoute
   '/candidate/applications': typeof CandidateApplicationsRoute
   '/candidate/auth': typeof CandidateAuthRoute
   '/invite/$token': typeof InviteTokenRoute
   '/p/$token': typeof PTokenRoute
   '/apply/': typeof ApplyIndexRoute
+  '/aptitude/': typeof AptitudeIndexRoute
   '/candidates/$id': typeof AuthenticatedCandidatesIdRoute
   '/surveys/$id': typeof AuthenticatedSurveysIdRoute
   '/apply/position/$id': typeof ApplyPositionIdRoute
@@ -312,11 +326,13 @@ export interface FileRoutesByTo {
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/api/import-job-ads': typeof ApiImportJobAdsRoute
   '/apply/$orgId': typeof ApplyOrgIdRoute
+  '/aptitude/mensa': typeof AptitudeMensaRoute
   '/candidate/applications': typeof CandidateApplicationsRoute
   '/candidate/auth': typeof CandidateAuthRoute
   '/invite/$token': typeof InviteTokenRoute
   '/p/$token': typeof PTokenRoute
   '/apply': typeof ApplyIndexRoute
+  '/aptitude': typeof AptitudeIndexRoute
   '/candidates/$id': typeof AuthenticatedCandidatesIdRoute
   '/surveys/$id': typeof AuthenticatedSurveysIdRoute
   '/apply/position/$id': typeof ApplyPositionIdRoute
@@ -353,11 +369,13 @@ export interface FileRoutesById {
   '/_authenticated/workspace': typeof AuthenticatedWorkspaceRoute
   '/api/import-job-ads': typeof ApiImportJobAdsRoute
   '/apply/$orgId': typeof ApplyOrgIdRoute
+  '/aptitude/mensa': typeof AptitudeMensaRoute
   '/candidate/applications': typeof CandidateApplicationsRoute
   '/candidate/auth': typeof CandidateAuthRoute
   '/invite/$token': typeof InviteTokenRoute
   '/p/$token': typeof PTokenRoute
   '/apply/': typeof ApplyIndexRoute
+  '/aptitude/': typeof AptitudeIndexRoute
   '/_authenticated/candidates/$id': typeof AuthenticatedCandidatesIdRoute
   '/_authenticated/surveys/$id': typeof AuthenticatedSurveysIdRoute
   '/apply/position/$id': typeof ApplyPositionIdRoute
@@ -394,11 +412,13 @@ export interface FileRouteTypes {
     | '/workspace'
     | '/api/import-job-ads'
     | '/apply/$orgId'
+    | '/aptitude/mensa'
     | '/candidate/applications'
     | '/candidate/auth'
     | '/invite/$token'
     | '/p/$token'
     | '/apply/'
+    | '/aptitude/'
     | '/candidates/$id'
     | '/surveys/$id'
     | '/apply/position/$id'
@@ -432,11 +452,13 @@ export interface FileRouteTypes {
     | '/workspace'
     | '/api/import-job-ads'
     | '/apply/$orgId'
+    | '/aptitude/mensa'
     | '/candidate/applications'
     | '/candidate/auth'
     | '/invite/$token'
     | '/p/$token'
     | '/apply'
+    | '/aptitude'
     | '/candidates/$id'
     | '/surveys/$id'
     | '/apply/position/$id'
@@ -472,11 +494,13 @@ export interface FileRouteTypes {
     | '/_authenticated/workspace'
     | '/api/import-job-ads'
     | '/apply/$orgId'
+    | '/aptitude/mensa'
     | '/candidate/applications'
     | '/candidate/auth'
     | '/invite/$token'
     | '/p/$token'
     | '/apply/'
+    | '/aptitude/'
     | '/_authenticated/candidates/$id'
     | '/_authenticated/surveys/$id'
     | '/apply/position/$id'
@@ -496,10 +520,12 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   VersionDotjsonRoute: typeof VersionDotjsonRoute
   ApiImportJobAdsRoute: typeof ApiImportJobAdsRoute
+  AptitudeMensaRoute: typeof AptitudeMensaRoute
   CandidateApplicationsRoute: typeof CandidateApplicationsRoute
   CandidateAuthRoute: typeof CandidateAuthRoute
   InviteTokenRoute: typeof InviteTokenRoute
   PTokenRoute: typeof PTokenRoute
+  AptitudeIndexRoute: typeof AptitudeIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -707,6 +733,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApplyOrgIdRouteImport
       parentRoute: typeof ApplyRouteRoute
     }
+    '/aptitude/': {
+      id: '/aptitude/'
+      path: '/aptitude'
+      fullPath: '/aptitude/'
+      preLoaderRoute: typeof AptitudeIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/aptitude/mensa': {
+      id: '/aptitude/mensa'
+      path: '/aptitude/mensa'
+      fullPath: '/aptitude/mensa'
+      preLoaderRoute: typeof AptitudeMensaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/candidate/applications': {
       id: '/candidate/applications'
       path: '/candidate/applications'
@@ -850,10 +890,12 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   VersionDotjsonRoute: VersionDotjsonRoute,
   ApiImportJobAdsRoute: ApiImportJobAdsRoute,
+  AptitudeMensaRoute: AptitudeMensaRoute,
   CandidateApplicationsRoute: CandidateApplicationsRoute,
   CandidateAuthRoute: CandidateAuthRoute,
   InviteTokenRoute: InviteTokenRoute,
   PTokenRoute: PTokenRoute,
+  AptitudeIndexRoute: AptitudeIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
