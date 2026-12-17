@@ -1,13 +1,17 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
+  Camera,
+  CameraOff,
   Check,
   ChevronDown,
   ChevronRight,
   Copy,
+  Eye,
   EyeOff,
   Maximize2,
   MousePointerClick,
+  RefreshCw,
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
@@ -23,6 +27,43 @@ import {
 import type { IntegrityMonitor } from "@/components/aptitude/useIntegrityMonitor";
 import { BTN_PRIMARY, BTN_SECONDARY, LABEL, MUTED } from "@/components/aptitude/PuzzleParts";
 
+const CAMERA_INTERVAL_OPTIONS = [20, 30, 45] as const;
+
+/** Renders a mirrored live video element bound to an active MediaStream. */
+function LiveVideoPreview({
+  stream,
+  className = "",
+}: {
+  stream: MediaStream | null;
+  className?: string;
+}) {
+  const ref = useRef<HTMLVideoElement | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.srcObject = stream;
+    if (stream) {
+      void el.play().catch(() => {
+        /* ignore */
+      });
+    }
+    return () => {
+      el.srcObject = null;
+    };
+  }, [stream]);
+
+  return (
+    <video
+      ref={ref}
+      autoPlay
+      muted
+      playsInline
+      aria-label="Live webcam preview"
+      className={`-scale-x-100 rounded-[8px] border border-border bg-black object-cover ${className}`}
+    />
+  );
+}
+
 /** Pre-test anti-cheat settings fieldset shown on each aptitude test's Intro screen. */
 export function AntiCheatSetting({
   settings,
@@ -34,6 +75,61 @@ export function AntiCheatSetting({
   /** True for Mensa / Matrigma where puzzles switch to protected canvas rendering. */
   hasVisualPuzzles?: boolean;
 }) {
+  const [testingCam, setTestingCam] = useState(false);
+  const [testStream, setTestStream] = useState<MediaStream | null>(null);
+  const [testCamError, setTestCamError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!testingCam || !settings.enabled || !settings.cameraMonitoring) {
+      setTestStream(null);
+      return;
+    }
+
+    let cancelled = false;
+    let activeStream: MediaStream | null = null;
+    setTestCamError(null);
+
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices ||
+      typeof navigator.mediaDevices.getUserMedia !== "function"
+    ) {
+      setTestCamError("Webcam is not supported in this browser.");
+      return;
+    }
+
+    void navigator.mediaDevices
+      .getUserMedia({
+        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" },
+        audio: false,
+      })
+      .then((s) => {
+        if (cancelled) {
+          for (const t of s.getTracks()) t.stop();
+          return;
+        }
+        activeStream = s;
+        setTestStream(s);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        const name = err instanceof DOMException ? err.name : "";
+        setTestCamError(
+          name === "NotAllowedError" || name === "PermissionDeniedError"
+            ? "Camera permission denied. Allow camera access in your browser bar."
+            : "Could not open webcam. Check that no other app is using it.",
+        );
+      });
+
+    return () => {
+      cancelled = true;
+      if (activeStream) {
+        for (const t of activeStream.getTracks()) t.stop();
+      }
+      setTestStream(null);
+    };
+  }, [testingCam, settings.enabled, settings.cameraMonitoring]);
+
   return (
     <fieldset className="mt-6 rounded-[12px] border border-border bg-card px-4 py-4">
       <legend className="flex items-center gap-1.5 px-1 text-sm font-semibold">
@@ -59,7 +155,7 @@ export function AntiCheatSetting({
       </label>
 
       {settings.enabled && (
-        <div className="mt-3 space-y-2.5 border-t border-border/70 pl-6 pt-3 text-sm">
+        <div className="mt-3 space-y-3 border-t border-border/70 pl-6 pt-3 text-sm">
           <label className="flex cursor-pointer items-start gap-2">
             <input
               type="checkbox"
@@ -89,6 +185,82 @@ export function AntiCheatSetting({
               </span>
             </span>
           </label>
+
+          <div className="space-y-2">
+            <label className="flex cursor-pointer items-start gap-2">
+              <input
+                type="checkbox"
+                checked={settings.cameraMonitoring}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setSettings({ ...settings, cameraMonitoring: checked });
+                  if (!checked) setTestingCam(false);
+                }}
+                className="mt-0.5 h-4 w-4 accent-[#e86fa6]"
+              />
+              <span>
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  <Camera className="h-3.5 w-3.5 text-[#e86fa6]" aria-hidden />
+                  Webcam AI check (periodic snapshot)
+                </span>
+                <span className={`block text-xs ${MUTED}`}>
+                  Turns on the webcam (video only, no audio) and inspects a snapshot roughly every{" "}
+                  {settings.cameraIntervalSec}s for a phone/camera, a second person, or leaving the
+                  frame. Images are analyzed in real time and never saved; only text findings appear
+                  in the report for human review.
+                </span>
+              </span>
+            </label>
+
+            {settings.cameraMonitoring && (
+              <div className="space-y-2.5 pl-6">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className={MUTED}>Check interval:</span>
+                  {CAMERA_INTERVAL_OPTIONS.map((sec) => (
+                    <button
+                      key={sec}
+                      type="button"
+                      onClick={() => setSettings({ ...settings, cameraIntervalSec: sec })}
+                      aria-pressed={settings.cameraIntervalSec === sec}
+                      className={`rounded-[7px] border px-2 py-0.5 font-mono font-semibold transition-colors ${
+                        settings.cameraIntervalSec === sec
+                          ? "border-[#e86fa6] bg-primary/20 text-foreground"
+                          : "border-border bg-background text-foreground/75 hover:border-foreground/50"
+                      }`}
+                    >
+                      ~{sec}s
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setTestingCam((v) => !v)}
+                    className="ml-auto inline-flex items-center gap-1 rounded-[7px] border border-foreground/25 bg-background px-2.5 py-0.5 font-semibold text-foreground hover:border-foreground/50"
+                  >
+                    <Camera className="h-3.5 w-3.5" aria-hidden />
+                    {testingCam ? "Stop preview" : "Test camera"}
+                  </button>
+                </div>
+
+                {testingCam && (
+                  <div className="rounded-[10px] border border-border bg-background p-2.5">
+                    {testCamError ? (
+                      <p className="text-xs text-[#c2185b] dark:text-[#ff8bbb]">{testCamError}</p>
+                    ) : testStream ? (
+                      <div className="flex flex-wrap items-center gap-3">
+                        <LiveVideoPreview stream={testStream} className="h-24 w-32" />
+                        <p className={`max-w-xs text-xs ${MUTED}`}>
+                          Camera is ready. Make sure your face is clearly lit and visible. The
+                          preview closes automatically when you press Start.
+                        </p>
+                      </div>
+                    ) : (
+                      <p className={`text-xs ${MUTED}`}>Requesting camera permission…</p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </fieldset>
@@ -97,20 +269,26 @@ export function AntiCheatSetting({
 
 /** Compact live status bar rendered above an active anti-cheat test session. */
 export function IntegrityStatusBar({ monitor }: { monitor: IntegrityMonitor }) {
+  const [showPreview, setShowPreview] = useState(true);
   if (!monitor.enabled) return null;
   const clean = monitor.eventCount === 0;
+  const cam = monitor.camera;
+  const camProblem =
+    cam.enabled &&
+    (cam.status === "denied" || cam.status === "unavailable" || cam.status === "stopped");
+
   return (
     <div className="mb-5 space-y-2">
       <div
         className={`flex flex-wrap items-center justify-between gap-2 rounded-[12px] border px-3.5 py-2 text-xs ${
-          clean
+          clean && !camProblem
             ? "border-emerald-600/35 bg-emerald-50/70 text-foreground dark:bg-emerald-950/25"
             : "border-amber-500/50 bg-amber-50/80 text-foreground dark:bg-amber-950/30"
         }`}
       >
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="inline-flex items-center gap-1.5 font-semibold">
-            {clean ? (
+            {clean && !camProblem ? (
               <ShieldCheck className="h-4 w-4 text-emerald-700 dark:text-emerald-400" aria-hidden />
             ) : (
               <ShieldAlert className="h-4 w-4 text-amber-700 dark:text-amber-400" aria-hidden />
@@ -123,6 +301,32 @@ export function IntegrityStatusBar({ monitor }: { monitor: IntegrityMonitor }) {
               Mouse / touch only
             </span>
           )}
+          {cam.enabled && (
+            <span
+              className={`inline-flex items-center gap-1.5 font-medium ${
+                camProblem || cam.flaggedChecks > 0
+                  ? "text-[#c2185b] dark:text-[#ff8bbb]"
+                  : "text-foreground/85"
+              }`}
+            >
+              {camProblem ? (
+                <CameraOff className="h-3.5 w-3.5" aria-hidden />
+              ) : (
+                <Camera className="h-3.5 w-3.5" aria-hidden />
+              )}
+              {cam.status === "requesting"
+                ? "Starting camera…"
+                : cam.status === "active"
+                  ? cam.checking
+                    ? "Analyzing snapshot…"
+                    : `Camera on · ${cam.checksCompleted} ${cam.checksCompleted === 1 ? "check" : "checks"}${cam.flaggedChecks > 0 ? ` (${cam.flaggedChecks} flagged)` : ""}`
+                  : cam.status === "denied"
+                    ? "Camera permission denied"
+                    : cam.status === "stopped"
+                      ? "Camera disconnected"
+                      : "Camera unavailable"}
+            </span>
+          )}
           <span className="font-mono font-semibold tabular-nums text-foreground/85">
             {clean
               ? "0 flags"
@@ -130,17 +334,74 @@ export function IntegrityStatusBar({ monitor }: { monitor: IntegrityMonitor }) {
           </span>
         </div>
 
-        {monitor.fullscreenSupported && !monitor.isFullscreen && (
-          <button
-            type="button"
-            onClick={() => void monitor.enterFullscreen()}
-            className="inline-flex items-center gap-1 rounded-[8px] border border-foreground/25 bg-background px-2.5 py-1 text-xs font-semibold text-foreground hover:border-foreground/50"
-          >
-            <Maximize2 className="h-3.5 w-3.5" aria-hidden />
-            Enter fullscreen
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {cam.enabled && cam.status === "active" && cam.stream && (
+            <button
+              type="button"
+              onClick={() => setShowPreview((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-[8px] border border-foreground/25 bg-background px-2.5 py-1 text-xs font-semibold text-foreground hover:border-foreground/50"
+            >
+              {showPreview ? (
+                <>
+                  <EyeOff className="h-3.5 w-3.5" aria-hidden />
+                  Hide cam
+                </>
+              ) : (
+                <>
+                  <Eye className="h-3.5 w-3.5" aria-hidden />
+                  Show cam
+                </>
+              )}
+            </button>
+          )}
+          {camProblem && (
+            <button
+              type="button"
+              onClick={cam.retryCamera}
+              className="inline-flex items-center gap-1 rounded-[8px] border border-foreground/25 bg-background px-2.5 py-1 text-xs font-semibold text-foreground hover:border-foreground/50"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+              Retry camera
+            </button>
+          )}
+          {monitor.fullscreenSupported && !monitor.isFullscreen && (
+            <button
+              type="button"
+              onClick={() => void monitor.enterFullscreen()}
+              className="inline-flex items-center gap-1 rounded-[8px] border border-foreground/25 bg-background px-2.5 py-1 text-xs font-semibold text-foreground hover:border-foreground/50"
+            >
+              <Maximize2 className="h-3.5 w-3.5" aria-hidden />
+              Enter fullscreen
+            </button>
+          )}
+        </div>
       </div>
+
+      {cam.enabled && cam.status === "active" && cam.stream && showPreview && (
+        <div className="flex items-center justify-between gap-3 rounded-[10px] border border-border bg-card px-3 py-2">
+          <div className="flex items-center gap-3">
+            <LiveVideoPreview stream={cam.stream} className="h-14 w-20 shrink-0" />
+            <div className="text-xs">
+              <p className="font-semibold text-foreground">Webcam monitoring active (no audio)</p>
+              <p className={MUTED}>
+                Snapshots are checked periodically and never stored. Stay alone and clearly visible
+                in the frame.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {cam.enabled && cam.lastError && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center gap-2 rounded-[10px] border border-amber-500/60 bg-amber-50/80 px-3 py-2 text-xs font-medium text-foreground dark:bg-amber-950/30"
+        >
+          <CameraOff className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
+          <span>{cam.lastError}</span>
+        </div>
+      )}
 
       {monitor.lastNotice && (
         <div
@@ -250,6 +511,9 @@ export function IntegrityReportCard({
   const [showTimeline, setShowTimeline] = useState(
     report.events.length > 0 && report.events.length <= 6,
   );
+  const [showCameraLog, setShowCameraLog] = useState(
+    report.cameraChecks.some((c) => c.status === "flagged"),
+  );
   const [showQuestions, setShowQuestions] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -324,7 +588,11 @@ export function IntegrityReportCard({
       </div>
 
       {/* Key metrics */}
-      <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl
+        className={`mt-5 grid grid-cols-2 gap-3 ${
+          report.cameraSummary?.enabled ? "sm:grid-cols-5" : "sm:grid-cols-4"
+        }`}
+      >
         <div className="rounded-[10px] border border-border bg-card px-3 py-2.5">
           <dt className="text-xs text-foreground/70">Focus losses</dt>
           <dd className="mt-0.5 font-mono text-lg font-bold tabular-nums">
@@ -349,6 +617,19 @@ export function IntegrityReportCard({
             {report.shortcutCount}
           </dd>
         </div>
+        {report.cameraSummary?.enabled && (
+          <div className="rounded-[10px] border border-border bg-card px-3 py-2.5">
+            <dt className="text-xs text-foreground/70">Camera checks</dt>
+            <dd className="mt-0.5 font-mono text-lg font-bold tabular-nums">
+              {report.cameraSummary.checksCompleted}
+              {report.cameraSummary.flaggedChecks > 0 && (
+                <span className="ml-1 text-xs font-semibold text-rose-700 dark:text-rose-400">
+                  ({report.cameraSummary.flaggedChecks} flagged)
+                </span>
+              )}
+            </dd>
+          </div>
+        )}
       </dl>
 
       {/* Behavioral & security findings */}
@@ -380,8 +661,22 @@ export function IntegrityReportCard({
         </ul>
       )}
 
-      {/* Expandable event timeline & per-question timing */}
+      {/* Expandable event timeline, camera log & per-question timing */}
       <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-border/70 pt-3 text-xs font-semibold">
+        {report.cameraChecks.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowCameraLog((v) => !v)}
+            className="inline-flex items-center gap-1 text-foreground hover:underline"
+          >
+            {showCameraLog ? (
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+            ) : (
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+            )}
+            Camera check log ({report.cameraChecks.length})
+          </button>
+        )}
         {report.events.length > 0 && (
           <button
             type="button"
@@ -411,6 +706,36 @@ export function IntegrityReportCard({
           </button>
         )}
       </div>
+
+      {showCameraLog && report.cameraChecks.length > 0 && (
+        <div className="mt-3 rounded-[10px] border border-border bg-card p-3 text-xs">
+          <p className={`mb-2 text-[11px] ${MUTED}`}>
+            No webcam images were saved — only timestamped text observations from each AI check.
+          </p>
+          <ol className="max-h-56 space-y-1.5 overflow-y-auto">
+            {report.cameraChecks.map((chk) => (
+              <li key={chk.id} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <span className="font-mono font-bold tabular-nums text-foreground/70">
+                  {formatElapsed(chk.atMs)}
+                </span>
+                <span className="font-semibold text-foreground">{chk.questionLabel}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                    chk.status === "flagged"
+                      ? "bg-rose-100 text-rose-900 dark:bg-rose-900/50 dark:text-rose-200"
+                      : chk.status === "error"
+                        ? "bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200"
+                        : "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-200"
+                  }`}
+                >
+                  {chk.status === "flagged" ? "Flagged" : chk.status === "error" ? "Error" : "OK"}
+                </span>
+                <span className="text-foreground/85">{chk.reason}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
 
       {showTimeline && report.events.length > 0 && (
         <ol className="mt-3 max-h-56 space-y-1.5 overflow-y-auto rounded-[10px] border border-border bg-card p-3 text-xs">

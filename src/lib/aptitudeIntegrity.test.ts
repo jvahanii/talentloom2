@@ -132,4 +132,74 @@ describe("evaluateIntegrity", () => {
     expect(report.flags.some((f) => f.id === "motionless-pauses")).toBe(true);
     expect(report.score).toBeLessThan(100);
   });
+
+  it("scores and reports camera findings (phone and second person) without storing images", () => {
+    const snap = baseSnapshot({
+      settings: {
+        ...DEFAULT_INTEGRITY_SETTINGS,
+        enabled: true,
+        cameraMonitoring: true,
+        cameraIntervalSec: 30,
+      },
+      events: [
+        {
+          id: "cam-1",
+          type: "camera_phone_detected",
+          atMs: 32_000,
+          questionIndex: 1,
+          questionLabel: "Puzzle 2",
+          detail: "Smartphone held up toward the screen",
+        },
+        {
+          id: "cam-2",
+          type: "camera_multiple_people",
+          atMs: 65_000,
+          questionIndex: 2,
+          questionLabel: "Puzzle 3",
+          detail: "Two people visible in frame",
+        },
+      ],
+      cameraChecks: [
+        {
+          id: "chk-1",
+          atMs: 5_000,
+          questionIndex: 0,
+          questionLabel: "Puzzle 1",
+          status: "ok",
+          personCount: 1,
+          flags: [],
+          reason: "Single test-taker facing the screen.",
+          confidence: "high",
+        },
+        {
+          id: "chk-2",
+          atMs: 32_000,
+          questionIndex: 1,
+          questionLabel: "Puzzle 2",
+          status: "flagged",
+          personCount: 1,
+          flags: ["Phone / camera"],
+          reason: "Smartphone held up toward the screen",
+          confidence: "high",
+        },
+      ],
+      cameraSummary: {
+        enabled: true,
+        permissionGranted: true,
+        checksCompleted: 2,
+        checksFailed: 0,
+        flaggedChecks: 1,
+      },
+    });
+
+    const report = evaluateIntegrity(snap);
+    expect(report.verdict).toBe("low");
+    expect(report.cameraFlagCount).toBe(2);
+    expect(report.flags.some((f) => f.id === "camera-phone")).toBe(true);
+    expect(report.flags.some((f) => f.id === "camera-multiple-people")).toBe(true);
+
+    const text = formatIntegrityReportText(snap, report, "10 of 15 right");
+    expect(text).toContain("Camera checks: 2 completed, 1 flagged");
+    expect(text).toContain("Smartphone held up toward the screen");
+  });
 });

@@ -1,6 +1,6 @@
 {
   "name": "Talentloom",
   "description": "One shared candidate flow. Track candidates, positions, and hiring analytics in one place.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["camera"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

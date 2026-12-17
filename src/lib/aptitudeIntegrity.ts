@@ -13,7 +13,12 @@ export type IntegrityEventType =
   | "screenshot_shortcut"
   | "devtools_shortcut"
   | "keyboard_blocked"
-  | "automation_detected";
+  | "automation_detected"
+  | "camera_phone_detected"
+  | "camera_multiple_people"
+  | "camera_no_person"
+  | "camera_blocked"
+  | "camera_stream_stopped";
 
 export interface IntegrityEvent {
   id: string;
@@ -48,18 +53,45 @@ export interface QuestionBehavior {
   unanswered?: boolean;
 }
 
+export interface CameraCheckRecord {
+  id: string;
+  /** Milliseconds elapsed since the test started. */
+  atMs: number;
+  questionIndex: number;
+  questionLabel: string;
+  status: "ok" | "flagged" | "error";
+  personCount?: number;
+  flags: string[];
+  reason: string;
+  confidence?: "low" | "medium" | "high";
+}
+
+export interface CameraSummary {
+  enabled: boolean;
+  permissionGranted: boolean;
+  checksCompleted: number;
+  checksFailed: number;
+  flaggedChecks: number;
+}
+
 export interface IntegritySettings {
   enabled: boolean;
   /** Disable keyboard answer shortcuts (mouse/touch only) unless accessibility override is needed. */
   mouseOnly: boolean;
   /** Request fullscreen at start and warn if exited. */
   requireFullscreen: boolean;
+  /** Periodically analyze webcam snapshots (~30s) for phones, second person, or leaving frame. */
+  cameraMonitoring: boolean;
+  /** Nominal interval in seconds between camera snapshots (randomized ±5s). */
+  cameraIntervalSec: number;
 }
 
 export const DEFAULT_INTEGRITY_SETTINGS: IntegritySettings = {
   enabled: false,
   mouseOnly: true,
   requireFullscreen: true,
+  cameraMonitoring: false,
+  cameraIntervalSec: 30,
 };
 
 export interface IntegritySnapshot {
@@ -71,6 +103,8 @@ export interface IntegritySnapshot {
   fullscreenEntered: boolean;
   events: IntegrityEvent[];
   questions: QuestionBehavior[];
+  cameraChecks?: CameraCheckRecord[];
+  cameraSummary?: CameraSummary;
 }
 
 export type IntegrityVerdict = "high" | "medium" | "low";
@@ -92,6 +126,9 @@ export interface IntegrityReport {
   blockedActionCount: number;
   shortcutCount: number;
   fullscreenExitCount: number;
+  cameraFlagCount: number;
+  cameraChecks: CameraCheckRecord[];
+  cameraSummary?: CameraSummary;
   flags: IntegrityFlag[];
   events: IntegrityEvent[];
   questions: QuestionBehavior[];
@@ -110,6 +147,11 @@ export const EVENT_LABELS: Record<IntegrityEventType, string> = {
   devtools_shortcut: "Developer tools shortcut detected",
   keyboard_blocked: "Keyboard shortcut ignored (mouse-only)",
   automation_detected: "Browser automation signal detected",
+  camera_phone_detected: "Camera check: phone or camera visible",
+  camera_multiple_people: "Camera check: multiple people in frame",
+  camera_no_person: "Camera check: no person visible in frame",
+  camera_blocked: "Camera check: lens covered or dark",
+  camera_stream_stopped: "Camera disconnected during test",
 };
 
 /** Formats elapsed milliseconds as "+mm:ss". */
@@ -142,6 +184,11 @@ function emptyCounts(): Record<IntegrityEventType, number> {
     devtools_shortcut: 0,
     keyboard_blocked: 0,
     automation_detected: 0,
+    camera_phone_detected: 0,
+    camera_multiple_people: 0,
+    camera_no_person: 0,
+    camera_blocked: 0,
+    camera_stream_stopped: 0,
   };
 }
 
@@ -165,6 +212,12 @@ export function evaluateIntegrity(snapshot: IntegritySnapshot): IntegrityReport 
     counts.copy_attempt + counts.cut_attempt + counts.paste_attempt + counts.context_menu;
   const shortcutCount = counts.screenshot_shortcut + counts.devtools_shortcut;
   const fullscreenExitCount = counts.fullscreen_exit;
+  const cameraFlagCount =
+    counts.camera_phone_detected +
+    counts.camera_multiple_people +
+    counts.camera_no_person +
+    counts.camera_blocked +
+    counts.camera_stream_stopped;
 
   let penalty = 0;
   const flags: IntegrityFlag[] = [];
@@ -294,6 +347,70 @@ export function evaluateIntegrity(snapshot: IntegritySnapshot): IntegrityReport 
     });
   }
 
+  // 9. Camera proctoring findings
+  if (counts.camera_phone_detected > 0) {
+    penalty += Math.min(50, counts.camera_phone_detected * 30);
+    flags.push({
+      id: "camera-phone",
+      severity: "critical",
+      title: `Phone or camera spotted in webcam frame (${counts.camera_phone_detected}×)`,
+      detail:
+        "Periodic AI snapshot analysis spotted a phone, camera, or secondary device during the test. Always confirm with a brief live follow-up.",
+    });
+  }
+
+  if (counts.camera_multiple_people > 0) {
+    penalty += Math.min(45, counts.camera_multiple_people * 25);
+    flags.push({
+      id: "camera-multiple-people",
+      severity: "critical",
+      title: `Multiple people spotted in webcam frame (${counts.camera_multiple_people}×)`,
+      detail:
+        "More than one person appeared in the camera frame during the test. Verify whether assistance occurred or someone simply walked past.",
+    });
+  }
+
+  if (counts.camera_blocked > 0) {
+    penalty += Math.min(30, counts.camera_blocked * 15);
+    flags.push({
+      id: "camera-blocked",
+      severity: "warning",
+      title: `Webcam covered or too dark (${counts.camera_blocked}×)`,
+      detail: "One or more snapshots were obstructed or completely dark.",
+    });
+  }
+
+  if (counts.camera_no_person > 0) {
+    penalty += Math.min(25, counts.camera_no_person * 12);
+    flags.push({
+      id: "camera-absent",
+      severity: counts.camera_no_person >= 2 ? "warning" : "info",
+      title: `No person visible in webcam frame (${counts.camera_no_person}×)`,
+      detail: "The test-taker was not visible in front of the camera during one or more checks.",
+    });
+  }
+
+  if (counts.camera_stream_stopped > 0) {
+    penalty += 25;
+    flags.push({
+      id: "camera-stopped",
+      severity: "warning",
+      title: "Webcam stream disconnected mid-test",
+      detail: "Camera access ended before the test finished.",
+    });
+  }
+
+  if (snapshot.cameraSummary?.enabled && !snapshot.cameraSummary.permissionGranted) {
+    penalty += 15;
+    flags.push({
+      id: "camera-denied",
+      severity: "warning",
+      title: "Camera permission was not granted",
+      detail:
+        "Camera check mode was turned on, but the browser did not receive webcam access so visual checks could not run.",
+    });
+  }
+
   const score = Math.max(0, Math.min(100, Math.round(100 - penalty)));
   const verdict: IntegrityVerdict = score >= 80 ? "high" : score >= 50 ? "medium" : "low";
   const verdictLabel =
@@ -309,7 +426,7 @@ export function evaluateIntegrity(snapshot: IntegritySnapshot): IntegrityReport 
       : verdict === "high"
         ? "Minor activity was logged, with no strong signs of external assistance."
         : verdict === "medium"
-          ? "Some focus or shortcut events occurred. Review the timeline below before relying on the score."
+          ? "Some focus, shortcut, or camera events occurred. Review the timeline below before relying on the score."
           : "Multiple integrity signals were detected. We recommend a 3–5 minute live verification test in an interview.";
 
   return {
@@ -322,6 +439,9 @@ export function evaluateIntegrity(snapshot: IntegritySnapshot): IntegrityReport 
     blockedActionCount,
     shortcutCount,
     fullscreenExitCount,
+    cameraFlagCount,
+    cameraChecks: snapshot.cameraChecks ?? [],
+    cameraSummary: snapshot.cameraSummary,
     flags,
     events: snapshot.events,
     questions: snapshot.questions,
@@ -350,8 +470,14 @@ export function formatIntegrityReportText(
     `Duration: ${formatShortDuration(snapshot.finishedAt - snapshot.startedAt)}`,
     `Focus losses: ${report.focusLossCount} (time away: ${formatShortDuration(report.totalAwayMs)})`,
     `Blocked actions (copy/paste/menu): ${report.blockedActionCount} | Screenshot/DevTools keys: ${report.shortcutCount} | Fullscreen exits: ${report.fullscreenExitCount}`,
-    `Mode: Anti-cheat ON${snapshot.settings.mouseOnly ? " · Mouse/touch only" : " · Keyboard allowed"}`,
+    `Mode: Anti-cheat ON${snapshot.settings.mouseOnly ? " · Mouse/touch only" : " · Keyboard allowed"}${snapshot.settings.cameraMonitoring ? ` · Camera checks (~${snapshot.settings.cameraIntervalSec}s)` : ""}`,
   ];
+
+  if (snapshot.cameraSummary?.enabled) {
+    lines.push(
+      `Camera checks: ${snapshot.cameraSummary.checksCompleted} completed, ${snapshot.cameraSummary.flaggedChecks} flagged (images not stored)`,
+    );
+  }
 
   if (report.flags.length > 0) {
     lines.push("", "Findings:");
@@ -360,6 +486,14 @@ export function formatIntegrityReportText(
     }
   } else {
     lines.push("", "Findings: None — clean session.");
+  }
+
+  if (report.cameraChecks.length > 0) {
+    lines.push("", "Camera check log (no images retained):");
+    for (const c of report.cameraChecks.slice(0, 30)) {
+      const tag = c.status === "flagged" ? "FLAG" : c.status === "error" ? "ERR" : "OK";
+      lines.push(`- ${formatElapsed(c.atMs)} · ${c.questionLabel} [${tag}]: ${c.reason}`);
+    }
   }
 
   if (report.events.length > 0) {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useCameraProctor, type CameraMonitorState } from "@/components/aptitude/useCameraProctor";
 import {
   EVENT_LABELS,
   type IntegrityEvent,
@@ -26,6 +27,7 @@ export interface IntegrityMonitor {
   eventCount: number;
   focusLossCount: number;
   lastNotice: string | null;
+  camera: CameraMonitorState;
   enterFullscreen: () => Promise<void>;
   resumeFromShield: (skipFullscreen?: boolean) => void;
   /** Finalizes all timings and returns a snapshot for the Results screen. */
@@ -155,6 +157,14 @@ export function useIntegrityMonitor({
     },
     [flashNotice],
   );
+
+  const cameraProctor = useCameraProctor({
+    enabled: enabled && settings.cameraMonitoring,
+    intervalSec: settings.cameraIntervalSec || 30,
+    startedAtRef,
+    currentQuestionRef: currentRef,
+    onFlagEvent: pushEvent,
+  });
 
   // Flush time into the previous question whenever the active question changes.
   useEffect(() => {
@@ -419,6 +429,7 @@ export function useIntegrityMonitor({
         exitTestFullscreen();
       }
 
+      const cameraResult = settings.cameraMonitoring ? cameraProctor.stopAndCollect() : null;
       const questions = [...questionsRef.current.values()].sort((a, b) => a.index - b.index);
 
       return {
@@ -430,9 +441,11 @@ export function useIntegrityMonitor({
         fullscreenEntered: fullscreenEnteredRef.current,
         events: [...eventsRef.current],
         questions,
+        cameraChecks: cameraResult?.checks,
+        cameraSummary: cameraResult?.summary,
       };
     },
-    [testName, settings, fullscreenSupported, ensureQuestion],
+    [testName, settings, fullscreenSupported, ensureQuestion, cameraProctor],
   );
 
   return {
@@ -445,6 +458,7 @@ export function useIntegrityMonitor({
     eventCount,
     focusLossCount,
     lastNotice,
+    camera: cameraProctor.state,
     enterFullscreen,
     resumeFromShield,
     finalize,
