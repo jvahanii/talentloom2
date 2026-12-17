@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useCameraProctor, type CameraMonitorState } from "@/components/aptitude/useCameraProctor";
+import { INTEGRITY_EN, type IntegrityText } from "@/lib/integrityText";
 import {
-  EVENT_LABELS,
   type IntegrityEvent,
   type IntegrityEventType,
   type IntegritySettings,
@@ -18,6 +18,8 @@ export interface QuestionOutcome {
 }
 
 export interface IntegrityMonitor {
+  /** What the anti-cheat parts say, in the test's language. */
+  text: IntegrityText;
   enabled: boolean;
   mouseOnly: boolean;
   shielded: boolean;
@@ -64,8 +66,11 @@ export function useIntegrityMonitor({
   questionIndex,
   questionLabel,
   questionGroup,
+  text = INTEGRITY_EN,
 }: {
   testName: string;
+  /** The anti-cheat texts in the test's language; English if not given. */
+  text?: IntegrityText;
   settings: IntegritySettings;
   active: boolean;
   questionIndex: number;
@@ -91,6 +96,8 @@ export function useIntegrityMonitor({
   const lastPointerRef = useRef<number>(0);
   const fullscreenEnteredRef = useRef<boolean>(false);
   const noticeTimerRef = useRef<number | undefined>(undefined);
+  const textRef = useRef(text);
+  textRef.current = text;
 
   const [shieldReason, setShieldReason] = useState<"focus" | "fullscreen" | null>(null);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(
@@ -164,6 +171,7 @@ export function useIntegrityMonitor({
     startedAtRef,
     currentQuestionRef: currentRef,
     onFlagEvent: pushEvent,
+    text,
   });
 
   // Flush time into the previous question whenever the active question changes.
@@ -213,7 +221,10 @@ export function useIntegrityMonitor({
       rec.focusLosses += 1;
       pushEvent(away.type, {
         durationMs: dur,
-        notice: `${EVENT_LABELS[away.type]} (${Math.max(1, Math.round(dur / 1000))}s) — recorded`,
+        notice: textRef.current.awayNotice(
+          textRef.current.events[away.type],
+          Math.max(1, Math.round(dur / 1000)),
+        ),
       });
     };
 
@@ -248,7 +259,7 @@ export function useIntegrityMonitor({
         setShieldReason((r) => (r === "fullscreen" ? null : r));
       } else if (fullscreenEnteredRef.current) {
         pushEvent("fullscreen_exit", {
-          notice: "Exited fullscreen mode — recorded in integrity report",
+          notice: textRef.current.fullscreenExitNotice,
         });
         if (settings.requireFullscreen) {
           setShieldReason((r) => r ?? "fullscreen");
@@ -258,22 +269,22 @@ export function useIntegrityMonitor({
 
     const onCopy = (e: ClipboardEvent) => {
       e.preventDefault();
-      pushEvent("copy_attempt", { notice: "Copying is disabled during anti-cheat mode." });
+      pushEvent("copy_attempt", { notice: textRef.current.copyBlocked });
     };
 
     const onCut = (e: ClipboardEvent) => {
       e.preventDefault();
-      pushEvent("cut_attempt", { notice: "Cutting is disabled during anti-cheat mode." });
+      pushEvent("cut_attempt", { notice: textRef.current.cutBlocked });
     };
 
     const onPaste = (e: ClipboardEvent) => {
       e.preventDefault();
-      pushEvent("paste_attempt", { notice: "Pasting is disabled during anti-cheat mode." });
+      pushEvent("paste_attempt", { notice: textRef.current.pasteBlocked });
     };
 
     const onContextMenu = (e: MouseEvent) => {
       e.preventDefault();
-      pushEvent("context_menu", { notice: "Right-click menu is disabled during anti-cheat mode." });
+      pushEvent("context_menu", { notice: textRef.current.menuBlocked });
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -291,7 +302,7 @@ export function useIntegrityMonitor({
           e.key === "PrintScreen" ? "PrintScreen" : `${e.metaKey ? "Meta" : "Ctrl"}+Shift+${k}`;
         pushEvent("screenshot_shortcut", {
           detail: label,
-          notice: `Screenshot shortcut (${label}) detected and logged.`,
+          notice: textRef.current.screenshotNotice(label),
         });
         return;
       }
@@ -309,7 +320,7 @@ export function useIntegrityMonitor({
             : `${e.metaKey ? "Cmd" : "Ctrl"}+${e.shiftKey ? "Shift+" : ""}${k}`;
         pushEvent("devtools_shortcut", {
           detail: label,
-          notice: "Inspector shortcuts are disabled during anti-cheat mode.",
+          notice: textRef.current.devtoolsBlocked,
         });
         return;
       }
@@ -319,7 +330,7 @@ export function useIntegrityMonitor({
         e.preventDefault();
         pushEvent(k === "X" ? "cut_attempt" : "copy_attempt", {
           detail: `${e.metaKey ? "Cmd" : "Ctrl"}+${k}`,
-          notice: "Copy, print, and select-all shortcuts are disabled.",
+          notice: textRef.current.shortcutsBlocked,
         });
       }
     };
@@ -449,6 +460,7 @@ export function useIntegrityMonitor({
   );
 
   return {
+    text,
     enabled,
     mouseOnly: enabled && settings.mouseOnly,
     shielded: enabled && shieldReason !== null,

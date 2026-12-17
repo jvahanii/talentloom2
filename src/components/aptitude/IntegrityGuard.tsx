@@ -18,7 +18,6 @@ import {
   X,
 } from "lucide-react";
 import {
-  EVENT_LABELS,
   evaluateIntegrity,
   formatElapsed,
   formatIntegrityReportText,
@@ -27,6 +26,7 @@ import {
   type IntegritySnapshot,
 } from "@/lib/aptitudeIntegrity";
 import type { IntegrityMonitor } from "@/components/aptitude/useIntegrityMonitor";
+import { INTEGRITY_EN, type IntegrityText } from "@/lib/integrityText";
 import { BTN_PRIMARY, BTN_SECONDARY, LABEL, MUTED } from "@/components/aptitude/PuzzleParts";
 
 const CAMERA_INTERVAL_OPTIONS = [20, 30, 45] as const;
@@ -34,9 +34,11 @@ const CAMERA_INTERVAL_OPTIONS = [20, 30, 45] as const;
 /** Renders a mirrored live video element bound to an active MediaStream. */
 function LiveVideoPreview({
   stream,
+  label,
   className = "",
 }: {
   stream: MediaStream | null;
+  label: string;
   className?: string;
 }) {
   const ref = useRef<HTMLVideoElement | null>(null);
@@ -60,7 +62,7 @@ function LiveVideoPreview({
       autoPlay
       muted
       playsInline
-      aria-label="Live webcam preview"
+      aria-label={label}
       className={`-scale-x-100 rounded-[8px] border border-border bg-black object-cover ${className}`}
     />
   );
@@ -71,9 +73,12 @@ export function AntiCheatSetting({
   settings,
   setSettings,
   hasVisualPuzzles = false,
+  text: t = INTEGRITY_EN,
 }: {
   settings: IntegritySettings;
   setSettings: (next: IntegritySettings) => void;
+  /** What it says, in the test's language; English if not given. */
+  text?: IntegrityText;
   /** True for Mensa / Matrigma where puzzles switch to protected canvas rendering. */
   hasVisualPuzzles?: boolean;
 }) {
@@ -96,7 +101,7 @@ export function AntiCheatSetting({
       !navigator.mediaDevices ||
       typeof navigator.mediaDevices.getUserMedia !== "function"
     ) {
-      setTestCamError("Webcam is not supported in this browser.");
+      setTestCamError(t.noWebcamApi);
       return;
     }
 
@@ -118,8 +123,8 @@ export function AntiCheatSetting({
         const name = err instanceof DOMException ? err.name : "";
         setTestCamError(
           name === "NotAllowedError" || name === "PermissionDeniedError"
-            ? "Camera permission denied. Allow camera access in your browser bar."
-            : "Could not open webcam. Check that no other app is using it.",
+            ? t.allowCamera
+            : t.cannotOpenCamera,
         );
       });
 
@@ -130,13 +135,13 @@ export function AntiCheatSetting({
       }
       setTestStream(null);
     };
-  }, [testingCam, settings.enabled, settings.cameraMonitoring]);
+  }, [testingCam, settings.enabled, settings.cameraMonitoring, t]);
 
   return (
     <fieldset className="mt-6 rounded-[12px] border border-border bg-card px-4 py-4">
       <legend className="flex items-center gap-1.5 px-1 text-sm font-semibold">
         <ShieldCheck className="h-4 w-4 text-[#e86fa6]" aria-hidden />
-        Anti-cheat &amp; integrity mode
+        {t.legend}
       </legend>
       <label className="flex cursor-pointer items-start gap-2.5 text-[0.95rem]">
         <input
@@ -146,13 +151,8 @@ export function AntiCheatSetting({
           className="mt-1 h-4 w-4 accent-[#e86fa6]"
         />
         <span>
-          <span className="font-medium">Turn on anti-cheat monitoring</span>
-          <span className={`block text-sm ${MUTED}`}>
-            Recommended for hiring assessments. Hides “Show answer”, shields the screen if focus
-            leaves the window, blocks copy &amp; right-click
-            {hasVisualPuzzles ? ", renders puzzles on protected canvas" : ""}, and builds an
-            integrity report at the end.
-          </span>
+          <span className="font-medium">{t.turnOn}</span>
+          <span className={`block text-sm ${MUTED}`}>{t.turnOnHelp(hasVisualPuzzles)}</span>
         </span>
       </label>
 
@@ -166,11 +166,8 @@ export function AntiCheatSetting({
               className="mt-0.5 h-4 w-4 accent-[#e86fa6]"
             />
             <span>
-              <span className="font-medium">Mouse / touch only (disable keyboard shortcuts)</span>
-              <span className={`block text-xs ${MUTED}`}>
-                Adds friction against shortcut tools. Uncheck if keyboard navigation is needed for
-                accessibility.
-              </span>
+              <span className="font-medium">{t.mouseOnly}</span>
+              <span className={`block text-xs ${MUTED}`}>{t.mouseOnlyHelp}</span>
             </span>
           </label>
           <label className="flex cursor-pointer items-start gap-2">
@@ -181,10 +178,8 @@ export function AntiCheatSetting({
               className="mt-0.5 h-4 w-4 accent-[#e86fa6]"
             />
             <span>
-              <span className="font-medium">Request fullscreen mode</span>
-              <span className={`block text-xs ${MUTED}`}>
-                Enters fullscreen on start and flags exits to another window or split screen.
-              </span>
+              <span className="font-medium">{t.fullscreen}</span>
+              <span className={`block text-xs ${MUTED}`}>{t.fullscreenHelp}</span>
             </span>
           </label>
 
@@ -203,21 +198,16 @@ export function AntiCheatSetting({
               <span>
                 <span className="inline-flex items-center gap-1.5 font-medium">
                   <Camera className="h-3.5 w-3.5 text-[#e86fa6]" aria-hidden />
-                  Local webcam check (in-browser, every ~{settings.cameraIntervalSec}s)
+                  {t.camera(settings.cameraIntervalSec)}
                 </span>
-                <span className={`block text-xs ${MUTED}`}>
-                  Runs locally in your browser via MediaPipe (video only, no audio). Checks face
-                  count (0 or 2+), phone visibility, head turned away, and covered lens. Images
-                  never leave your device — clean frames are discarded immediately, and only flagged
-                  snapshots are shown temporarily in the report.
-                </span>
+                <span className={`block text-xs ${MUTED}`}>{t.cameraHelp}</span>
               </span>
             </label>
 
             {settings.cameraMonitoring && (
               <div className="space-y-2.5 pl-6">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className={MUTED}>Check interval:</span>
+                  <span className={MUTED}>{t.checkInterval}</span>
                   {CAMERA_INTERVAL_OPTIONS.map((sec) => (
                     <button
                       key={sec}
@@ -239,7 +229,7 @@ export function AntiCheatSetting({
                     className="ml-auto inline-flex items-center gap-1 rounded-[7px] border border-foreground/25 bg-background px-2.5 py-0.5 font-semibold text-foreground hover:border-foreground/50"
                   >
                     <Camera className="h-3.5 w-3.5" aria-hidden />
-                    {testingCam ? "Stop preview" : "Test camera"}
+                    {testingCam ? t.stopPreview : t.testCamera}
                   </button>
                 </div>
 
@@ -249,14 +239,15 @@ export function AntiCheatSetting({
                       <p className="text-xs text-[#c2185b] dark:text-[#ff8bbb]">{testCamError}</p>
                     ) : testStream ? (
                       <div className="flex flex-wrap items-center gap-3">
-                        <LiveVideoPreview stream={testStream} className="h-24 w-32" />
-                        <p className={`max-w-xs text-xs ${MUTED}`}>
-                          Camera is ready. Make sure your face is clearly lit and visible. The
-                          preview closes automatically when you press Start.
-                        </p>
+                        <LiveVideoPreview
+                          stream={testStream}
+                          label={t.previewAria}
+                          className="h-24 w-32"
+                        />
+                        <p className={`max-w-xs text-xs ${MUTED}`}>{t.cameraReady}</p>
                       </div>
                     ) : (
-                      <p className={`text-xs ${MUTED}`}>Requesting camera permission…</p>
+                      <p className={`text-xs ${MUTED}`}>{t.askingPermission}</p>
                     )}
                   </div>
                 )}
@@ -273,6 +264,7 @@ export function AntiCheatSetting({
 export function IntegrityStatusBar({ monitor }: { monitor: IntegrityMonitor }) {
   const [showPreview, setShowPreview] = useState(true);
   if (!monitor.enabled) return null;
+  const t = monitor.text;
   const clean = monitor.eventCount === 0;
   const cam = monitor.camera;
   const camProblem =
@@ -295,12 +287,12 @@ export function IntegrityStatusBar({ monitor }: { monitor: IntegrityMonitor }) {
             ) : (
               <ShieldAlert className="h-4 w-4 text-amber-700 dark:text-amber-400" aria-hidden />
             )}
-            Anti-cheat active
+            {t.active}
           </span>
           {monitor.mouseOnly && (
             <span className="inline-flex items-center gap-1 text-foreground/80">
               <MousePointerClick className="h-3.5 w-3.5" aria-hidden />
-              Mouse / touch only
+              {t.mouseOnlyBadge}
             </span>
           )}
           {cam.enabled && (
@@ -317,24 +309,22 @@ export function IntegrityStatusBar({ monitor }: { monitor: IntegrityMonitor }) {
                 <Camera className="h-3.5 w-3.5" aria-hidden />
               )}
               {cam.status === "requesting"
-                ? "Starting camera…"
+                ? t.startingCamera
                 : cam.status === "active"
                   ? cam.modelsLoading
-                    ? "Loading local vision models…"
+                    ? t.loadingModels
                     : cam.checking
-                      ? "Running local check…"
-                      : `Local camera on · ${cam.checksCompleted} ${cam.checksCompleted === 1 ? "check" : "checks"}${cam.flaggedChecks > 0 ? ` (${cam.flaggedChecks} flagged)` : ""}`
+                      ? t.checkingNow
+                      : t.cameraOn(cam.checksCompleted, cam.flaggedChecks)
                   : cam.status === "denied"
-                    ? "Camera permission denied"
+                    ? t.cameraDenied
                     : cam.status === "stopped"
-                      ? "Camera disconnected"
-                      : "Camera unavailable"}
+                      ? t.cameraDisconnected
+                      : t.cameraUnavailable}
             </span>
           )}
           <span className="font-mono font-semibold tabular-nums text-foreground/85">
-            {clean
-              ? "0 flags"
-              : `${monitor.eventCount} ${monitor.eventCount === 1 ? "event" : "events"} logged`}
+            {t.eventsLogged(monitor.eventCount)}
           </span>
         </div>
 
@@ -348,12 +338,12 @@ export function IntegrityStatusBar({ monitor }: { monitor: IntegrityMonitor }) {
               {showPreview ? (
                 <>
                   <EyeOff className="h-3.5 w-3.5" aria-hidden />
-                  Hide cam
+                  {t.hideCamera}
                 </>
               ) : (
                 <>
                   <Eye className="h-3.5 w-3.5" aria-hidden />
-                  Show cam
+                  {t.showCamera}
                 </>
               )}
             </button>
@@ -365,7 +355,7 @@ export function IntegrityStatusBar({ monitor }: { monitor: IntegrityMonitor }) {
               className="inline-flex items-center gap-1 rounded-[8px] border border-foreground/25 bg-background px-2.5 py-1 text-xs font-semibold text-foreground hover:border-foreground/50"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden />
-              Retry camera
+              {t.retryCamera}
             </button>
           )}
           {monitor.fullscreenSupported && !monitor.isFullscreen && (
@@ -375,7 +365,7 @@ export function IntegrityStatusBar({ monitor }: { monitor: IntegrityMonitor }) {
               className="inline-flex items-center gap-1 rounded-[8px] border border-foreground/25 bg-background px-2.5 py-1 text-xs font-semibold text-foreground hover:border-foreground/50"
             >
               <Maximize2 className="h-3.5 w-3.5" aria-hidden />
-              Enter fullscreen
+              {t.enterFullscreen}
             </button>
           )}
         </div>
@@ -384,15 +374,14 @@ export function IntegrityStatusBar({ monitor }: { monitor: IntegrityMonitor }) {
       {cam.enabled && cam.status === "active" && cam.stream && showPreview && (
         <div className="flex items-center justify-between gap-3 rounded-[10px] border border-border bg-card px-3 py-2">
           <div className="flex items-center gap-3">
-            <LiveVideoPreview stream={cam.stream} className="h-14 w-20 shrink-0" />
+            <LiveVideoPreview
+              stream={cam.stream}
+              label={t.previewAria}
+              className="h-14 w-20 shrink-0"
+            />
             <div className="text-xs">
-              <p className="font-semibold text-foreground">
-                Local webcam monitoring active (browser-only, no audio)
-              </p>
-              <p className={MUTED}>
-                Frames are checked on your device and never uploaded. Only flagged snapshots are
-                shown temporarily in the report at the end.
-              </p>
+              <p className="font-semibold text-foreground">{t.monitoringOn}</p>
+              <p className={MUTED}>{t.monitoringOnHelp}</p>
             </div>
           </div>
         </div>
@@ -435,6 +424,7 @@ export function IntegrityProtectedArea({
   children: ReactNode;
 }) {
   if (!monitor.enabled) return <>{children}</>;
+  const t = monitor.text;
 
   return (
     <div
@@ -463,20 +453,16 @@ export function IntegrityProtectedArea({
           <div className="w-full max-w-md rounded-[16px] border-2 border-[#e86fa6] bg-card p-6 shadow-xl">
             <div className="flex items-center gap-2 text-[#c2185b] dark:text-[#ff8bbb]">
               <EyeOff className="h-5 w-5 shrink-0" aria-hidden />
-              <p className={LABEL}>Test paused — screen shielded</p>
+              <p className={LABEL}>{t.paused}</p>
             </div>
             <h2
               id="integrity-shield-title"
               className="mt-2 font-sans text-xl font-semibold tracking-tight text-foreground"
             >
-              {monitor.shieldReason === "fullscreen"
-                ? "Fullscreen mode was exited"
-                : "Focus left the test window"}
+              {monitor.shieldReason === "fullscreen" ? t.fullscreenExitedTitle : t.focusLeftTitle}
             </h2>
             <p className={`mt-2 text-sm leading-relaxed ${MUTED}`}>
-              {monitor.shieldReason === "fullscreen"
-                ? "Exiting fullscreen is recorded in the integrity report. Return to fullscreen to continue."
-                : "Switching tabs, opening another application, or clicking outside the test window is recorded in the integrity report. Stay inside this window until you finish."}
+              {monitor.shieldReason === "fullscreen" ? t.fullscreenExitedHelp : t.focusLeftHelp}
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <button
@@ -485,8 +471,8 @@ export function IntegrityProtectedArea({
                 className={BTN_PRIMARY}
               >
                 {monitor.shieldReason === "fullscreen" && monitor.fullscreenSupported
-                  ? "Return to fullscreen"
-                  : "Resume test"}
+                  ? t.returnToFullscreen
+                  : t.resume}
               </button>
               {monitor.shieldReason === "fullscreen" && (
                 <button
@@ -494,7 +480,7 @@ export function IntegrityProtectedArea({
                   onClick={() => monitor.resumeFromShield(true)}
                   className={BTN_SECONDARY}
                 >
-                  Continue anyway
+                  {t.continueAnyway}
                 </button>
               )}
             </div>
@@ -509,11 +495,14 @@ export function IntegrityProtectedArea({
 export function IntegrityReportCard({
   snapshot,
   scoreSummary,
+  text: t = INTEGRITY_EN,
 }: {
   snapshot: IntegritySnapshot;
   scoreSummary?: string;
+  /** What the report says, in the test's language; English if not given. */
+  text?: IntegrityText;
 }) {
-  const report = evaluateIntegrity(snapshot);
+  const report = evaluateIntegrity(snapshot, t);
   const [showTimeline, setShowTimeline] = useState(
     report.events.length > 0 && report.events.length <= 6,
   );
@@ -553,7 +542,7 @@ export function IntegrityReportCard({
           };
 
   const copyReport = async () => {
-    const text = formatIntegrityReportText(snapshot, report, scoreSummary);
+    const text = formatIntegrityReportText(snapshot, report, scoreSummary, t);
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -569,7 +558,7 @@ export function IntegrityReportCard({
         <div className="min-w-0">
           <p className={`flex items-center gap-1.5 ${LABEL}`}>
             <tone.Icon className="h-3.5 w-3.5 text-foreground" aria-hidden />
-            Integrity report
+            {t.reportTitle}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <span className="font-mono text-2xl font-bold tabular-nums text-foreground">
@@ -589,12 +578,12 @@ export function IntegrityReportCard({
           {copied ? (
             <>
               <Check className="h-4 w-4 text-emerald-600" aria-hidden />
-              Copied report
+              {t.copied}
             </>
           ) : (
             <>
               <Copy className="h-4 w-4" aria-hidden />
-              Copy report
+              {t.copyReport}
             </>
           )}
         </button>
@@ -607,37 +596,37 @@ export function IntegrityReportCard({
         }`}
       >
         <div className="rounded-[10px] border border-border bg-card px-3 py-2.5">
-          <dt className="text-xs text-foreground/70">Focus losses</dt>
+          <dt className="text-xs text-foreground/70">{t.focusLosses}</dt>
           <dd className="mt-0.5 font-mono text-lg font-bold tabular-nums">
             {report.focusLossCount}
           </dd>
         </div>
         <div className="rounded-[10px] border border-border bg-card px-3 py-2.5">
-          <dt className="text-xs text-foreground/70">Time away</dt>
+          <dt className="text-xs text-foreground/70">{t.timeAway}</dt>
           <dd className="mt-0.5 font-mono text-lg font-bold tabular-nums">
             {formatShortDuration(report.totalAwayMs)}
           </dd>
         </div>
         <div className="rounded-[10px] border border-border bg-card px-3 py-2.5">
-          <dt className="text-xs text-foreground/70">Copy / menu blocked</dt>
+          <dt className="text-xs text-foreground/70">{t.blockedActions}</dt>
           <dd className="mt-0.5 font-mono text-lg font-bold tabular-nums">
             {report.blockedActionCount}
           </dd>
         </div>
         <div className="rounded-[10px] border border-border bg-card px-3 py-2.5">
-          <dt className="text-xs text-foreground/70">Screenshot / DevTools</dt>
+          <dt className="text-xs text-foreground/70">{t.shortcutKeys}</dt>
           <dd className="mt-0.5 font-mono text-lg font-bold tabular-nums">
             {report.shortcutCount}
           </dd>
         </div>
         {report.cameraSummary?.enabled && (
           <div className="rounded-[10px] border border-border bg-card px-3 py-2.5">
-            <dt className="text-xs text-foreground/70">Camera checks</dt>
+            <dt className="text-xs text-foreground/70">{t.cameraChecks}</dt>
             <dd className="mt-0.5 font-mono text-lg font-bold tabular-nums">
               {report.cameraSummary.checksCompleted}
               {report.cameraSummary.flaggedChecks > 0 && (
                 <span className="ml-1 text-xs font-semibold text-rose-700 dark:text-rose-400">
-                  ({report.cameraSummary.flaggedChecks} flagged)
+                  {t.flaggedCount(report.cameraSummary.flaggedChecks)}
                 </span>
               )}
             </dd>
@@ -681,12 +670,9 @@ export function IntegrityReportCard({
             <div>
               <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
                 <Camera className="h-4 w-4 text-rose-600 dark:text-rose-400" aria-hidden />
-                Flagged snapshots ({flaggedPhotos.length})
+                {t.snapshotsTitle(flaggedPhotos.length)}
               </p>
-              <p className={`mt-0.5 text-xs ${MUTED}`}>
-                Held temporarily in browser memory only (never uploaded or saved). Click any image
-                to enlarge.
-              </p>
+              <p className={`mt-0.5 text-xs ${MUTED}`}>{t.snapshotsHelp}</p>
             </div>
             <button
               type="button"
@@ -697,7 +683,7 @@ export function IntegrityReportCard({
               className="inline-flex items-center gap-1 rounded-[8px] border border-border bg-background px-2.5 py-1 text-xs font-semibold text-foreground/80 hover:border-foreground/50 hover:text-foreground"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden />
-              Clear snapshots
+              {t.clearSnapshots}
             </button>
           </div>
 
@@ -714,7 +700,7 @@ export function IntegrityReportCard({
                 >
                   <img
                     src={chk.thumbnailDataUrl}
-                    alt={`Flagged snapshot at ${formatElapsed(chk.atMs)} on ${chk.questionLabel}`}
+                    alt={t.snapshotAlt(formatElapsed(chk.atMs), chk.questionLabel)}
                     className="aspect-[4/3] w-full object-cover transition-transform duration-150 group-hover:scale-[1.02]"
                   />
                   <span className="absolute left-2 top-2 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[11px] font-bold text-white">
@@ -747,7 +733,7 @@ export function IntegrityReportCard({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Flagged webcam snapshot"
+          aria-label={t.snapshotDialog}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
           onClick={() => setZoomedPhotoId(null)}
         >
@@ -765,7 +751,7 @@ export function IntegrityReportCard({
               <button
                 type="button"
                 onClick={() => setZoomedPhotoId(null)}
-                aria-label="Close preview"
+                aria-label={t.closePreview}
                 className="rounded-[8px] border border-border p-1 text-foreground/75 hover:border-foreground/50 hover:text-foreground"
               >
                 <X className="h-4 w-4" aria-hidden />
@@ -773,7 +759,7 @@ export function IntegrityReportCard({
             </div>
             <img
               src={zoomedPhoto.thumbnailDataUrl}
-              alt={`Flagged snapshot at ${formatElapsed(zoomedPhoto.atMs)}`}
+              alt={t.snapshotAlt(formatElapsed(zoomedPhoto.atMs), zoomedPhoto.questionLabel)}
               className="w-full bg-black object-contain"
             />
             <div className="space-y-1.5 px-4 py-3 text-xs">
@@ -806,7 +792,7 @@ export function IntegrityReportCard({
             ) : (
               <ChevronRight className="h-3.5 w-3.5" aria-hidden />
             )}
-            Camera check log ({report.cameraChecks.length})
+            {t.cameraLog(report.cameraChecks.length)}
           </button>
         )}
         {report.events.length > 0 && (
@@ -820,7 +806,7 @@ export function IntegrityReportCard({
             ) : (
               <ChevronRight className="h-3.5 w-3.5" aria-hidden />
             )}
-            Event timeline ({report.events.length})
+            {t.timeline(report.events.length)}
           </button>
         )}
         {report.questions.length > 0 && (
@@ -834,16 +820,14 @@ export function IntegrityReportCard({
             ) : (
               <ChevronRight className="h-3.5 w-3.5" aria-hidden />
             )}
-            Per-question timing ({report.questions.length})
+            {t.perQuestion(report.questions.length)}
           </button>
         )}
       </div>
 
       {showCameraLog && report.cameraChecks.length > 0 && (
         <div className="mt-3 rounded-[10px] border border-border bg-card p-3 text-xs">
-          <p className={`mb-2 text-[11px] ${MUTED}`}>
-            Processed 100% locally in your browser — no images were ever uploaded or saved.
-          </p>
+          <p className={`mb-2 text-[11px] ${MUTED}`}>{t.processedLocally}</p>
           <ol className="max-h-56 space-y-1.5 overflow-y-auto">
             {report.cameraChecks.map((chk) => (
               <li key={chk.id} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -860,7 +844,11 @@ export function IntegrityReportCard({
                         : "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-200"
                   }`}
                 >
-                  {chk.status === "flagged" ? "Flagged" : chk.status === "error" ? "Error" : "OK"}
+                  {chk.status === "flagged"
+                    ? t.statusFlagged
+                    : chk.status === "error"
+                      ? t.statusError
+                      : t.statusOk}
                 </span>
                 <span className="text-foreground/85">{chk.reason}</span>
               </li>
@@ -877,10 +865,10 @@ export function IntegrityReportCard({
                 {formatElapsed(ev.atMs)}
               </span>
               <span className="font-semibold text-foreground">{ev.questionLabel}</span>
-              <span className="text-foreground/85">{EVENT_LABELS[ev.type]}</span>
+              <span className="text-foreground/85">{t.events[ev.type]}</span>
               {ev.durationMs !== undefined && ev.durationMs > 0 && (
                 <span className="font-mono text-foreground/70">
-                  ({formatShortDuration(ev.durationMs)} away)
+                  {t.awayFor(formatShortDuration(ev.durationMs))}
                 </span>
               )}
               {ev.detail && <span className="font-mono text-foreground/65">[{ev.detail}]</span>}
@@ -894,12 +882,12 @@ export function IntegrityReportCard({
           <table className="w-full border-collapse text-left text-xs">
             <thead className="sticky top-0 border-b border-border bg-muted/70 text-[11px] uppercase tracking-wide text-foreground">
               <tr>
-                <th className="px-3 py-2">Item</th>
-                <th className="px-2 py-2">Level / Group</th>
-                <th className="px-2 py-2 text-right">Time</th>
-                <th className="px-2 py-2 text-right">Away</th>
-                <th className="px-2 py-2 text-right">Focus losses</th>
-                <th className="px-3 py-2 text-right">Result</th>
+                <th className="px-3 py-2">{t.colItem}</th>
+                <th className="px-2 py-2">{t.colGroup}</th>
+                <th className="px-2 py-2 text-right">{t.colTime}</th>
+                <th className="px-2 py-2 text-right">{t.colAway}</th>
+                <th className="px-2 py-2 text-right">{t.colFocusLosses}</th>
+                <th className="px-3 py-2 text-right">{t.colResult}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -922,12 +910,12 @@ export function IntegrityReportCard({
                   </td>
                   <td className="px-3 py-1.5 text-right font-medium">
                     {q.correct === null
-                      ? "Answered"
+                      ? t.answered
                       : q.unanswered
-                        ? "Skipped"
+                        ? t.skipped
                         : q.correct
-                          ? "Right"
-                          : "Wrong"}
+                          ? t.right
+                          : t.wrong}
                   </td>
                 </tr>
               ))}
@@ -936,12 +924,7 @@ export function IntegrityReportCard({
         </div>
       )}
 
-      <p className="mt-3 text-xs leading-relaxed text-foreground/75">
-        Remote monitoring detects tab switching, window blur, clipboard/shortcut attempts, and
-        suspicious timing patterns. Anything outside the webcam&apos;s view (a second screen, a phone
-        below the desk, someone off to the side) stays hidden from the browser, so pair high-stakes
-        results with a 3–5 minute live verification check.
-      </p>
+      <p className="mt-3 text-xs leading-relaxed text-foreground/75">{t.footer}</p>
     </div>
   );
 }

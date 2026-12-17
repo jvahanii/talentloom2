@@ -19,6 +19,7 @@ import {
   type IntegritySnapshot,
 } from "@/lib/aptitudeIntegrity";
 import { useIntegrityMonitor } from "@/components/aptitude/useIntegrityMonitor";
+import type { IntegrityText } from "@/lib/integrityText";
 import {
   IntegrityProtectedArea,
   IntegrityReportCard,
@@ -67,6 +68,8 @@ type Props = {
   onChangeTimer: () => void;
   /** What the test says; English by default. */
   text?: UiText;
+  /** What the anti-cheat parts say, in the same language; English by default. */
+  integrityText?: IntegrityText;
 };
 
 /** Runs one test from start to results. Give it a new `key` for a new test. */
@@ -129,6 +132,7 @@ function Running({
   shown,
   setShown,
   onFinish,
+  integrityText,
   t,
 }: Props & {
   t: UiText;
@@ -158,8 +162,9 @@ function Running({
     settings: integrity,
     active: true,
     questionIndex: index,
-    questionLabel: `Question ${index + 1}`,
+    questionLabel: t.question(index + 1),
     questionGroup: item.group,
+    text: integrityText,
   });
 
   const handleFinish = useCallback(() => {
@@ -170,7 +175,7 @@ function Running({
       ? monitor.finalize(
           items.map((it, i) => ({
             index: i,
-            label: `Question ${i + 1}`,
+            label: t.question(i + 1),
             group: it.group,
             correct: !shown[i] && answers[i] === it.answer,
             unanswered: answers[i] === null,
@@ -178,7 +183,7 @@ function Running({
         )
       : null;
     onFinish(snap);
-  }, [integrity.enabled, monitor, items, shown, answers, onFinish]);
+  }, [integrity.enabled, monitor, items, shown, answers, onFinish, t]);
 
   useEffect(() => {
     if (left !== null && left <= 0) handleFinish();
@@ -314,9 +319,9 @@ function Running({
       <p id="choice-test-note" className={`mt-3 text-xs ${MUTED}`}>
         {integrity.enabled ? (
           monitor.mouseOnly ? (
-            "Anti-cheat mode: mouse / touch input only. Focus changes and blocked shortcuts are recorded."
+            monitor.text.noteMouseOnly
           ) : (
-            "Anti-cheat mode active. Focus changes and blocked shortcuts are recorded."
+            monitor.text.noteActive
           )
         ) : (
           <>
@@ -559,6 +564,7 @@ function Results({
   integritySnapshot,
   onRestart,
   onChangeTimer,
+  integrityText,
   t,
 }: Props & {
   t: UiText;
@@ -594,7 +600,8 @@ function Results({
       {integritySnapshot && (
         <IntegrityReportCard
           snapshot={integritySnapshot}
-          scoreSummary={`${score} of ${items.length} right in ${clock(used)}`}
+          scoreSummary={`${t.scoreTitle(score, items.length)} (${clock(used)})`}
+          text={integrityText}
         />
       )}
 

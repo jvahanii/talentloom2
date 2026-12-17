@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { analyzeCanvasLocally, loadLocalVisionModels } from "@/lib/localCameraAnalyzer";
 import type { CameraCheckRecord, CameraSummary, IntegrityEventType } from "@/lib/aptitudeIntegrity";
+import type { IntegrityText } from "@/lib/integrityText";
 
 export type CameraStatus = "off" | "requesting" | "active" | "denied" | "unavailable" | "stopped";
 
@@ -56,7 +57,10 @@ export function useCameraProctor({
   startedAtRef,
   currentQuestionRef,
   onFlagEvent,
+  text,
 }: {
+  /** What the findings and messages say; they are kept in the report as written. */
+  text: IntegrityText;
   enabled: boolean;
   intervalSec: number;
   startedAtRef: React.MutableRefObject<number>;
@@ -87,6 +91,9 @@ export function useCameraProctor({
   const checksRef = useRef<CameraCheckRecord[]>([]);
   const failedCountRef = useRef(0);
   const flaggedCountRef = useRef(0);
+  // Read when a check runs, so a new text object doesn't restart the camera.
+  const textRef = useRef(text);
+  textRef.current = text;
 
   const stopTracks = useCallback(() => {
     window.clearTimeout(timerRef.current);
@@ -132,44 +139,45 @@ export function useCameraProctor({
       if (!ctx) return;
       ctx.drawImage(video, 0, 0, width, height);
 
-      const result = await analyzeCanvasLocally(canvas);
+      const t = textRef.current;
+      const result = await analyzeCanvasLocally(canvas, t);
 
       if (stoppedRef.current) return;
 
       const labels: string[] = [];
       if (result.phoneOrCameraDetected) {
-        labels.push("Phone");
+        labels.push(t.tagPhone);
         onFlagEvent("camera_phone_detected", {
           detail: result.reason,
-          notice: `Local camera check: ${result.reason}`,
+          notice: t.cameraNotice(result.reason),
         });
       }
       if (result.multiplePeopleDetected) {
-        labels.push(`${result.personCount} people`);
+        labels.push(t.tagPeople(result.personCount));
         onFlagEvent("camera_multiple_people", {
           detail: result.reason,
-          notice: `Local camera check: ${result.reason}`,
+          notice: t.cameraNotice(result.reason),
         });
       }
       if (result.cameraBlockedOrDark) {
-        labels.push("Camera blocked/dark");
+        labels.push(t.tagCovered);
         onFlagEvent("camera_blocked", {
           detail: result.reason,
-          notice: `Local camera check: ${result.reason}`,
+          notice: t.cameraNotice(result.reason),
         });
       }
       if (result.candidateAbsent) {
-        labels.push("No person visible");
+        labels.push(t.tagNobody);
         onFlagEvent("camera_no_person", {
           detail: result.reason,
-          notice: `Local camera check: ${result.reason}`,
+          notice: t.cameraNotice(result.reason),
         });
       }
       if (result.lookingAwayDetected) {
-        labels.push("Head turned away");
+        labels.push(t.tagLookingAway);
         onFlagEvent("camera_looking_away", {
           detail: result.reason,
-          notice: `Local camera check: ${result.reason}`,
+          notice: t.cameraNotice(result.reason),
         });
       }
 
@@ -202,10 +210,9 @@ export function useCameraProctor({
       setLastError(null);
     } catch (err) {
       if (stoppedRef.current) return;
-      const message =
-        err instanceof Error
-          ? err.message
-          : "Local browser vision check could not run on this device.";
+      // The library's own error text is English and technical; the visitor gets ours.
+      console.warn("Local camera check failed", err);
+      const message = textRef.current.cameraCheckFailed;
       failedCountRef.current += 1;
       setChecksFailed(failedCountRef.current);
       setLastError(message);
@@ -259,7 +266,7 @@ export function useCameraProctor({
         typeof navigator.mediaDevices.getUserMedia !== "function"
       ) {
         setStatus("unavailable");
-        setLastError("Webcam API is not available in this browser.");
+        setLastError(textRef.current.noWebcamApi);
         return;
       }
 
@@ -301,8 +308,8 @@ export function useCameraProctor({
             setStatus("stopped");
             setStream(null);
             onFlagEvent("camera_stream_stopped", {
-              detail: "Webcam stream ended before test finished",
-              notice: "Camera disconnected — recorded in integrity report.",
+              detail: textRef.current.cameraEnded,
+              notice: textRef.current.cameraEndedNotice,
             });
           };
         }
@@ -312,11 +319,8 @@ export function useCameraProctor({
         void loadLocalVisionModels()
           .catch((err) => {
             if (cancelled || stoppedRef.current) return;
-            const msg =
-              err instanceof Error
-                ? err.message
-                : "Could not load local vision models in this browser.";
-            setLastError(msg);
+            console.warn("Local vision models did not load", err);
+            setLastError(textRef.current.modelsFailed);
           })
           .finally(() => {
             if (!cancelled && !stoppedRef.current) {
@@ -329,10 +333,10 @@ export function useCameraProctor({
         const name = err instanceof DOMException ? err.name : "";
         if (name === "NotAllowedError" || name === "PermissionDeniedError") {
           setStatus("denied");
-          setLastError("Camera permission denied. Allow camera access or retry.");
+          setLastError(textRef.current.cameraDeniedRetry);
         } else {
           setStatus("unavailable");
-          setLastError("No webcam detected or camera is busy in another app.");
+          setLastError(textRef.current.noWebcam);
         }
       }
     };

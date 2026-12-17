@@ -1,6 +1,8 @@
 /* Anti-cheat & integrity evaluation engine for aptitude tests.
  * Collects browser focus, shortcut, and per-question behavioral signals
  * and computes a transparent integrity report for recruiters. */
+import { en as INTEGRITY_EN } from "./integrityText/en";
+import type { IntegrityText } from "./integrityText/types";
 
 export type IntegrityEventType =
   | "tab_switch"
@@ -138,25 +140,8 @@ export interface IntegrityReport {
   counts: Record<IntegrityEventType, number>;
 }
 
-export const EVENT_LABELS: Record<IntegrityEventType, string> = {
-  tab_switch: "Switched browser tab",
-  window_blur: "Focus left test window",
-  fullscreen_exit: "Exited fullscreen mode",
-  copy_attempt: "Copy attempt blocked",
-  cut_attempt: "Cut attempt blocked",
-  paste_attempt: "Paste attempt blocked",
-  context_menu: "Right-click menu blocked",
-  screenshot_shortcut: "Screenshot shortcut detected",
-  devtools_shortcut: "Developer tools shortcut detected",
-  keyboard_blocked: "Keyboard shortcut ignored (mouse-only)",
-  automation_detected: "Browser automation signal detected",
-  camera_phone_detected: "Camera check: phone or camera visible",
-  camera_multiple_people: "Camera check: multiple people in frame",
-  camera_no_person: "Camera check: no person visible in frame",
-  camera_blocked: "Camera check: lens covered or dark",
-  camera_looking_away: "Camera check: head turned away from screen",
-  camera_stream_stopped: "Camera disconnected during test",
-};
+/** The events' names in English; the report takes them from its IntegrityText. */
+export const EVENT_LABELS: Record<IntegrityEventType, string> = INTEGRITY_EN.events;
 
 /** Formats elapsed milliseconds as "+mm:ss". */
 export function formatElapsed(ms: number): string {
@@ -201,7 +186,10 @@ function emptyCounts(): Record<IntegrityEventType, number> {
  * Evaluates raw monitoring events and per-question behavioral metrics into a
  * transparent integrity score (0–100), risk verdict, and recruiter-readable flags.
  */
-export function evaluateIntegrity(snapshot: IntegritySnapshot): IntegrityReport {
+export function evaluateIntegrity(
+  snapshot: IntegritySnapshot,
+  t: IntegrityText = INTEGRITY_EN,
+): IntegrityReport {
   const counts = emptyCounts();
   let totalAwayMs = 0;
 
@@ -236,11 +224,12 @@ export function evaluateIntegrity(snapshot: IntegritySnapshot): IntegrityReport 
     flags.push({
       id: "focus-loss",
       severity: focusLossCount >= 3 || totalAwayMs >= 15_000 ? "critical" : "warning",
-      title: `Left test window ${focusLossCount} ${focusLossCount === 1 ? "time" : "times"}`,
-      detail:
-        totalAwayMs > 0
-          ? `Total time outside the test window: ${formatShortDuration(totalAwayMs)} (${counts.tab_switch} tab ${counts.tab_switch === 1 ? "switch" : "switches"}, ${counts.window_blur} window focus ${counts.window_blur === 1 ? "loss" : "losses"}).`
-          : `${counts.tab_switch} tab ${counts.tab_switch === 1 ? "switch" : "switches"}, ${counts.window_blur} window focus ${counts.window_blur === 1 ? "loss" : "losses"}.`,
+      title: t.focusLossTitle(focusLossCount),
+      detail: t.focusLossDetail(
+        totalAwayMs > 0 ? formatShortDuration(totalAwayMs) : null,
+        counts.tab_switch,
+        counts.window_blur,
+      ),
     });
   }
 
@@ -250,9 +239,8 @@ export function evaluateIntegrity(snapshot: IntegritySnapshot): IntegrityReport 
     flags.push({
       id: "screenshot-shortcut",
       severity: "critical",
-      title: `Screenshot shortcut detected (${counts.screenshot_shortcut}×)`,
-      detail:
-        "A screenshot key combination (such as PrintScreen or Snipping shortcut) was pressed during the test.",
+      title: t.screenshotTitle(counts.screenshot_shortcut),
+      detail: t.screenshotDetail,
     });
   }
 
@@ -261,8 +249,8 @@ export function evaluateIntegrity(snapshot: IntegritySnapshot): IntegrityReport 
     flags.push({
       id: "devtools-shortcut",
       severity: "critical",
-      title: `Developer tools shortcut detected (${counts.devtools_shortcut}×)`,
-      detail: "A browser inspector or view-source shortcut was pressed during the test.",
+      title: t.devtoolsTitle(counts.devtools_shortcut),
+      detail: t.devtoolsDetail,
     });
   }
 
@@ -274,8 +262,12 @@ export function evaluateIntegrity(snapshot: IntegritySnapshot): IntegrityReport 
     flags.push({
       id: "blocked-clipboard",
       severity: counts.copy_attempt + counts.paste_attempt > 0 ? "warning" : "info",
-      title: `${blockedActionCount} blocked clipboard or menu ${blockedActionCount === 1 ? "attempt" : "attempts"}`,
-      detail: `Copy/cut: ${counts.copy_attempt + counts.cut_attempt}, Paste: ${counts.paste_attempt}, Right-click: ${counts.context_menu}.`,
+      title: t.clipboardTitle(blockedActionCount),
+      detail: t.clipboardDetail(
+        counts.copy_attempt + counts.cut_attempt,
+        counts.paste_attempt,
+        counts.context_menu,
+      ),
     });
   }
 
@@ -285,8 +277,8 @@ export function evaluateIntegrity(snapshot: IntegritySnapshot): IntegrityReport 
     flags.push({
       id: "fullscreen-exit",
       severity: fullscreenExitCount >= 2 ? "warning" : "info",
-      title: `Exited fullscreen ${fullscreenExitCount} ${fullscreenExitCount === 1 ? "time" : "times"}`,
-      detail: "Leaving fullscreen can indicate switching to another application or split screen.",
+      title: t.fullscreenTitle(fullscreenExitCount),
+      detail: t.fullscreenDetail,
     });
   }
 
@@ -296,9 +288,8 @@ export function evaluateIntegrity(snapshot: IntegritySnapshot): IntegrityReport 
     flags.push({
       id: "automation",
       severity: "critical",
-      title: "Browser automation detected",
-      detail:
-        "The browser reported an automated/WebDriver session. Verify the result in a live follow-up.",
+      title: t.automationTitle,
+      detail: t.automationDetail,
     });
   }
 
@@ -311,11 +302,13 @@ export function evaluateIntegrity(snapshot: IntegritySnapshot): IntegrityReport 
     flags.push({
       id: "blur-then-correct",
       severity: "critical",
-      title: `Answered correctly after leaving window on ${blurThenCorrect.length} questions`,
-      detail: `Questions: ${blurThenCorrect
-        .slice(0, 5)
-        .map((q) => `${q.label} (${formatShortDuration(q.awayMs)} away)`)
-        .join(", ")}${blurThenCorrect.length > 5 ? "…" : ""}.`,
+      title: t.awayThenRightTitle(blurThenCorrect.length),
+      detail: t.awayThenRightDetail(
+        `${blurThenCorrect
+          .slice(0, 5)
+          .map((q) => t.awayItem(q.label, formatShortDuration(q.awayMs)))
+          .join(", ")}${blurThenCorrect.length > 5 ? "…" : ""}`,
+      ),
     });
   }
 
@@ -333,9 +326,8 @@ export function evaluateIntegrity(snapshot: IntegritySnapshot): IntegrityReport 
     flags.push({
       id: "motionless-pauses",
       severity: "warning",
-      title: `Long motionless pauses before ${motionlessRight.length} correct answers`,
-      detail:
-        "Repeated 14s+ pauses with almost no mouse/touch movement before solving harder items can occur when consulting a second device. Consider a brief live verification.",
+      title: t.motionlessTitle(motionlessRight.length),
+      detail: t.motionlessDetail,
     });
   }
 
@@ -348,8 +340,8 @@ export function evaluateIntegrity(snapshot: IntegritySnapshot): IntegrityReport 
     flags.push({
       id: "ultra-fast",
       severity: "warning",
-      title: `${ultraFastRight.length} correct answers under 1.5 seconds`,
-      detail: "Multiple rapid correct answers faster than typical visual inspection time.",
+      title: t.tooFastTitle(ultraFastRight.length),
+      detail: t.tooFastDetail,
     });
   }
 
@@ -359,9 +351,8 @@ export function evaluateIntegrity(snapshot: IntegritySnapshot): IntegrityReport 
     flags.push({
       id: "camera-phone",
       severity: "critical",
-      title: `Phone or camera spotted in webcam frame (${counts.camera_phone_detected}×)`,
-      detail:
-        "Periodic AI snapshot analysis spotted a phone, camera, or secondary device during the test. Always confirm with a brief live follow-up.",
+      title: t.phoneTitle(counts.camera_phone_detected),
+      detail: t.phoneDetail,
     });
   }
 
@@ -370,9 +361,8 @@ export function evaluateIntegrity(snapshot: IntegritySnapshot): IntegrityReport 
     flags.push({
       id: "camera-multiple-people",
       severity: "critical",
-      title: `Multiple people spotted in webcam frame (${counts.camera_multiple_people}×)`,
-      detail:
-        "More than one person appeared in the camera frame during the test. Verify whether assistance occurred or someone simply walked past.",
+      title: t.peopleTitle(counts.camera_multiple_people),
+      detail: t.peopleDetail,
     });
   }
 
@@ -381,8 +371,8 @@ export function evaluateIntegrity(snapshot: IntegritySnapshot): IntegrityReport 
     flags.push({
       id: "camera-blocked",
       severity: "warning",
-      title: `Webcam covered or too dark (${counts.camera_blocked}×)`,
-      detail: "One or more snapshots were obstructed or completely dark.",
+      title: t.coveredTitle(counts.camera_blocked),
+      detail: t.coveredDetail,
     });
   }
 
@@ -391,8 +381,8 @@ export function evaluateIntegrity(snapshot: IntegritySnapshot): IntegrityReport 
     flags.push({
       id: "camera-absent",
       severity: counts.camera_no_person >= 2 ? "warning" : "info",
-      title: `No person visible in webcam frame (${counts.camera_no_person}×)`,
-      detail: "The test-taker was not visible in front of the camera during one or more checks.",
+      title: t.nobodyTitle(counts.camera_no_person),
+      detail: t.nobodyDetail,
     });
   }
 
@@ -404,9 +394,8 @@ export function evaluateIntegrity(snapshot: IntegritySnapshot): IntegrityReport 
     flags.push({
       id: "camera-looking-away",
       severity: counts.camera_looking_away >= 3 ? "warning" : "info",
-      title: `Head turned away from screen (${counts.camera_looking_away}×)`,
-      detail:
-        "Local face-landmark check noticed the head turned sideways or pitched down. Occasional glances are normal; repeated turns can indicate a second screen or phone.",
+      title: t.lookingAwayTitle(counts.camera_looking_away),
+      detail: t.lookingAwayDetail,
     });
   }
 
@@ -415,8 +404,8 @@ export function evaluateIntegrity(snapshot: IntegritySnapshot): IntegrityReport 
     flags.push({
       id: "camera-stopped",
       severity: "warning",
-      title: "Webcam stream disconnected mid-test",
-      detail: "Camera access ended before the test finished.",
+      title: t.cameraStoppedTitle,
+      detail: t.cameraStoppedDetail,
     });
   }
 
@@ -425,29 +414,23 @@ export function evaluateIntegrity(snapshot: IntegritySnapshot): IntegrityReport 
     flags.push({
       id: "camera-denied",
       severity: "warning",
-      title: "Camera permission was not granted",
-      detail:
-        "Camera check mode was turned on, but the browser did not receive webcam access so visual checks could not run.",
+      title: t.cameraNotAllowedTitle,
+      detail: t.cameraNotAllowedDetail,
     });
   }
 
   const score = Math.max(0, Math.min(100, Math.round(100 - penalty)));
   const verdict: IntegrityVerdict = score >= 80 ? "high" : score >= 50 ? "medium" : "low";
-  const verdictLabel =
-    verdict === "high"
-      ? "High integrity"
-      : verdict === "medium"
-        ? "Review recommended"
-        : "Flagged — verify live";
+  const verdictLabel = t.verdicts[verdict];
 
   const summary =
     flags.length === 0
-      ? "No integrity anomalies were detected during this session."
+      ? t.summaryClean
       : verdict === "high"
-        ? "Minor activity was logged, with no strong signs of external assistance."
+        ? t.summaryHigh
         : verdict === "medium"
-          ? "Some focus, shortcut, or camera events occurred. Review the timeline below before relying on the score."
-          : "Multiple integrity signals were detected. We recommend a 3–5 minute live verification test in an interview.";
+          ? t.summaryMedium
+          : t.summaryLow;
 
   return {
     score,
@@ -481,52 +464,61 @@ export function formatIntegrityReportText(
   snapshot: IntegritySnapshot,
   report: IntegrityReport,
   scoreSummary?: string,
+  t: IntegrityText = INTEGRITY_EN,
 ): string {
   const lines: string[] = [
-    `Talentloom Aptitude Integrity Report`,
-    `Test: ${snapshot.testName}`,
-    ...(scoreSummary ? [`Result: ${scoreSummary}`] : []),
-    `Integrity score: ${report.score}/100 (${report.verdictLabel})`,
-    `Duration: ${formatShortDuration(snapshot.finishedAt - snapshot.startedAt)}`,
-    `Focus losses: ${report.focusLossCount} (time away: ${formatShortDuration(report.totalAwayMs)})`,
-    `Blocked actions (copy/paste/menu): ${report.blockedActionCount} | Screenshot/DevTools keys: ${report.shortcutCount} | Fullscreen exits: ${report.fullscreenExitCount}`,
-    `Mode: Anti-cheat ON${snapshot.settings.mouseOnly ? " · Mouse/touch only" : " · Keyboard allowed"}${snapshot.settings.cameraMonitoring ? ` · Camera checks (~${snapshot.settings.cameraIntervalSec}s)` : ""}`,
+    t.textHeading,
+    t.textTest(snapshot.testName),
+    ...(scoreSummary ? [t.textResult(scoreSummary)] : []),
+    t.textScore(report.score, report.verdictLabel),
+    t.textDuration(formatShortDuration(snapshot.finishedAt - snapshot.startedAt)),
+    t.textFocus(report.focusLossCount, formatShortDuration(report.totalAwayMs)),
+    t.textBlocked(report.blockedActionCount, report.shortcutCount, report.fullscreenExitCount),
+    t.textMode(
+      snapshot.settings.mouseOnly,
+      snapshot.settings.cameraMonitoring ? snapshot.settings.cameraIntervalSec : null,
+    ),
   ];
 
   if (snapshot.cameraSummary?.enabled) {
     lines.push(
-      `Local camera checks: ${snapshot.cameraSummary.checksCompleted} completed, ${snapshot.cameraSummary.flaggedChecks} flagged (processed locally in browser, zero images sent or stored)`,
+      t.textCamera(snapshot.cameraSummary.checksCompleted, snapshot.cameraSummary.flaggedChecks),
     );
   }
 
   if (report.flags.length > 0) {
-    lines.push("", "Findings:");
+    lines.push("", t.textFindings);
     for (const f of report.flags) {
-      lines.push(`- [${f.severity.toUpperCase()}] ${f.title}: ${f.detail}`);
+      lines.push(`- [${t.severities[f.severity]}] ${f.title}: ${f.detail}`);
     }
   } else {
-    lines.push("", "Findings: None — clean session.");
+    lines.push("", t.textNoFindings);
   }
 
   if (report.cameraChecks.length > 0) {
-    lines.push("", "Camera check log (no images retained):");
+    lines.push("", t.textCameraLog);
     for (const c of report.cameraChecks.slice(0, 30)) {
-      const tag = c.status === "flagged" ? "FLAG" : c.status === "error" ? "ERR" : "OK";
+      const tag =
+        c.status === "flagged"
+          ? t.statusFlagged
+          : c.status === "error"
+            ? t.statusError
+            : t.statusOk;
       lines.push(`- ${formatElapsed(c.atMs)} · ${c.questionLabel} [${tag}]: ${c.reason}`);
     }
   }
 
   if (report.events.length > 0) {
-    lines.push("", "Event timeline:");
+    lines.push("", t.textTimeline);
     for (const ev of report.events.slice(0, 30)) {
-      const dur = ev.durationMs ? ` (${formatShortDuration(ev.durationMs)} away)` : "";
+      const dur = ev.durationMs ? ` ${t.awayFor(formatShortDuration(ev.durationMs))}` : "";
       const det = ev.detail ? ` — ${ev.detail}` : "";
       lines.push(
-        `- ${formatElapsed(ev.atMs)} · ${ev.questionLabel}: ${EVENT_LABELS[ev.type]}${dur}${det}`,
+        `- ${formatElapsed(ev.atMs)} · ${ev.questionLabel}: ${t.events[ev.type]}${dur}${det}`,
       );
     }
     if (report.events.length > 30) {
-      lines.push(`- …and ${report.events.length - 30} more events`);
+      lines.push(`- ${t.textMore(report.events.length - 30)}`);
     }
   }
 

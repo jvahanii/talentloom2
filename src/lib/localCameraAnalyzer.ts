@@ -2,6 +2,8 @@
  * All frames are processed strictly inside the user's browser — zero images leave the device. */
 
 import type { Detection, FaceDetector, ObjectDetector } from "@mediapipe/tasks-vision";
+import { en as INTEGRITY_EN } from "./integrityText/en";
+import type { IntegrityText } from "./integrityText/types";
 
 const MEDIAPIPE_WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/wasm";
 const FACE_MODEL_URL =
@@ -112,15 +114,18 @@ export function detectHeadTurn(keypoints: readonly SimpleKeypoint[] | undefined)
 }
 
 /** Pure combiner from brightness + face/object detections to a structured proctoring result. */
-export function buildLocalCameraResult({
-  darkOrBlocked,
-  faceKeypointsList,
-  objects,
-}: {
-  darkOrBlocked: boolean;
-  faceKeypointsList: readonly (readonly SimpleKeypoint[] | undefined)[];
-  objects: readonly SimpleObjectDetection[];
-}): LocalCameraAnalysisResult {
+export function buildLocalCameraResult(
+  {
+    darkOrBlocked,
+    faceKeypointsList,
+    objects,
+  }: {
+    darkOrBlocked: boolean;
+    faceKeypointsList: readonly (readonly SimpleKeypoint[] | undefined)[];
+    objects: readonly SimpleObjectDetection[];
+  },
+  t: IntegrityText = INTEGRITY_EN,
+): LocalCameraAnalysisResult {
   if (darkOrBlocked) {
     return {
       status: "suspicious",
@@ -132,7 +137,7 @@ export function buildLocalCameraResult({
       candidateAbsent: false,
       lookingAwayDetected: false,
       confidence: "high",
-      reason: "Camera lens appears covered or too dark.",
+      reason: t.lensCovered,
     };
   }
 
@@ -156,20 +161,16 @@ export function buildLocalCameraResult({
   const reasons: string[] = [];
   if (phoneOrCameraDetected) {
     const best = Math.round(Math.max(...phoneObjects.map((p) => p.score)) * 100);
-    reasons.push(`Phone detected in frame (${best}% confidence)`);
+    reasons.push(t.phoneSeen(best));
   }
   if (multiplePeopleDetected) {
-    reasons.push(`${personCount} people detected in frame`);
+    reasons.push(t.peopleSeen(personCount));
   }
   if (candidateAbsent) {
-    reasons.push("No person visible in frame");
+    reasons.push(t.nobodySeen);
   }
   if (lookingAwayDetected) {
-    reasons.push(
-      turnDirection === "down"
-        ? "Head pitched down away from screen"
-        : "Head turned sideways away from screen",
-    );
+    reasons.push(turnDirection === "down" ? t.headDown : t.headSideways);
   }
 
   const suspicious = reasons.length > 0;
@@ -190,9 +191,7 @@ export function buildLocalCameraResult({
     candidateAbsent,
     lookingAwayDetected,
     confidence,
-    reason: suspicious
-      ? `${reasons.join("; ")}.`
-      : "1 person facing the screen (local browser check).",
+    reason: suspicious ? `${reasons.join("; ")}.` : t.allClear,
   };
 }
 
@@ -257,6 +256,7 @@ function extractSimpleObjects(detections: readonly Detection[]): SimpleObjectDet
  */
 export async function analyzeCanvasLocally(
   canvas: HTMLCanvasElement,
+  t: IntegrityText = INTEGRITY_EN,
 ): Promise<LocalCameraAnalysisResult> {
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   let darkOrBlocked = false;
@@ -265,7 +265,7 @@ export async function analyzeCanvasLocally(
     darkOrBlocked = isFrameDarkOrBlocked(imgData.data);
   }
   if (darkOrBlocked) {
-    return buildLocalCameraResult({ darkOrBlocked: true, faceKeypointsList: [], objects: [] });
+    return buildLocalCameraResult({ darkOrBlocked: true, faceKeypointsList: [], objects: [] }, t);
   }
 
   const { faceDetector, objectDetector } = await loadLocalVisionModels();
@@ -277,9 +277,5 @@ export async function analyzeCanvasLocally(
   );
   const objects = extractSimpleObjects(objectResult.detections ?? []);
 
-  return buildLocalCameraResult({
-    darkOrBlocked: false,
-    faceKeypointsList,
-    objects,
-  });
+  return buildLocalCameraResult({ darkOrBlocked: false, faceKeypointsList, objects }, t);
 }

@@ -21,6 +21,7 @@ import {
   type IntegritySnapshot,
 } from "@/lib/aptitudeIntegrity";
 import { useAptitudeLang, type Lang } from "@/lib/i18n/lang";
+import { INTEGRITY_TEXT } from "@/lib/integrityText";
 import {
   DEFAULT_COUNT,
   makePersonalityTest,
@@ -221,7 +222,11 @@ function Intro({
           <p className={`mt-5 text-lg leading-relaxed ${MUTED}`}>{t.intro}</p>
           <Facts facts={t.facts(MIN_COUNT, MAX_COUNT)} />
           <LengthSetting countText={countText} setCountText={setCountText} t={t} />
-          <AntiCheatSetting settings={integrity} setSettings={setIntegrity} />
+          <AntiCheatSetting
+            settings={integrity}
+            setSettings={setIntegrity}
+            text={INTEGRITY_TEXT[lang]}
+          />
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
             <button
               type="button"
@@ -286,13 +291,18 @@ function Questionnaire({
   const answeredCount = answers.filter((a) => a !== null).length;
   const top = useRef<HTMLElement>(null);
 
+  const integrityText = INTEGRITY_TEXT[lang];
   const monitor = useIntegrityMonitor({
-    testName: "Personality",
+    testName: t.title,
     settings: integrity,
     active: !done,
     questionIndex: page,
-    questionLabel: `Page ${page + 1}`,
-    questionGroup: `Statements ${page * PAGE + 1}–${Math.min((page + 1) * PAGE, items.length)}`,
+    questionLabel: integrityText.page(page + 1),
+    questionGroup: integrityText.statements(
+      page * PAGE + 1,
+      Math.min((page + 1) * PAGE, items.length),
+    ),
+    text: integrityText,
   });
 
   useEffect(() => {
@@ -305,8 +315,8 @@ function Questionnaire({
     if (integrity.enabled) {
       const outcomes = Array.from({ length: pages }, (_, p) => ({
         index: p,
-        label: `Page ${p + 1}`,
-        group: `Statements ${p * PAGE + 1}–${Math.min((p + 1) * PAGE, items.length)}`,
+        label: integrityText.page(p + 1),
+        group: integrityText.statements(p * PAGE + 1, Math.min((p + 1) * PAGE, items.length)),
         correct: null,
       }));
       setIntegritySnapshot(monitor.finalize(outcomes));
@@ -517,7 +527,8 @@ function Profile({
       {integritySnapshot && (
         <IntegrityReportCard
           snapshot={integritySnapshot}
-          scoreSummary={`${items.length} statements completed`}
+          scoreSummary={INTEGRITY_TEXT[lang].statementsDone(items.length)}
+          text={INTEGRITY_TEXT[lang]}
         />
       )}
 
