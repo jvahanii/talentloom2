@@ -4,7 +4,7 @@ import { MarketingShell } from "@/components/MarketingShell";
 
 const TITLE = "Aptitude tests — Talentloom";
 const DESCRIPTION =
-  "Free practice for aptitude tests used in admissions and hiring: picture puzzles, number series, reading comprehension and personality questionnaires. No sign-in.";
+  "Free practice for aptitude tests used in admissions and hiring: picture puzzles, number series, a cognitive assessment, reading comprehension and personality questionnaires. No sign-in.";
 
 export const Route = createFileRoute("/aptitude/")({
   head: () => ({
@@ -34,7 +34,8 @@ type Test = {
     | "/aptitude/matrigma"
     | "/aptitude/number-series"
     | "/aptitude/reading"
-    | "/aptitude/personality";
+    | "/aptitude/personality"
+    | "/aptitude/cognitive";
 };
 
 /** The tests, ready ones first. A test without `to` shows as coming soon. */
@@ -62,6 +63,12 @@ const TESTS: Test[] = [
     text: "Read short texts and decide whether each statement is true, false, or something the text can't tell.",
     facts: ["4 texts", "16 statements", "Every answer explained"],
     to: "/aptitude/reading",
+  },
+  {
+    name: "Cognitive assessment",
+    text: "A fast mix of word, number and pattern questions in the format of the PI Cognitive Assessment that many employers use: answer as many as you can in 12 minutes.",
+    facts: ["50 questions", "Verbal, numerical, abstract", "Every answer explained"],
+    to: "/aptitude/cognitive",
   },
   {
     name: "Personality",
@@ -132,9 +139,9 @@ function AptitudeTests() {
         <p
           className={`mt-12 max-w-2xl rounded-[12px] border border-border bg-card px-4 py-3 text-sm leading-relaxed ${MUTED}`}
         >
-          Talentloom has no connection to Mensa, to Assessio, the maker of Matrigma, or to any other
-          test maker. The tests here are made by Talentloom for practice; they are not the real
-          tests and don't give an IQ.
+          Talentloom has no connection to Mensa, to Assessio, the maker of Matrigma, to The
+          Predictive Index, or to any other test maker. The tests here are made by Talentloom for
+          practice; they are not the real tests and don't give an IQ.
         </p>
       </section>
     </MarketingShell>
