@@ -5,6 +5,11 @@ import {
   formatIntegrityReportText,
   type IntegritySnapshot,
 } from "@/lib/aptitudeIntegrity";
+import {
+  buildLocalCameraResult,
+  detectHeadTurn,
+  isFrameDarkOrBlocked,
+} from "@/lib/localCameraAnalyzer";
 
 function baseSnapshot(overrides: Partial<IntegritySnapshot> = {}): IntegritySnapshot {
   return {
@@ -199,7 +204,102 @@ describe("evaluateIntegrity", () => {
     expect(report.flags.some((f) => f.id === "camera-multiple-people")).toBe(true);
 
     const text = formatIntegrityReportText(snap, report, "10 of 15 right");
-    expect(text).toContain("Camera checks: 2 completed, 1 flagged");
+    expect(text).toContain("Local camera checks: 2 completed, 1 flagged");
     expect(text).toContain("Smartphone held up toward the screen");
+  });
+
+  it("applies looking-away penalty only on repeated turns", () => {
+    const single = evaluateIntegrity(
+      baseSnapshot({
+        events: [
+          {
+            id: "look-1",
+            type: "camera_looking_away",
+            atMs: 25_000,
+            questionIndex: 0,
+            questionLabel: "Puzzle 1",
+          },
+        ],
+      }),
+    );
+    expect(single.score).toBe(100);
+    expect(single.flags.some((f) => f.id === "camera-looking-away")).toBe(true);
+
+    const repeated = evaluateIntegrity(
+      baseSnapshot({
+        events: [0, 1, 2].map((i) => ({
+          id: `look-${i}`,
+          type: "camera_looking_away" as const,
+          atMs: (i + 1) * 30_000,
+          questionIndex: i,
+          questionLabel: `Puzzle ${i + 1}`,
+        })),
+      }),
+    );
+    expect(repeated.score).toBeLessThan(100);
+  });
+});
+
+describe("localCameraAnalyzer", () => {
+  it("detects covered/dark lens frames", () => {
+    const black = new Uint8ClampedArray(64 * 4).fill(0);
+    expect(isFrameDarkOrBlocked(black)).toBe(true);
+
+    const lit = new Uint8ClampedArray(64 * 4);
+    for (let i = 0; i < lit.length; i += 4) {
+      lit[i] = 140;
+      lit[i + 1] = 135;
+      lit[i + 2] = 130;
+      lit[i + 3] = 255;
+    }
+    expect(isFrameDarkOrBlocked(lit)).toBe(false);
+  });
+
+  it("detects sideways head turn and downward pitch while ignoring straight-ahead gaze", () => {
+    const straight = [
+      { x: 0.42, y: 0.4 },
+      { x: 0.58, y: 0.4 },
+      { x: 0.5, y: 0.48 },
+      { x: 0.5, y: 0.58 },
+      { x: 0.34, y: 0.44 },
+      { x: 0.66, y: 0.44 },
+    ];
+    expect(detectHeadTurn(straight).turned).toBe(false);
+
+    const turnedSideways = [
+      { x: 0.42, y: 0.4 },
+      { x: 0.58, y: 0.4 },
+      { x: 0.6, y: 0.48 }, // nose shifted past left eye
+      { x: 0.58, y: 0.58 },
+      { x: 0.3, y: 0.44 },
+      { x: 0.59, y: 0.44 },
+    ];
+    expect(detectHeadTurn(turnedSideways)).toEqual({ turned: true, direction: "sideways" });
+  });
+
+  it("flags phone and multiple people from local detections", () => {
+    const res = buildLocalCameraResult({
+      darkOrBlocked: false,
+      faceKeypointsList: [
+        [
+          { x: 0.3, y: 0.4 },
+          { x: 0.4, y: 0.4 },
+          { x: 0.35, y: 0.45 },
+        ],
+        [
+          { x: 0.65, y: 0.4 },
+          { x: 0.75, y: 0.4 },
+          { x: 0.7, y: 0.45 },
+        ],
+      ],
+      objects: [
+        { category: "person", score: 0.9 },
+        { category: "cell phone", score: 0.78 },
+      ],
+    });
+    expect(res.status).toBe("suspicious");
+    expect(res.multiplePeopleDetected).toBe(true);
+    expect(res.phoneOrCameraDetected).toBe(true);
+    expect(res.personCount).toBe(2);
   });
 });

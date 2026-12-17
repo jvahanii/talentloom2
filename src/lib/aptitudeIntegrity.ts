@@ -18,6 +18,7 @@ export type IntegrityEventType =
   | "camera_multiple_people"
   | "camera_no_person"
   | "camera_blocked"
+  | "camera_looking_away"
   | "camera_stream_stopped";
 
 export interface IntegrityEvent {
@@ -64,6 +65,8 @@ export interface CameraCheckRecord {
   flags: string[];
   reason: string;
   confidence?: "low" | "medium" | "high";
+  /** In-memory JPEG data URL kept only for flagged frames (never uploaded or persisted). */
+  thumbnailDataUrl?: string;
 }
 
 export interface CameraSummary {
@@ -151,6 +154,7 @@ export const EVENT_LABELS: Record<IntegrityEventType, string> = {
   camera_multiple_people: "Camera check: multiple people in frame",
   camera_no_person: "Camera check: no person visible in frame",
   camera_blocked: "Camera check: lens covered or dark",
+  camera_looking_away: "Camera check: head turned away from screen",
   camera_stream_stopped: "Camera disconnected during test",
 };
 
@@ -188,6 +192,7 @@ function emptyCounts(): Record<IntegrityEventType, number> {
     camera_multiple_people: 0,
     camera_no_person: 0,
     camera_blocked: 0,
+    camera_looking_away: 0,
     camera_stream_stopped: 0,
   };
 }
@@ -217,6 +222,7 @@ export function evaluateIntegrity(snapshot: IntegritySnapshot): IntegrityReport 
     counts.camera_multiple_people +
     counts.camera_no_person +
     counts.camera_blocked +
+    counts.camera_looking_away +
     counts.camera_stream_stopped;
 
   let penalty = 0;
@@ -390,6 +396,20 @@ export function evaluateIntegrity(snapshot: IntegritySnapshot): IntegrityReport 
     });
   }
 
+  if (counts.camera_looking_away > 0) {
+    // Only apply penalty when looking away repeats (single glance can be natural).
+    if (counts.camera_looking_away >= 2) {
+      penalty += Math.min(20, (counts.camera_looking_away - 1) * 6);
+    }
+    flags.push({
+      id: "camera-looking-away",
+      severity: counts.camera_looking_away >= 3 ? "warning" : "info",
+      title: `Head turned away from screen (${counts.camera_looking_away}×)`,
+      detail:
+        "Local face-landmark check noticed the head turned sideways or pitched down. Occasional glances are normal; repeated turns can indicate a second screen or phone.",
+    });
+  }
+
   if (counts.camera_stream_stopped > 0) {
     penalty += 25;
     flags.push({
@@ -475,7 +495,7 @@ export function formatIntegrityReportText(
 
   if (snapshot.cameraSummary?.enabled) {
     lines.push(
-      `Camera checks: ${snapshot.cameraSummary.checksCompleted} completed, ${snapshot.cameraSummary.flaggedChecks} flagged (images not stored)`,
+      `Local camera checks: ${snapshot.cameraSummary.checksCompleted} completed, ${snapshot.cameraSummary.flaggedChecks} flagged (processed locally in browser, zero images sent or stored)`,
     );
   }
 

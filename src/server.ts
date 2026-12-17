@@ -70,13 +70,15 @@ function isH3SwallowedErrorBody(body: string): boolean {
  */
 const SUPABASE = "https://dfnotwbswxtrpricbjek.supabase.co";
 const CLERK = "https://clerk.talentloom.org";
+const MEDIAPIPE_WASM_HOST = "https://cdn.jsdelivr.net";
+const MEDIAPIPE_MODEL_HOST = "https://storage.googleapis.com";
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' ${CLERK} https://challenges.cloudflare.com`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' ${CLERK} https://challenges.cloudflare.com ${MEDIAPIPE_WASM_HOST}`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
-  `connect-src 'self' ${CLERK} ${SUPABASE} ${SUPABASE.replace("https://", "wss://")}`,
+  `connect-src 'self' ${CLERK} ${SUPABASE} ${SUPABASE.replace("https://", "wss://")} ${MEDIAPIPE_WASM_HOST} ${MEDIAPIPE_MODEL_HOST}`,
   "frame-src 'self' https://challenges.cloudflare.com",
   "worker-src 'self' blob:",
   "object-src 'none'",

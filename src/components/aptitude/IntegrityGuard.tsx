@@ -14,6 +14,8 @@ import {
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  Trash2,
+  X,
 } from "lucide-react";
 import {
   EVENT_LABELS,
@@ -201,13 +203,13 @@ export function AntiCheatSetting({
               <span>
                 <span className="inline-flex items-center gap-1.5 font-medium">
                   <Camera className="h-3.5 w-3.5 text-[#e86fa6]" aria-hidden />
-                  Webcam AI check (periodic snapshot)
+                  Local webcam check (in-browser, every ~{settings.cameraIntervalSec}s)
                 </span>
                 <span className={`block text-xs ${MUTED}`}>
-                  Turns on the webcam (video only, no audio) and inspects a snapshot roughly every{" "}
-                  {settings.cameraIntervalSec}s for a phone/camera, a second person, or leaving the
-                  frame. Images are analyzed in real time and never saved; only text findings appear
-                  in the report for human review.
+                  Runs locally in your browser via MediaPipe (video only, no audio). Checks face
+                  count (0 or 2+), phone visibility, head turned away, and covered lens. Images
+                  never leave your device — clean frames are discarded immediately, and only flagged
+                  snapshots are shown temporarily in the report.
                 </span>
               </span>
             </label>
@@ -317,9 +319,11 @@ export function IntegrityStatusBar({ monitor }: { monitor: IntegrityMonitor }) {
               {cam.status === "requesting"
                 ? "Starting camera…"
                 : cam.status === "active"
-                  ? cam.checking
-                    ? "Analyzing snapshot…"
-                    : `Camera on · ${cam.checksCompleted} ${cam.checksCompleted === 1 ? "check" : "checks"}${cam.flaggedChecks > 0 ? ` (${cam.flaggedChecks} flagged)` : ""}`
+                  ? cam.modelsLoading
+                    ? "Loading local vision models…"
+                    : cam.checking
+                      ? "Running local check…"
+                      : `Local camera on · ${cam.checksCompleted} ${cam.checksCompleted === 1 ? "check" : "checks"}${cam.flaggedChecks > 0 ? ` (${cam.flaggedChecks} flagged)` : ""}`
                   : cam.status === "denied"
                     ? "Camera permission denied"
                     : cam.status === "stopped"
@@ -382,10 +386,12 @@ export function IntegrityStatusBar({ monitor }: { monitor: IntegrityMonitor }) {
           <div className="flex items-center gap-3">
             <LiveVideoPreview stream={cam.stream} className="h-14 w-20 shrink-0" />
             <div className="text-xs">
-              <p className="font-semibold text-foreground">Webcam monitoring active (no audio)</p>
+              <p className="font-semibold text-foreground">
+                Local webcam monitoring active (browser-only, no audio)
+              </p>
               <p className={MUTED}>
-                Snapshots are checked periodically and never stored. Stay alone and clearly visible
-                in the frame.
+                Frames are checked on your device and never uploaded. Only flagged snapshots are
+                shown temporarily in the report at the end.
               </p>
             </div>
           </div>
@@ -516,6 +522,13 @@ export function IntegrityReportCard({
   );
   const [showQuestions, setShowQuestions] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [clearedPhotos, setClearedPhotos] = useState(false);
+  const [zoomedPhotoId, setZoomedPhotoId] = useState<string | null>(null);
+
+  const flaggedPhotos = clearedPhotos
+    ? []
+    : report.cameraChecks.filter((c) => c.status === "flagged" && Boolean(c.thumbnailDataUrl));
+  const zoomedPhoto = flaggedPhotos.find((c) => c.id === zoomedPhotoId) ?? null;
 
   const tone =
     report.verdict === "high"
@@ -661,6 +674,125 @@ export function IntegrityReportCard({
         </ul>
       )}
 
+      {/* Flagged webcam snapshots (in-memory only, never uploaded) */}
+      {flaggedPhotos.length > 0 && (
+        <div className="mt-5 rounded-[12px] border border-rose-500/40 bg-card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                <Camera className="h-4 w-4 text-rose-600 dark:text-rose-400" aria-hidden />
+                Flagged snapshots ({flaggedPhotos.length})
+              </p>
+              <p className={`mt-0.5 text-xs ${MUTED}`}>
+                Held temporarily in browser memory only (never uploaded or saved). Click any image
+                to enlarge.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setZoomedPhotoId(null);
+                setClearedPhotos(true);
+              }}
+              className="inline-flex items-center gap-1 rounded-[8px] border border-border bg-background px-2.5 py-1 text-xs font-semibold text-foreground/80 hover:border-foreground/50 hover:text-foreground"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+              Clear snapshots
+            </button>
+          </div>
+
+          <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {flaggedPhotos.map((chk) => (
+              <li
+                key={chk.id}
+                className="overflow-hidden rounded-[10px] border border-border bg-background"
+              >
+                <button
+                  type="button"
+                  onClick={() => setZoomedPhotoId(chk.id)}
+                  className="group relative block w-full overflow-hidden bg-black text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e86fa6]"
+                >
+                  <img
+                    src={chk.thumbnailDataUrl}
+                    alt={`Flagged snapshot at ${formatElapsed(chk.atMs)} on ${chk.questionLabel}`}
+                    className="aspect-[4/3] w-full object-cover transition-transform duration-150 group-hover:scale-[1.02]"
+                  />
+                  <span className="absolute left-2 top-2 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[11px] font-bold text-white">
+                    {formatElapsed(chk.atMs)}
+                  </span>
+                </button>
+                <div className="p-2.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    <span className="font-semibold text-foreground">{chk.questionLabel}</span>
+                    <div className="flex flex-wrap gap-1">
+                      {chk.flags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="rounded-full bg-rose-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-rose-900 dark:bg-rose-900/50 dark:text-rose-200"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <p className={`mt-1 leading-snug ${MUTED}`}>{chk.reason}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {zoomedPhoto && zoomedPhoto.thumbnailDataUrl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Flagged webcam snapshot"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+          onClick={() => setZoomedPhotoId(null)}
+        >
+          <div
+            className="w-full max-w-xl overflow-hidden rounded-[14px] border border-border bg-card shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+              <div className="text-sm">
+                <span className="font-mono font-bold text-foreground/75">
+                  {formatElapsed(zoomedPhoto.atMs)}
+                </span>{" "}
+                <span className="font-semibold text-foreground">{zoomedPhoto.questionLabel}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setZoomedPhotoId(null)}
+                aria-label="Close preview"
+                className="rounded-[8px] border border-border p-1 text-foreground/75 hover:border-foreground/50 hover:text-foreground"
+              >
+                <X className="h-4 w-4" aria-hidden />
+              </button>
+            </div>
+            <img
+              src={zoomedPhoto.thumbnailDataUrl}
+              alt={`Flagged snapshot at ${formatElapsed(zoomedPhoto.atMs)}`}
+              className="w-full bg-black object-contain"
+            />
+            <div className="space-y-1.5 px-4 py-3 text-xs">
+              <div className="flex flex-wrap gap-1.5">
+                {zoomedPhoto.flags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-full bg-rose-100 px-2 py-0.5 font-mono text-[11px] font-bold text-rose-900 dark:bg-rose-900/50 dark:text-rose-200"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+              <p className="text-foreground/85">{zoomedPhoto.reason}</p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Expandable event timeline, camera log & per-question timing */}
       <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-border/70 pt-3 text-xs font-semibold">
         {report.cameraChecks.length > 0 && (
@@ -710,7 +842,7 @@ export function IntegrityReportCard({
       {showCameraLog && report.cameraChecks.length > 0 && (
         <div className="mt-3 rounded-[10px] border border-border bg-card p-3 text-xs">
           <p className={`mb-2 text-[11px] ${MUTED}`}>
-            No webcam images were saved — only timestamped text observations from each AI check.
+            Processed 100% locally in your browser — no images were ever uploaded or saved.
           </p>
           <ol className="max-h-56 space-y-1.5 overflow-y-auto">
             {report.cameraChecks.map((chk) => (

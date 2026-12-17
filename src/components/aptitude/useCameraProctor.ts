@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { analyzeCameraSnapshot } from "@/lib/aptitudeCamera.functions";
+import { analyzeCanvasLocally, loadLocalVisionModels } from "@/lib/localCameraAnalyzer";
 import type { CameraCheckRecord, CameraSummary, IntegrityEventType } from "@/lib/aptitudeIntegrity";
 
 export type CameraStatus = "off" | "requesting" | "active" | "denied" | "unavailable" | "stopped";
@@ -7,6 +7,7 @@ export type CameraStatus = "off" | "requesting" | "active" | "denied" | "unavail
 export interface CameraMonitorState {
   enabled: boolean;
   status: CameraStatus;
+  modelsLoading: boolean;
   stream: MediaStream | null;
   checksCompleted: number;
   checksFailed: number;
@@ -23,12 +24,31 @@ interface CurrentQuestionRef {
 }
 
 const MAX_CAPTURE_WIDTH = 480;
-const JPEG_QUALITY = 0.65;
+const MAX_THUMBNAIL_WIDTH = 360;
+const THUMBNAIL_JPEG_QUALITY = 0.68;
+const MAX_FLAGGED_THUMBNAILS = 12;
 const FIRST_CHECK_DELAY_MS = 5_000;
 
+function makeThumbnailDataUrl(source: HTMLCanvasElement): string | undefined {
+  try {
+    const scale = Math.min(1, MAX_THUMBNAIL_WIDTH / Math.max(1, source.width));
+    const w = Math.max(120, Math.round(source.width * scale));
+    const h = Math.max(90, Math.round(source.height * scale));
+    const thumb = document.createElement("canvas");
+    thumb.width = w;
+    thumb.height = h;
+    const ctx = thumb.getContext("2d");
+    if (!ctx) return undefined;
+    ctx.drawImage(source, 0, 0, w, h);
+    return thumb.toDataURL("image/jpeg", THUMBNAIL_JPEG_QUALITY);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
- * Manages webcam access and periodic server-side AI snapshot analysis (~every 30s, randomized ±5s).
- * Never stores captured frames — only structured text findings are kept for the integrity report.
+ * Manages webcam access and 100% local, in-browser MediaPipe Vision analysis (~every 30s, ±5s).
+ * Zero frames ever leave the browser — only short text observations are kept for the report.
  */
 export function useCameraProctor({
   enabled,
@@ -47,6 +67,7 @@ export function useCameraProctor({
   stopAndCollect: () => { checks: CameraCheckRecord[]; summary: CameraSummary };
 } {
   const [status, setStatus] = useState<CameraStatus>(enabled ? "requesting" : "off");
+  const [modelsLoading, setModelsLoading] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [checksCompleted, setChecksCompleted] = useState(0);
   const [checksFailed, setChecksFailed] = useState(0);
@@ -58,6 +79,7 @@ export function useCameraProctor({
 
   const streamRef = useRef<MediaStream | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const timerRef = useRef<number | undefined>(undefined);
   const inFlightRef = useRef(false);
   const stoppedRef = useRef(false);
@@ -102,57 +124,60 @@ export function useCameraProctor({
       const scale = Math.min(1, MAX_CAPTURE_WIDTH / video.videoWidth);
       const width = Math.max(160, Math.round(video.videoWidth * scale));
       const height = Math.max(120, Math.round(video.videoHeight * scale));
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext("2d");
+      const canvas = canvasRef.current ?? document.createElement("canvas");
+      canvasRef.current = canvas;
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
       if (!ctx) return;
       ctx.drawImage(video, 0, 0, width, height);
 
-      const dataUrl = canvas.toDataURL("image/jpeg", JPEG_QUALITY);
-      const imageBase64 = dataUrl.replace(/^data:image\/jpeg;base64,/, "");
-
-      const result = await analyzeCameraSnapshot({
-        data: {
-          mimeType: "image/jpeg",
-          imageBase64,
-          questionLabel: cur.label,
-        },
-      });
+      const result = await analyzeCanvasLocally(canvas);
 
       if (stoppedRef.current) return;
 
       const labels: string[] = [];
       if (result.phoneOrCameraDetected) {
-        labels.push("Phone / camera");
+        labels.push("Phone");
         onFlagEvent("camera_phone_detected", {
           detail: result.reason,
-          notice: `Camera check flagged: ${result.reason}`,
+          notice: `Local camera check: ${result.reason}`,
         });
       }
       if (result.multiplePeopleDetected) {
         labels.push(`${result.personCount} people`);
         onFlagEvent("camera_multiple_people", {
           detail: result.reason,
-          notice: `Camera check flagged: ${result.reason}`,
+          notice: `Local camera check: ${result.reason}`,
         });
       }
       if (result.cameraBlockedOrDark) {
         labels.push("Camera blocked/dark");
         onFlagEvent("camera_blocked", {
           detail: result.reason,
-          notice: `Camera check flagged: ${result.reason}`,
+          notice: `Local camera check: ${result.reason}`,
         });
       }
       if (result.candidateAbsent) {
         labels.push("No person visible");
         onFlagEvent("camera_no_person", {
           detail: result.reason,
-          notice: `Camera check flagged: ${result.reason}`,
+          notice: `Local camera check: ${result.reason}`,
+        });
+      }
+      if (result.lookingAwayDetected) {
+        labels.push("Head turned away");
+        onFlagEvent("camera_looking_away", {
+          detail: result.reason,
+          notice: `Local camera check: ${result.reason}`,
         });
       }
 
       const flagged = labels.length > 0;
+      const thumbnailDataUrl =
+        flagged && flaggedCountRef.current < MAX_FLAGGED_THUMBNAILS
+          ? makeThumbnailDataUrl(canvas)
+          : undefined;
       const record: CameraCheckRecord = {
         id: `cam-${Date.now()}-${checksRef.current.length}`,
         atMs,
@@ -163,6 +188,7 @@ export function useCameraProctor({
         flags: labels,
         reason: result.reason,
         confidence: result.confidence,
+        thumbnailDataUrl,
       };
       checksRef.current = [...checksRef.current, record];
       setChecksCompleted(checksRef.current.filter((c) => c.status !== "error").length);
@@ -176,7 +202,10 @@ export function useCameraProctor({
       setLastError(null);
     } catch (err) {
       if (stoppedRef.current) return;
-      const message = err instanceof Error ? err.message : "Camera check failed temporarily.";
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Local browser vision check could not run on this device.";
       failedCountRef.current += 1;
       setChecksFailed(failedCountRef.current);
       setLastError(message);
@@ -202,6 +231,7 @@ export function useCameraProctor({
     if (!enabled) {
       stopTracks();
       setStatus("off");
+      setModelsLoading(false);
       return;
     }
 
@@ -278,7 +308,22 @@ export function useCameraProctor({
         }
 
         setStatus("active");
-        scheduleNext(true);
+        setModelsLoading(true);
+        void loadLocalVisionModels()
+          .catch((err) => {
+            if (cancelled || stoppedRef.current) return;
+            const msg =
+              err instanceof Error
+                ? err.message
+                : "Could not load local vision models in this browser.";
+            setLastError(msg);
+          })
+          .finally(() => {
+            if (!cancelled && !stoppedRef.current) {
+              setModelsLoading(false);
+              scheduleNext(true);
+            }
+          });
       } catch (err) {
         if (cancelled || stoppedRef.current) return;
         const name = err instanceof DOMException ? err.name : "";
@@ -324,6 +369,7 @@ export function useCameraProctor({
     state: {
       enabled,
       status,
+      modelsLoading,
       stream,
       checksCompleted,
       checksFailed,
