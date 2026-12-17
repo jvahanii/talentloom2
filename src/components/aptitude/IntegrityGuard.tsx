@@ -938,8 +938,9 @@ export function IntegrityReportCard({
 
       <p className="mt-3 text-xs leading-relaxed text-foreground/75">
         Remote monitoring detects tab switching, window blur, clipboard/shortcut attempts, and
-        suspicious timing patterns. Because a second device (such as a phone camera) cannot be seen
-        by any browser, pair high-stakes results with a 3–5 minute live verification check.
+        suspicious timing patterns. Anything outside the webcam&apos;s view (a second screen, a phone
+        below the desk, someone off to the side) stays hidden from the browser, so pair high-stakes
+        results with a 3–5 minute live verification check.
       </p>
     </div>
   );

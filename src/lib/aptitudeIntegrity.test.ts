@@ -1,15 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { describe, test } from "node:test";
+import { deepStrictEqual, ok, strictEqual } from "node:assert";
 import {
   DEFAULT_INTEGRITY_SETTINGS,
   evaluateIntegrity,
   formatIntegrityReportText,
   type IntegritySnapshot,
-} from "@/lib/aptitudeIntegrity";
+} from "./aptitudeIntegrity";
 import {
   buildLocalCameraResult,
   detectHeadTurn,
   isFrameDarkOrBlocked,
-} from "@/lib/localCameraAnalyzer";
+} from "./localCameraAnalyzer";
 
 function baseSnapshot(overrides: Partial<IntegritySnapshot> = {}): IntegritySnapshot {
   return {
@@ -47,15 +48,15 @@ function baseSnapshot(overrides: Partial<IntegritySnapshot> = {}): IntegritySnap
 }
 
 describe("evaluateIntegrity", () => {
-  it("scores 100 with high integrity for a clean session", () => {
+  test("scores 100 with high integrity for a clean session", () => {
     const report = evaluateIntegrity(baseSnapshot());
-    expect(report.score).toBe(100);
-    expect(report.verdict).toBe("high");
-    expect(report.flags).toHaveLength(0);
-    expect(report.focusLossCount).toBe(0);
+    strictEqual(report.score, 100);
+    strictEqual(report.verdict, "high");
+    strictEqual(report.flags.length, 0);
+    strictEqual(report.focusLossCount, 0);
   });
 
-  it("penalizes repeated tab switches and prolonged away time before correct answers", () => {
+  test("penalizes repeated tab switches and prolonged away time before correct answers", () => {
     const snap = baseSnapshot({
       events: [
         {
@@ -108,19 +109,25 @@ describe("evaluateIntegrity", () => {
     });
 
     const report = evaluateIntegrity(snap);
-    expect(report.verdict).toBe("low");
-    expect(report.score).toBeLessThan(50);
-    expect(report.totalAwayMs).toBe(21_000);
-    expect(report.flags.some((f) => f.id === "blur-then-correct")).toBe(true);
-    expect(report.flags.some((f) => f.id === "screenshot-shortcut")).toBe(true);
+    strictEqual(report.verdict, "low");
+    ok(report.score < 50);
+    strictEqual(report.totalAwayMs, 21_000);
+    strictEqual(
+      report.flags.some((f) => f.id === "blur-then-correct"),
+      true,
+    );
+    strictEqual(
+      report.flags.some((f) => f.id === "screenshot-shortcut"),
+      true,
+    );
 
     const text = formatIntegrityReportText(snap, report, "12 of 15 right");
-    expect(text).toContain("Integrity score:");
-    expect(text).toContain("12 of 15 right");
-    expect(text).toContain("PrintScreen");
+    ok(text.includes("Integrity score:"));
+    ok(text.includes("12 of 15 right"));
+    ok(text.includes("PrintScreen"));
   });
 
-  it("flags repeated motionless pauses on harder correct answers", () => {
+  test("flags repeated motionless pauses on harder correct answers", () => {
     const snap = baseSnapshot({
       questions: [0, 1, 2].map((i) => ({
         index: i,
@@ -134,11 +141,14 @@ describe("evaluateIntegrity", () => {
       })),
     });
     const report = evaluateIntegrity(snap);
-    expect(report.flags.some((f) => f.id === "motionless-pauses")).toBe(true);
-    expect(report.score).toBeLessThan(100);
+    strictEqual(
+      report.flags.some((f) => f.id === "motionless-pauses"),
+      true,
+    );
+    ok(report.score < 100);
   });
 
-  it("scores and reports camera findings (phone and second person) without storing images", () => {
+  test("scores and reports camera findings (phone and second person) without storing images", () => {
     const snap = baseSnapshot({
       settings: {
         ...DEFAULT_INTEGRITY_SETTINGS,
@@ -198,17 +208,23 @@ describe("evaluateIntegrity", () => {
     });
 
     const report = evaluateIntegrity(snap);
-    expect(report.verdict).toBe("low");
-    expect(report.cameraFlagCount).toBe(2);
-    expect(report.flags.some((f) => f.id === "camera-phone")).toBe(true);
-    expect(report.flags.some((f) => f.id === "camera-multiple-people")).toBe(true);
+    strictEqual(report.verdict, "low");
+    strictEqual(report.cameraFlagCount, 2);
+    strictEqual(
+      report.flags.some((f) => f.id === "camera-phone"),
+      true,
+    );
+    strictEqual(
+      report.flags.some((f) => f.id === "camera-multiple-people"),
+      true,
+    );
 
     const text = formatIntegrityReportText(snap, report, "10 of 15 right");
-    expect(text).toContain("Local camera checks: 2 completed, 1 flagged");
-    expect(text).toContain("Smartphone held up toward the screen");
+    ok(text.includes("Local camera checks: 2 completed, 1 flagged"));
+    ok(text.includes("Smartphone held up toward the screen"));
   });
 
-  it("applies looking-away penalty only on repeated turns", () => {
+  test("applies looking-away penalty only on repeated turns", () => {
     const single = evaluateIntegrity(
       baseSnapshot({
         events: [
@@ -222,8 +238,11 @@ describe("evaluateIntegrity", () => {
         ],
       }),
     );
-    expect(single.score).toBe(100);
-    expect(single.flags.some((f) => f.id === "camera-looking-away")).toBe(true);
+    strictEqual(single.score, 100);
+    strictEqual(
+      single.flags.some((f) => f.id === "camera-looking-away"),
+      true,
+    );
 
     const repeated = evaluateIntegrity(
       baseSnapshot({
@@ -236,14 +255,14 @@ describe("evaluateIntegrity", () => {
         })),
       }),
     );
-    expect(repeated.score).toBeLessThan(100);
+    ok(repeated.score < 100);
   });
 });
 
 describe("localCameraAnalyzer", () => {
-  it("detects covered/dark lens frames", () => {
+  test("detects covered/dark lens frames", () => {
     const black = new Uint8ClampedArray(64 * 4).fill(0);
-    expect(isFrameDarkOrBlocked(black)).toBe(true);
+    strictEqual(isFrameDarkOrBlocked(black), true);
 
     const lit = new Uint8ClampedArray(64 * 4);
     for (let i = 0; i < lit.length; i += 4) {
@@ -252,10 +271,10 @@ describe("localCameraAnalyzer", () => {
       lit[i + 2] = 130;
       lit[i + 3] = 255;
     }
-    expect(isFrameDarkOrBlocked(lit)).toBe(false);
+    strictEqual(isFrameDarkOrBlocked(lit), false);
   });
 
-  it("detects sideways head turn and downward pitch while ignoring straight-ahead gaze", () => {
+  test("detects sideways head turn and downward pitch while ignoring straight-ahead gaze", () => {
     const straight = [
       { x: 0.42, y: 0.4 },
       { x: 0.58, y: 0.4 },
@@ -264,7 +283,7 @@ describe("localCameraAnalyzer", () => {
       { x: 0.34, y: 0.44 },
       { x: 0.66, y: 0.44 },
     ];
-    expect(detectHeadTurn(straight).turned).toBe(false);
+    strictEqual(detectHeadTurn(straight).turned, false);
 
     const turnedSideways = [
       { x: 0.42, y: 0.4 },
@@ -274,10 +293,10 @@ describe("localCameraAnalyzer", () => {
       { x: 0.3, y: 0.44 },
       { x: 0.59, y: 0.44 },
     ];
-    expect(detectHeadTurn(turnedSideways)).toEqual({ turned: true, direction: "sideways" });
+    deepStrictEqual(detectHeadTurn(turnedSideways), { turned: true, direction: "sideways" });
   });
 
-  it("flags phone and multiple people from local detections", () => {
+  test("flags phone and multiple people from local detections", () => {
     const res = buildLocalCameraResult({
       darkOrBlocked: false,
       faceKeypointsList: [
@@ -297,9 +316,9 @@ describe("localCameraAnalyzer", () => {
         { category: "cell phone", score: 0.78 },
       ],
     });
-    expect(res.status).toBe("suspicious");
-    expect(res.multiplePeopleDetected).toBe(true);
-    expect(res.phoneOrCameraDetected).toBe(true);
-    expect(res.personCount).toBe(2);
+    strictEqual(res.status, "suspicious");
+    strictEqual(res.multiplePeopleDetected, true);
+    strictEqual(res.phoneOrCameraDetected, true);
+    strictEqual(res.personCount, 2);
   });
 });
