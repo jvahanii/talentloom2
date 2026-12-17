@@ -39,6 +39,7 @@ import { Route as ApiImportJobAdsRouteImport } from './routes/api/import-job-ads
 import { Route as ApplyIndexRouteImport } from './routes/apply.index'
 import { Route as ApplyOrgIdRouteImport } from './routes/apply.$orgId'
 import { Route as AptitudeIndexRouteImport } from './routes/aptitude.index'
+import { Route as AptitudeMatrigmaRouteImport } from './routes/aptitude.matrigma'
 import { Route as AptitudeMensaRouteImport } from './routes/aptitude.mensa'
 import { Route as CandidateApplicationsRouteImport } from './routes/candidate.applications'
 import { Route as CandidateAuthRouteImport } from './routes/candidate.auth'
@@ -204,6 +205,11 @@ const AptitudeIndexRoute = AptitudeIndexRouteImport.update({
   path: '/aptitude/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AptitudeMatrigmaRoute = AptitudeMatrigmaRouteImport.update({
+  id: '/aptitude/matrigma',
+  path: '/aptitude/matrigma',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AptitudeMensaRoute = AptitudeMensaRouteImport.update({
   id: '/aptitude/mensa',
   path: '/aptitude/mensa',
@@ -286,6 +292,7 @@ export interface FileRoutesByFullPath {
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/api/import-job-ads': typeof ApiImportJobAdsRoute
   '/apply/$orgId': typeof ApplyOrgIdRoute
+  '/aptitude/matrigma': typeof AptitudeMatrigmaRoute
   '/aptitude/mensa': typeof AptitudeMensaRoute
   '/candidate/applications': typeof CandidateApplicationsRoute
   '/candidate/auth': typeof CandidateAuthRoute
@@ -326,6 +333,7 @@ export interface FileRoutesByTo {
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/api/import-job-ads': typeof ApiImportJobAdsRoute
   '/apply/$orgId': typeof ApplyOrgIdRoute
+  '/aptitude/matrigma': typeof AptitudeMatrigmaRoute
   '/aptitude/mensa': typeof AptitudeMensaRoute
   '/candidate/applications': typeof CandidateApplicationsRoute
   '/candidate/auth': typeof CandidateAuthRoute
@@ -369,6 +377,7 @@ export interface FileRoutesById {
   '/_authenticated/workspace': typeof AuthenticatedWorkspaceRoute
   '/api/import-job-ads': typeof ApiImportJobAdsRoute
   '/apply/$orgId': typeof ApplyOrgIdRoute
+  '/aptitude/matrigma': typeof AptitudeMatrigmaRoute
   '/aptitude/mensa': typeof AptitudeMensaRoute
   '/candidate/applications': typeof CandidateApplicationsRoute
   '/candidate/auth': typeof CandidateAuthRoute
@@ -412,6 +421,7 @@ export interface FileRouteTypes {
     | '/workspace'
     | '/api/import-job-ads'
     | '/apply/$orgId'
+    | '/aptitude/matrigma'
     | '/aptitude/mensa'
     | '/candidate/applications'
     | '/candidate/auth'
@@ -452,6 +462,7 @@ export interface FileRouteTypes {
     | '/workspace'
     | '/api/import-job-ads'
     | '/apply/$orgId'
+    | '/aptitude/matrigma'
     | '/aptitude/mensa'
     | '/candidate/applications'
     | '/candidate/auth'
@@ -494,6 +505,7 @@ export interface FileRouteTypes {
     | '/_authenticated/workspace'
     | '/api/import-job-ads'
     | '/apply/$orgId'
+    | '/aptitude/matrigma'
     | '/aptitude/mensa'
     | '/candidate/applications'
     | '/candidate/auth'
@@ -520,6 +532,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   VersionDotjsonRoute: typeof VersionDotjsonRoute
   ApiImportJobAdsRoute: typeof ApiImportJobAdsRoute
+  AptitudeMatrigmaRoute: typeof AptitudeMatrigmaRoute
   AptitudeMensaRoute: typeof AptitudeMensaRoute
   CandidateApplicationsRoute: typeof CandidateApplicationsRoute
   CandidateAuthRoute: typeof CandidateAuthRoute
@@ -740,6 +753,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AptitudeIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/aptitude/matrigma': {
+      id: '/aptitude/matrigma'
+      path: '/aptitude/matrigma'
+      fullPath: '/aptitude/matrigma'
+      preLoaderRoute: typeof AptitudeMatrigmaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/aptitude/mensa': {
       id: '/aptitude/mensa'
       path: '/aptitude/mensa'
@@ -890,6 +910,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   VersionDotjsonRoute: VersionDotjsonRoute,
   ApiImportJobAdsRoute: ApiImportJobAdsRoute,
+  AptitudeMatrigmaRoute: AptitudeMatrigmaRoute,
   AptitudeMensaRoute: AptitudeMensaRoute,
   CandidateApplicationsRoute: CandidateApplicationsRoute,
   CandidateAuthRoute: CandidateAuthRoute,

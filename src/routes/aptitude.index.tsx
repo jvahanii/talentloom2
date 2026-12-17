@@ -29,7 +29,7 @@ type Test = {
   text?: string;
   facts?: string[];
   /** The test's page, once it is ready. */
-  to?: "/aptitude/mensa";
+  to?: "/aptitude/mensa" | "/aptitude/matrigma";
 };
 
 /** The tests, ready ones first. A test without `to` shows as coming soon. */
@@ -42,7 +42,9 @@ const TESTS: Test[] = [
   },
   {
     name: "Matrigma",
-    text: "Picture matrix puzzles like those in Matrigma, a reasoning test employers use when hiring.",
+    text: "Picture matrix puzzles like those in Matrigma, a reasoning test employers use when hiring. The puzzles adapt: right answers make the next one harder.",
+    facts: ["15 puzzles", "Adapts to you", "Real time limits if you want them"],
+    to: "/aptitude/matrigma",
   },
   {
     name: "Kiemurajono",
