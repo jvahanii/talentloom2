@@ -222,8 +222,10 @@ function Intro({
               Pick a picture, then press Next. Once you move on, you can't go back to change it.
             </li>
             <li>
-              Read along the rows and look at one thing at a time: the shape, how many, the fill,
-              the size, which way something turns, which lines come and go.
+              Read along the rows, and in harder puzzles down the columns too. Look at one thing at
+              a time: the shape, how many, the fill, the size, which way something turns, which
+              lines come and go. In black and white pictures, check whether one is another turned,
+              mirrored or with black and white swapped.
             </li>
             <li>
               Stuck? Pick your best guess and move on: a wrong answer only makes the next one
