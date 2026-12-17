@@ -48,13 +48,40 @@ export const TRAITS: {
   },
 ];
 
-export type Item = { text: string; trait: Trait; reversed: boolean };
+export type Item = {
+  /**
+   * Stable id: the trait's first letter and a number, "o1"–"o40" for
+   * openness and so on; 1–20 are the statements, 21–40 their opposites.
+   * Translations are keyed by it, so never renumber: add new ones at the end.
+   */
+  id: string;
+  text: string;
+  trait: Trait;
+  reversed: boolean;
+};
 
 const item =
   (trait: Trait, reversed: boolean) =>
-  (text: string): Item => ({ text, trait, reversed });
+  (text: string): Omit<Item, "id"> => ({ text, trait, reversed });
 
-export const ITEMS: Item[] = [
+const PREFIX: Record<Trait, string> = {
+  openness: "o",
+  conscientiousness: "c",
+  extraversion: "e",
+  agreeableness: "a",
+  stability: "s",
+};
+
+/** Numbers the statements of each trait in the order they're listed. */
+function withIds(items: Omit<Item, "id">[]): Item[] {
+  const seen: Partial<Record<Trait, number>> = {};
+  return items.map((it) => {
+    seen[it.trait] = (seen[it.trait] ?? 0) + 1;
+    return { id: `${PREFIX[it.trait]}${seen[it.trait]}`, ...it };
+  });
+}
+
+export const ITEMS: Item[] = withIds([
   ...[
     "I enjoy trying out new ways of doing things.",
     "I like thinking about abstract ideas.",
@@ -275,7 +302,7 @@ export const ITEMS: Item[] = [
     "I get flustered when I'm put on the spot.",
     "It takes me a long time to calm down after something upsets me.",
   ].map(item("stability", true)),
-];
+]);
 
 export const SCALE = [
   "Strongly disagree",

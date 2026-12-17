@@ -20,6 +20,20 @@ describe("personality test", () => {
     }
   });
 
+  test("every statement has its own id: the trait's letter, 1–20 straight and 21–40 the other way round", () => {
+    strictEqual(new Set(ITEMS.map((i) => i.id)).size, ITEMS.length);
+    for (const it of ITEMS) {
+      const m = /^([ocaes])(\d+)$/.exec(it.id);
+      ok(m, it.id);
+      strictEqual(m[1], it.trait === "stability" ? "s" : it.trait[0], it.id);
+      strictEqual(Number(m[2]) > 20, it.reversed, it.id);
+    }
+    strictEqual(
+      ITEMS.find((i) => i.id === "o1")?.text,
+      "I enjoy trying out new ways of doing things.",
+    );
+  });
+
   test("any length from 1 to 200 shares the statements evenly between the traits and both ways", () => {
     for (let count = 1; count <= MAX_COUNT; count++) {
       const items = makePersonalityTest(count * 31, count);
