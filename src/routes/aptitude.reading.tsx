@@ -7,19 +7,24 @@ import { LABEL, MUTED } from "@/components/aptitude/PuzzleParts";
 import { TimerSetting } from "@/components/aptitude/TimerSetting";
 import { parseMinutes, type TimerChoice } from "@/components/aptitude/timing";
 import { AntiCheatSetting } from "@/components/aptitude/IntegrityGuard";
+import { LanguagePicker } from "@/components/aptitude/LanguagePicker";
+import { UI_TEXT } from "@/components/aptitude/uiText";
 import { requestTestFullscreen } from "@/components/aptitude/useIntegrityMonitor";
 import { DEFAULT_INTEGRITY_SETTINGS, type IntegritySettings } from "@/lib/aptitudeIntegrity";
+import { useAptitudeLang, type Lang } from "@/lib/i18n/lang";
+import { INTEGRITY_TEXT } from "@/lib/integrityText";
+import { TEXTS as PERSONALITY_TEXT } from "@/lib/personalityText";
 import {
   makeReadingTest,
   READING_MINUTES,
   READING_PASSAGES,
-  VERDICTS,
   type Passage,
 } from "@/lib/readingTest";
+import { READING_TEXT, translatePassage, type ReadingText } from "@/lib/readingText";
 
 const TITLE = "Reading comprehension practice test — Talentloom Aptitude";
 const DESCRIPTION =
-  "Practise reading comprehension for aptitude tests: short texts and statements that are true, false, or that the text can't tell. Free, no sign-in.";
+  "Practise reading comprehension for aptitude tests: short texts and statements that are true, false, or that the text can't tell. In English, Finnish, Swedish, Norwegian, Danish, Icelandic, German, Spanish or French. Free, no sign-in.";
 
 export const Route = createFileRoute("/aptitude/reading")({
   head: () => ({
@@ -35,34 +40,31 @@ export const Route = createFileRoute("/aptitude/reading")({
   component: ReadingTest,
 });
 
-const ANSWER_MEANINGS = [
-  "the text says so, or it follows from what the text says.",
-  "the text says something that contradicts it.",
-  "the text doesn't give enough to tell either way.",
-];
-
-const toItems = (passages: Passage[]): ChoiceItem[] =>
+const toItems = (passages: Passage[], t: ReadingText): ChoiceItem[] =>
   passages.flatMap((p) =>
     p.statements.map((s) => ({
       group: p.title,
       passage: { title: p.title, paragraphs: p.paragraphs },
       prompt: (
         <p>
-          <span className={`block text-sm ${MUTED}`}>Statement</span>
+          <span className={`block text-sm ${MUTED}`}>{t.statementLabel}</span>
           <span className="font-semibold">{s.text}</span>
         </p>
       ),
-      options: [...VERDICTS],
+      options: [...t.verdicts],
       answer: s.verdict,
-      explanation: [`${VERDICTS[s.verdict]}: ${ANSWER_MEANINGS[s.verdict]}`, s.why],
+      explanation: [`${t.verdicts[s.verdict]}: ${t.meanings[s.verdict]}`, s.why],
     })),
   );
 
 function ReadingTest() {
+  const [lang, setLang] = useAptitudeLang();
   const [timer, setTimer] = useState<TimerChoice>({ on: false, minutes: String(READING_MINUTES) });
   const [integrity, setIntegrity] = useState<IntegritySettings>(DEFAULT_INTEGRITY_SETTINGS);
   const [run, setRun] = useState<{
     key: number;
+    /** The language the test was started in; it stays the same to the end. */
+    lang: Lang;
     passages: Passage[];
     items: ChoiceItem[];
     minutes: number | null;
@@ -76,11 +78,12 @@ function ReadingTest() {
       void requestTestFullscreen();
     }
     const seed = Math.floor(Math.random() * 2 ** 31);
-    const passages = makeReadingTest(seed);
+    const passages = makeReadingTest(seed).map((p) => translatePassage(lang, p));
     setRun({
       key: seed,
+      lang,
       passages,
-      items: toItems(passages),
+      items: toItems(passages, READING_TEXT[lang]),
       minutes,
       integrity: { ...integrity },
     });
@@ -90,24 +93,30 @@ function ReadingTest() {
   return (
     <MarketingShell plain>
       {run ? (
-        <ChoiceTest
-          key={run.key}
-          testName="Reading comprehension"
-          integrity={run.integrity}
-          items={run.items}
-          minutes={run.minutes}
-          groups={run.passages.map((p) => p.title)}
-          groupHeading="By text"
-          layout="list"
-          question="Is the statement true, false, or can't you say from the text?"
-          onRestart={start}
-          onChangeTimer={() => {
-            setRun(null);
-            window.scrollTo({ top: 0 });
-          }}
-        />
+        <div lang={run.lang}>
+          <ChoiceTest
+            key={run.key}
+            testName={READING_TEXT[run.lang].title}
+            integrity={run.integrity}
+            items={run.items}
+            minutes={run.minutes}
+            groups={run.passages.map((p) => p.title)}
+            groupHeading={READING_TEXT[run.lang].byText}
+            layout="list"
+            question={READING_TEXT[run.lang].question}
+            text={UI_TEXT[run.lang]}
+            integrityText={INTEGRITY_TEXT[run.lang]}
+            onRestart={start}
+            onChangeTimer={() => {
+              setRun(null);
+              window.scrollTo({ top: 0 });
+            }}
+          />
+        </div>
       ) : (
         <Intro
+          lang={lang}
+          setLang={setLang}
           timer={timer}
           setTimer={setTimer}
           integrity={integrity}
@@ -120,74 +129,75 @@ function ReadingTest() {
 }
 
 function Intro({
+  lang,
+  setLang,
   timer,
   setTimer,
   integrity,
   setIntegrity,
   onStart,
 }: {
+  lang: Lang;
+  setLang: (l: Lang) => void;
   timer: TimerChoice;
   setTimer: (t: TimerChoice) => void;
   integrity: IntegritySettings;
   setIntegrity: (i: IntegritySettings) => void;
   onStart: () => void;
 }) {
+  const t = READING_TEXT[lang];
+  const ui = UI_TEXT[lang];
   const minutes = timer.on ? parseMinutes(timer.minutes) : null;
   const count = READING_PASSAGES * 4;
   return (
-    <section className="mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-20">
+    <section lang={lang} className="mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-20">
       <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
         <div className="lg:col-span-7">
-          <BackLink />
-          <p className={`mt-8 ${LABEL}`}>Verbal reasoning</p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <BackLink text={ui} />
+            <LanguagePicker lang={lang} setLang={setLang} label={PERSONALITY_TEXT[lang].language} />
+          </div>
+          <p className={`mt-8 ${LABEL}`}>{t.label}</p>
           <h1 className="mt-4 font-sans text-4xl leading-[1.1] font-semibold tracking-tight sm:text-5xl">
-            Reading comprehension practice test
+            {t.title}
           </h1>
-          <p className={`mt-5 text-lg leading-relaxed ${MUTED}`}>
-            Read a short text, then decide about each statement: is it true, false, or can't you say
-            from the text? This is a common way aptitude tests check careful reading.
-          </p>
-          <Facts
-            facts={[
-              `${READING_PASSAGES} short texts, ${count} statements`,
-              "True, False or Cannot say",
-              "Every answer explained",
-              "Optional anti-cheat mode",
-            ]}
-          />
+          <p className={`mt-5 text-lg leading-relaxed ${MUTED}`}>{t.intro}</p>
+          <Facts facts={t.facts(READING_PASSAGES, count)} />
           <TimerSetting
             timer={timer}
             setTimer={setTimer}
-            hint={`${READING_MINUTES} minutes is about a minute a statement.`}
+            hint={t.timerHint(READING_MINUTES)}
+            text={ui}
           />
-          <AntiCheatSetting settings={integrity} setSettings={setIntegrity} />
-          <StartRow onStart={onStart} disabled={timer.on && minutes === null} minutes={minutes} />
+          <AntiCheatSetting
+            settings={integrity}
+            setSettings={setIntegrity}
+            text={INTEGRITY_TEXT[lang]}
+          />
+          <StartRow
+            onStart={onStart}
+            disabled={timer.on && minutes === null}
+            minutes={minutes}
+            text={ui}
+          />
         </div>
         <div className="lg:col-span-5">
-          <h2 className="font-sans text-xl font-semibold tracking-tight">The three answers</h2>
+          <h2 className="font-sans text-xl font-semibold tracking-tight">{t.answersHeading}</h2>
           <dl className="mt-3 space-y-3 text-[0.95rem] leading-relaxed">
-            {VERDICTS.map((v, i) => (
+            {t.verdicts.map((v, i) => (
               <div key={v}>
                 <dt className="font-semibold">{v}</dt>
-                <dd className={MUTED}>
-                  {ANSWER_MEANINGS[i].charAt(0).toUpperCase() + ANSWER_MEANINGS[i].slice(1)}
-                </dd>
+                <dd className={MUTED}>{t.meanings[i]}</dd>
               </div>
             ))}
           </dl>
-          <h2 className="mt-8 font-sans text-xl font-semibold tracking-tight">Tips</h2>
+          <h2 className="mt-8 font-sans text-xl font-semibold tracking-tight">{t.tipsHeading}</h2>
           <ol
             className={`mt-3 list-decimal space-y-2 pl-5 text-[0.95rem] leading-relaxed ${MUTED}`}
           >
-            <li>Go only by the text, not by what you know or what seems likely.</li>
-            <li>
-              Watch small words: "only", "all", "most", "at least". One word can turn a statement
-              false.
-            </li>
-            <li>
-              A reason or a result the text doesn't state is "Cannot say", even when it sounds
-              plausible.
-            </li>
+            {t.tips.map((tip) => (
+              <li key={tip}>{tip}</li>
+            ))}
           </ol>
         </div>
       </div>

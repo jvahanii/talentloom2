@@ -13,11 +13,21 @@ const T: Verdict = 0;
 const F: Verdict = 1;
 const CS: Verdict = 2;
 
-export type Statement = { text: string; verdict: Verdict; why: string };
-export type Passage = { title: string; paragraphs: string[]; statements: Statement[] };
+/** A statement's id is its text's id and its place there ("ferry1" … "ferry4"); translations use it. */
+export type Statement = { id: string; text: string; verdict: Verdict; why: string };
+export type Passage = {
+  /** What translations know the text by. */
+  id: string;
+  title: string;
+  paragraphs: string[];
+  statements: Statement[];
+};
 
-export const PASSAGES: Passage[] = [
+type Draft = Omit<Passage, "statements"> & { statements: Omit<Statement, "id">[] };
+
+const DRAFTS: Draft[] = [
   {
+    id: "ferry",
     title: "A new ferry timetable",
     paragraphs: [
       "From 1 March, the ferry between Lindvik and the island of Sorö runs every 40 minutes on weekdays, instead of every hour. The first departure from Lindvik is still at 6.20. At weekends the ferry keeps its hourly timetable.",
@@ -47,6 +57,7 @@ export const PASSAGES: Passage[] = [
     ],
   },
   {
+    id: "plants",
     title: "Plants in meeting rooms",
     paragraphs: [
       "Nordbyte, a software company with 120 employees, placed plants in half of its meeting rooms for three months. Employees then rated each room they had used.",
@@ -76,6 +87,7 @@ export const PASSAGES: Passage[] = [
     ],
   },
   {
+    id: "library",
     title: "Longer library hours",
     paragraphs: [
       "The Kallio public library will try longer opening hours this autumn. From September to November it will stay open until 22.00 on Tuesdays and Thursdays, two hours later than now.",
@@ -105,6 +117,7 @@ export const PASSAGES: Passage[] = [
     ],
   },
   {
+    id: "cycling",
     title: "A bonus for cycling to work",
     paragraphs: [
       "Starting this year, Vireo pays a monthly bonus of 20 euros to employees who cycle to work on at least ten working days a month. Employees record their trips in the company's travel app. The bonus is not paid for months in which an employee works mostly from home.",
@@ -134,6 +147,7 @@ export const PASSAGES: Passage[] = [
     ],
   },
   {
+    id: "rye",
     title: "A new rye bread",
     paragraphs: [
       "Mäkinen's Bakery has changed the recipe of its rye bread. The new bread has less salt: 1.1 grams per 100 grams, down from 1.4. To keep the taste, the bakers now let the dough rise for longer. The price stays the same.",
@@ -163,6 +177,7 @@ export const PASSAGES: Passage[] = [
     ],
   },
   {
+    id: "remote",
     title: "Working from home",
     paragraphs: [
       "At Pellava, employees may work from home up to three days a week, as agreed with their supervisor. New employees work at the office for their whole first month so they can get to know their team.",
@@ -192,6 +207,7 @@ export const PASSAGES: Passage[] = [
     ],
   },
   {
+    id: "lake",
     title: "Water quality at the lake",
     paragraphs: [
       "Every summer, volunteers measure the water at six beaches around Lake Tuuli. This year the water was clear enough for swimming at all six beaches in June. In July, two beaches had to be closed for a week because of blue-green algae.",
@@ -221,6 +237,7 @@ export const PASSAGES: Passage[] = [
     ],
   },
   {
+    id: "train",
     title: "Train tickets",
     paragraphs: [
       "Since May, travellers on the regional train can buy tickets only in the app or from the machine at the station; tickets are no longer sold on board. Travellers over 65 can still buy a ticket from the conductor if they pay by card.",
@@ -250,6 +267,11 @@ export const PASSAGES: Passage[] = [
     ],
   },
 ];
+
+export const PASSAGES: Passage[] = DRAFTS.map((p) => ({
+  ...p,
+  statements: p.statements.map((st, i) => ({ id: `${p.id}${i + 1}`, ...st })),
+}));
 
 /** How many texts one test has; each brings its four statements. */
 export const READING_PASSAGES = 4;

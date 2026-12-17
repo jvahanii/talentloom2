@@ -61,7 +61,7 @@ const TESTS: Test[] = [
   {
     name: "Reading comprehension",
     text: "Read short texts and decide whether each statement is true, false, or something the text can't tell.",
-    facts: ["4 texts", "16 statements", "Every answer explained"],
+    facts: ["4 texts", "16 statements", "Every answer explained", "9 languages"],
     to: "/aptitude/reading",
   },
   {
