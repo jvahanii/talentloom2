@@ -1,8 +1,18 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/app-client";
-import { getMyProfileId } from "@/lib/auth";
+import { getClerkToken, waitForClerk } from "@/lib/clerk";
 import { redeemInvite, type InviteResult } from "@/lib/invite";
+import { ensureMyProfile } from "@/lib/profile.functions";
+
+/** Waits until the backend accepts the session (it can lag right after sign-in). */
+async function waitForBackendToken(maxMs = 8000): Promise<boolean> {
+  const start = Date.now();
+  while (Date.now() - start < maxMs) {
+    if (await getClerkToken()) return true;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  return false;
+}
 
 export const Route = createFileRoute("/invite/$token")({
   ssr: false,
@@ -26,13 +36,16 @@ function InvitePage() {
   const navigate = useNavigate();
   const [message, setMessage] = useState("Checking your invite…");
   const [waiting, setWaiting] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const uid = await getMyProfileId();
+      // Only someone with no session at all goes to sign in. Right after signing in
+      // the backend token and, for a new account, the profile may not exist yet.
+      const clerk = await waitForClerk();
       if (cancelled) return;
-      if (!uid) {
+      if (!clerk?.session) {
         try {
           window.sessionStorage.setItem(PENDING_INVITE_KEY, token);
         } catch {
@@ -41,9 +54,14 @@ function InvitePage() {
         navigate({ to: "/auth" });
         return;
       }
-      setMessage("Checking your invite…");
       let result: InviteResult;
       try {
+        if (!(await waitForBackendToken()))
+          throw new Error("Could not confirm your sign-in. Reload the page to try again.");
+        if (cancelled) return;
+        // Creates the profile of a new account, which the invite is used as.
+        await ensureMyProfile();
+        if (cancelled) return;
         result = await redeemInvite(token);
       } catch (e) {
         // Forget an unusable invite, so public pages don't keep sending them back here.
@@ -54,6 +72,7 @@ function InvitePage() {
         }
         if (!cancelled) {
           setMessage(e instanceof Error ? e.message : "This invite is invalid or has expired.");
+          setFailed(true);
         }
         return;
       }
@@ -71,17 +90,8 @@ function InvitePage() {
         );
         return;
       }
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("onboarding_step")
-        .eq("id", uid)
-        .maybeSingle();
-      if (cancelled) return;
-      if ((profile?.onboarding_step ?? 99) >= 99) {
-        navigate({ to: "/pipeline" });
-      } else {
-        navigate({ to: "/onboarding" });
-      }
+      // Members skip onboarding: the app opens on the organisation they joined.
+      navigate({ to: "/pipeline", replace: true });
     })();
     return () => {
       cancelled = true;
@@ -95,7 +105,7 @@ function InvitePage() {
           {waiting ? "Account created" : "Organisation invite"}
         </p>
         <p className="mt-2 text-sm text-muted-foreground">{message}</p>
-        {waiting && (
+        {(waiting || failed) && (
           <a href="/" className="mt-4 inline-block text-sm font-medium text-primary underline">
             Back to the home page
           </a>

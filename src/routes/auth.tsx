@@ -91,12 +91,18 @@ function AuthPage() {
       // app; otherwise the server picks an organisation, Pulse surveys or open positions.
       let to: "/pipeline" | "/surveys" | "/apply" = "/pipeline";
       let joiningOrCreating = false;
+      let pendingInvite: string | null = null;
       try {
+        pendingInvite = window.sessionStorage.getItem(PENDING_INVITE_KEY);
         joiningOrCreating =
-          Boolean(window.sessionStorage.getItem(PENDING_INVITE_KEY)) ||
-          window.localStorage.getItem(CREATE_ORG_INTENT_KEY) === "1";
+          Boolean(pendingInvite) || window.localStorage.getItem(CREATE_ORG_INTENT_KEY) === "1";
       } catch {
         /* ignore */
+      }
+      if (pendingInvite) {
+        // The invite page sets up the account and joins the organisation.
+        navigate({ to: "/invite/$token", params: { token: pendingInvite }, replace: true });
+        return;
       }
       if (!joiningOrCreating && redirectTo) {
         // Back to the page that asked them to sign in (e.g. Pulse surveys).
