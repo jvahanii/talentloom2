@@ -15,6 +15,7 @@ import { Route as ApplyRouteRouteImport } from './routes/apply.route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DocsRouteImport } from './routes/docs'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as PracticeTestRouteImport } from './routes/practice-test'
 import { Route as PulseRouteImport } from './routes/pulse'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as VersionDotjsonRouteImport } from './routes/version[.]json'
@@ -74,6 +75,11 @@ const DocsRoute = DocsRouteImport.update({
 const OnboardingRoute = OnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PracticeTestRoute = PracticeTestRouteImport.update({
+  id: '/practice-test',
+  path: '/practice-test',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PulseRoute = PulseRouteImport.update({
@@ -246,6 +252,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/docs': typeof DocsRoute
   '/onboarding': typeof OnboardingRoute
+  '/practice-test': typeof PracticeTestRoute
   '/pulse': typeof PulseRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/version.json': typeof VersionDotjsonRoute
@@ -283,6 +290,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/docs': typeof DocsRoute
   '/onboarding': typeof OnboardingRoute
+  '/practice-test': typeof PracticeTestRoute
   '/pulse': typeof PulseRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/version.json': typeof VersionDotjsonRoute
@@ -323,6 +331,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/docs': typeof DocsRoute
   '/onboarding': typeof OnboardingRoute
+  '/practice-test': typeof PracticeTestRoute
   '/pulse': typeof PulseRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/version.json': typeof VersionDotjsonRoute
@@ -363,6 +372,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/docs'
     | '/onboarding'
+    | '/practice-test'
     | '/pulse'
     | '/sitemap.xml'
     | '/version.json'
@@ -400,6 +410,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/docs'
     | '/onboarding'
+    | '/practice-test'
     | '/pulse'
     | '/sitemap.xml'
     | '/version.json'
@@ -439,6 +450,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/docs'
     | '/onboarding'
+    | '/practice-test'
     | '/pulse'
     | '/sitemap.xml'
     | '/version.json'
@@ -479,6 +491,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   DocsRoute: typeof DocsRoute
   OnboardingRoute: typeof OnboardingRoute
+  PracticeTestRoute: typeof PracticeTestRoute
   PulseRoute: typeof PulseRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   VersionDotjsonRoute: typeof VersionDotjsonRoute
@@ -531,6 +544,13 @@ declare module '@tanstack/react-router' {
       path: '/onboarding'
       fullPath: '/onboarding'
       preLoaderRoute: typeof OnboardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/practice-test': {
+      id: '/practice-test'
+      path: '/practice-test'
+      fullPath: '/practice-test'
+      preLoaderRoute: typeof PracticeTestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pulse': {
@@ -825,6 +845,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   DocsRoute: DocsRoute,
   OnboardingRoute: OnboardingRoute,
+  PracticeTestRoute: PracticeTestRoute,
   PulseRoute: PulseRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   VersionDotjsonRoute: VersionDotjsonRoute,
