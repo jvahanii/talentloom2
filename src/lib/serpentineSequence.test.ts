@@ -5,30 +5,34 @@ import {
   beadKey,
   figuresNeeded,
   hasShorterPeriod,
-  KIEMURA_LEVELS,
+  SERPENTINE_LEVELS,
   levelPlan,
-  makeKiemura,
-  makeKiemuraTest,
+  makeSerpentine,
+  makeSerpentineTest,
   OPTION_COUNT,
   period,
   sameBead,
   type Feature,
-  type KiemuraPuzzle,
+  type SerpentinePuzzle,
   type RuleKind,
-} from "./kiemurajono";
+} from "./serpentineSequence";
 import { makeRng } from "./reasoningTest";
 
 const FEATURES: Feature[] = ["shape", "color", "size", "dot"];
 
-function many(level: (typeof KIEMURA_LEVELS)[number], n: number, seed: number): KiemuraPuzzle[] {
+function many(
+  level: (typeof SERPENTINE_LEVELS)[number],
+  n: number,
+  seed: number,
+): SerpentinePuzzle[] {
   const rng = makeRng(seed);
-  return Array.from({ length: n }, () => makeKiemura(rng, level));
+  return Array.from({ length: n }, () => makeSerpentine(rng, level));
 }
 
 test("the same seed gives the same test, as long as asked for", () => {
-  deepStrictEqual(makeKiemuraTest(7, 20), makeKiemuraTest(7, 20));
+  deepStrictEqual(makeSerpentineTest(7, 20), makeSerpentineTest(7, 20));
   for (const n of [5, 10, 13, 40, 100]) {
-    strictEqual(makeKiemuraTest(n, n).length, n);
+    strictEqual(makeSerpentineTest(n, n).length, n);
     strictEqual(levelPlan(n).length, n);
   }
 });
@@ -41,7 +45,7 @@ test("a test goes from easy to hardest and has no two puzzles alike", () => {
   );
   strictEqual(plan.filter((l) => l === 1).length, 8);
   strictEqual(plan.filter((l) => l === 4).length, 8);
-  const t = makeKiemuraTest(3, 100);
+  const t = makeSerpentineTest(3, 100);
   const keys = t.map((p) => [...p.shown, ...p.missing].map(beadKey).join("|"));
   strictEqual(new Set(keys).size, keys.length);
 });
@@ -54,7 +58,7 @@ test("hasShorterPeriod finds a repeated shorter cycle", () => {
 });
 
 test("every puzzle follows its rules and shows enough to solve it", () => {
-  for (const level of KIEMURA_LEVELS) {
+  for (const level of SERPENTINE_LEVELS) {
     for (const p of many(level, 400, 20261218 + level)) {
       const { rules } = p;
       p.shown.forEach((b, i) => ok(sameBead(b, beadAt(rules, i))));
@@ -96,7 +100,7 @@ test("every puzzle follows its rules and shows enough to solve it", () => {
 
 test("the rules vary: every kind turns up, on every feature that can have it", () => {
   const seen = new Set<string>();
-  for (const level of KIEMURA_LEVELS) {
+  for (const level of SERPENTINE_LEVELS) {
     for (const p of many(level, 300, 99 + level)) {
       for (const f of FEATURES) seen.add(`${level}:${p.rules[f].kind}`);
       for (const f of FEATURES) seen.add(`${f}:${p.rules[f].kind}`);

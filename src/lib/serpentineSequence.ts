@@ -1,5 +1,5 @@
 /**
- * Kiemurajono ("winding row") puzzles for /aptitude/kiemurajono. A row of
+ * Serpentine sequence puzzles for /aptitude/serpentine-sequence. A row of
  * figures winds across the board like a snake: the first line left to right,
  * the next right to left, and so on. Each feature of the figures (shape,
  * colour, size, a dot in the middle) follows a rule of its own: it repeats in
@@ -57,17 +57,17 @@ export type Rule =
 export type Rules = Record<Feature, Rule>;
 export type RuleKind = Rule["kind"];
 
-export const KIEMURA_LEVELS = [1, 2, 3, 4] as const;
-export type KiemuraLevel = (typeof KIEMURA_LEVELS)[number];
-export const KIEMURA_LEVEL_NAMES: Record<KiemuraLevel, string> = {
+export const SERPENTINE_LEVELS = [1, 2, 3, 4] as const;
+export type SerpentineLevel = (typeof SERPENTINE_LEVELS)[number];
+export const SERPENTINE_LEVEL_NAMES: Record<SerpentineLevel, string> = {
   1: "Easy",
   2: "Medium",
   3: "Hard",
   4: "Hardest",
 };
 
-export type KiemuraPuzzle = {
-  level: KiemuraLevel;
+export type SerpentinePuzzle = {
+  level: SerpentineLevel;
   rules: Rules;
   /** Figures on one line of the board. */
   perRow: number;
@@ -84,10 +84,10 @@ export type KiemuraPuzzle = {
 };
 
 /** How many puzzles a visitor can choose; every test is new, so there is no running out. */
-export const KIEMURA_MIN = 5;
-export const KIEMURA_MAX = 100;
-export const KIEMURA_SUGGESTED = [10, 20, 40, 60] as const;
-export const KIEMURA_DEFAULT_LENGTH = 20;
+export const SERPENTINE_MIN = 5;
+export const SERPENTINE_MAX = 100;
+export const SERPENTINE_SUGGESTED = [10, 20, 40, 60] as const;
+export const SERPENTINE_DEFAULT_LENGTH = 20;
 /** A suggested time limit: about a minute a puzzle. */
 export const minutesFor = (count: number) => count;
 export const OPTION_COUNT = 8;
@@ -270,7 +270,7 @@ type Spec = {
   perRow: number[];
 };
 
-const SPECS: Record<KiemuraLevel, Spec> = {
+const SPECS: Record<SerpentineLevel, Spec> = {
   1: {
     changing: [1, 1],
     kinds: [
@@ -406,7 +406,7 @@ function pairUp(rng: Rng, rules: Rules, f: Feature, count: number) {
 
 const signature = (r: Rule) => `${r.kind}:${period(r)?.length ?? 0}`;
 
-function makeRules(rng: Rng, level: KiemuraLevel): Rules {
+function makeRules(rng: Rng, level: SerpentineLevel): Rules {
   const spec = SPECS[level];
   for (;;) {
     const changing = between(rng, spec.changing[0], spec.changing[1]);
@@ -481,7 +481,7 @@ function makeOptions(rng: Rng, shown: Bead[], missing: Bead[]): Bead[] {
   return shuffle(rng, [...answers, ...chosen]);
 }
 
-export function makeKiemura(rng: Rng, level: KiemuraLevel): KiemuraPuzzle {
+export function makeSerpentine(rng: Rng, level: SerpentineLevel): SerpentinePuzzle {
   const spec = SPECS[level];
   const rules = makeRules(rng, level);
   const blanks = spec.blanks(rng);
@@ -510,26 +510,26 @@ export function makeKiemura(rng: Rng, level: KiemuraLevel): KiemuraPuzzle {
 }
 
 /** How many puzzles of each level a test of `count` has: a fifth easy, a fifth hardest. */
-export function levelPlan(count: number): KiemuraLevel[] {
+export function levelPlan(count: number): SerpentineLevel[] {
   const easy = Math.round(count * 0.2);
   const hardest = Math.round(count * 0.2);
   const medium = Math.round((count - easy - hardest) / 2);
   const hard = count - easy - hardest - medium;
   return [
-    ...Array<KiemuraLevel>(easy).fill(1),
-    ...Array<KiemuraLevel>(medium).fill(2),
-    ...Array<KiemuraLevel>(hard).fill(3),
-    ...Array<KiemuraLevel>(hardest).fill(4),
+    ...Array<SerpentineLevel>(easy).fill(1),
+    ...Array<SerpentineLevel>(medium).fill(2),
+    ...Array<SerpentineLevel>(hard).fill(3),
+    ...Array<SerpentineLevel>(hardest).fill(4),
   ];
 }
 
 /** A test of `count` puzzles, easiest first, no two alike. */
-export function makeKiemuraTest(seed: number, count: number = KIEMURA_DEFAULT_LENGTH) {
+export function makeSerpentineTest(seed: number, count: number = SERPENTINE_DEFAULT_LENGTH) {
   const rng = makeRng(seed);
   const seen = new Set<string>();
   return levelPlan(count).map((level) => {
     for (;;) {
-      const p = makeKiemura(rng, level);
+      const p = makeSerpentine(rng, level);
       const key = [...p.shown, ...p.missing].map(beadKey).join("|");
       if (seen.has(key)) continue;
       seen.add(key);

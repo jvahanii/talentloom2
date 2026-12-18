@@ -9,7 +9,7 @@ export type IntegrityText = {
   // The setting before the test.
   legend: string;
   turnOn: string;
-  /** `visualPuzzles`: the test shows its puzzles as pictures (Mensa, Matrigma). */
+  /** `visualPuzzles`: the test shows its puzzles as pictures (matrix reasoning, Matrigma). */
   turnOnHelp: (visualPuzzles: boolean) => string;
   mouseOnly: string;
   mouseOnlyHelp: string;

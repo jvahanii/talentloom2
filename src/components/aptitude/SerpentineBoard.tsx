@@ -1,11 +1,11 @@
-/* The pictures of the Kiemurajono test: the winding row on its board, the
+/* The pictures of the serpentine sequence test: the winding row on its board, the
    eight choices, and the figures themselves. Everything is drawn from one
    list of paths, as <svg> normally and onto a <canvas> in anti-cheat mode, so
    no figure's geometry sits in the page then. The board stays white with
    black lines in dark mode too: the figures' colours are part of the puzzle. */
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { Check, X } from "lucide-react";
-import type { Bead, BeadColor, BeadShape, KiemuraPuzzle } from "@/lib/kiemurajono";
+import type { Bead, BeadColor, BeadShape, SerpentinePuzzle } from "@/lib/serpentineSequence";
 
 export const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
 
@@ -117,7 +117,7 @@ const TURN = LINE / 2;
 /* `cols` is how many figures a line of the board holds. The rule lives in the
    order of the figures, not in the lines, so a phone winds the same row in
    shorter lines to draw the figures larger. */
-function boardSize(p: KiemuraPuzzle, cols: number) {
+function boardSize(p: SerpentinePuzzle, cols: number) {
   const rows = Math.ceil((p.shown.length + p.missing.length) / cols);
   return { rows, width: PAD * 2 + cols * 100, height: 62 * 2 + (rows - 1) * LINE };
 }
@@ -130,7 +130,7 @@ function place(cols: number, i: number): [number, number] {
 }
 
 function boardOps(
-  p: KiemuraPuzzle,
+  p: SerpentinePuzzle,
   cols: number,
   filled: (Bead | null)[],
   active: number | null,
@@ -304,7 +304,7 @@ function usePhone() {
 }
 
 /** The winding row. The gaps show the figures chosen for them, or a question mark. */
-export function KiemuraBoard({
+export function SerpentineBoard({
   puzzle,
   filled,
   active = null,
@@ -312,7 +312,7 @@ export function KiemuraBoard({
   protectedCanvas = false,
   className = "",
 }: {
-  puzzle: KiemuraPuzzle;
+  puzzle: SerpentinePuzzle;
   filled: (Bead | null)[];
   /** The gap the next choice goes to, outlined more strongly. */
   active?: number | null;
@@ -360,7 +360,7 @@ export function BeadPicture({
  * The eight choices. `picked` says which gap each choice was picked for; with
  * `reveal`, the right ones are marked with their gap and wrong picks crossed.
  */
-export function KiemuraChoices({
+export function SerpentineChoices({
   puzzle,
   picked,
   onChoose,
@@ -368,7 +368,7 @@ export function KiemuraChoices({
   protectedCanvas = false,
   className = "",
 }: {
-  puzzle: KiemuraPuzzle;
+  puzzle: SerpentinePuzzle;
   picked: (number | null)[];
   onChoose?: (i: number) => void;
   reveal?: boolean;

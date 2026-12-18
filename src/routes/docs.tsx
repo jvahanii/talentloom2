@@ -2090,10 +2090,10 @@ function Docs() {
                     icon: Brain,
                     text: (
                       <>
-                        <strong>Mensa</strong> (45 picture puzzles, six choices each, optional
-                        timer) and <strong>Matrigma</strong> (15 adaptive picture puzzles that get
-                        harder after right answers, with optional real-test limits of 12 minutes
-                        total and 60 seconds per puzzle).
+                        <strong>Matrix reasoning</strong> (45 picture puzzles, six choices each,
+                        optional timer) and <strong>Matrigma</strong> (15 adaptive picture puzzles
+                        that get harder after right answers, with optional real-test limits of 12
+                        minutes total and 60 seconds per puzzle).
                       </>
                     ),
                   },
@@ -2122,11 +2122,11 @@ function Docs() {
                     icon: Brain,
                     text: (
                       <>
-                        <strong>Kiemurajono</strong> (5 to 100 winding rows of figures, your choice,
-                        whose shape, colour, size and dot each follow their own rule: they repeat,
-                        come in runs, go there and back, grow a run at a time or go with another
-                        feature; pick the one or two figures that come next from eight choices, with
-                        every answer explained).
+                        <strong>Serpentine sequence puzzle</strong> (5 to 100 winding rows of
+                        figures, your choice, whose shape, colour, size and dot each follow their
+                        own rule: they repeat, come in runs, go there and back, grow a run at a time
+                        or go with another feature; pick the one or two figures that come next from
+                        eight choices, with every answer explained).
                       </>
                     ),
                   },
@@ -2175,8 +2175,9 @@ function Docs() {
                       <>
                         Copy, cut, paste, text selection, drag-and-drop, right-click menus and
                         common screenshot or DevTools shortcuts are blocked. On{" "}
-                        <strong>Mensa</strong> and <strong>Matrigma</strong>, picture grids are also
-                        rendered onto a protected canvas rather than inspectable SVG elements.
+                        <strong>Matrix reasoning</strong> and <strong>Matrigma</strong>, picture
+                        grids are also rendered onto a protected canvas rather than inspectable SVG
+                        elements.
                       </>
                     ),
                   },

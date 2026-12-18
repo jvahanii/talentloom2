@@ -42,10 +42,12 @@ import { Route as AptitudeIndexRouteImport } from './routes/aptitude.index'
 import { Route as AptitudeCognitiveRouteImport } from './routes/aptitude.cognitive'
 import { Route as AptitudeKiemurajonoRouteImport } from './routes/aptitude.kiemurajono'
 import { Route as AptitudeMatrigmaRouteImport } from './routes/aptitude.matrigma'
+import { Route as AptitudeMatrixReasoningRouteImport } from './routes/aptitude.matrix-reasoning'
 import { Route as AptitudeMensaRouteImport } from './routes/aptitude.mensa'
 import { Route as AptitudeNumberSeriesRouteImport } from './routes/aptitude.number-series'
 import { Route as AptitudePersonalityRouteImport } from './routes/aptitude.personality'
 import { Route as AptitudeReadingRouteImport } from './routes/aptitude.reading'
+import { Route as AptitudeSerpentineSequenceRouteImport } from './routes/aptitude.serpentine-sequence'
 import { Route as CandidateApplicationsRouteImport } from './routes/candidate.applications'
 import { Route as CandidateAuthRouteImport } from './routes/candidate.auth'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
@@ -225,6 +227,11 @@ const AptitudeMatrigmaRoute = AptitudeMatrigmaRouteImport.update({
   path: '/aptitude/matrigma',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AptitudeMatrixReasoningRoute = AptitudeMatrixReasoningRouteImport.update({
+  id: '/aptitude/matrix-reasoning',
+  path: '/aptitude/matrix-reasoning',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AptitudeMensaRoute = AptitudeMensaRouteImport.update({
   id: '/aptitude/mensa',
   path: '/aptitude/mensa',
@@ -245,6 +252,12 @@ const AptitudeReadingRoute = AptitudeReadingRouteImport.update({
   path: '/aptitude/reading',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AptitudeSerpentineSequenceRoute =
+  AptitudeSerpentineSequenceRouteImport.update({
+    id: '/aptitude/serpentine-sequence',
+    path: '/aptitude/serpentine-sequence',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const CandidateApplicationsRoute = CandidateApplicationsRouteImport.update({
   id: '/candidate/applications',
   path: '/candidate/applications',
@@ -325,10 +338,12 @@ export interface FileRoutesByFullPath {
   '/aptitude/cognitive': typeof AptitudeCognitiveRoute
   '/aptitude/kiemurajono': typeof AptitudeKiemurajonoRoute
   '/aptitude/matrigma': typeof AptitudeMatrigmaRoute
+  '/aptitude/matrix-reasoning': typeof AptitudeMatrixReasoningRoute
   '/aptitude/mensa': typeof AptitudeMensaRoute
   '/aptitude/number-series': typeof AptitudeNumberSeriesRoute
   '/aptitude/personality': typeof AptitudePersonalityRoute
   '/aptitude/reading': typeof AptitudeReadingRoute
+  '/aptitude/serpentine-sequence': typeof AptitudeSerpentineSequenceRoute
   '/candidate/applications': typeof CandidateApplicationsRoute
   '/candidate/auth': typeof CandidateAuthRoute
   '/invite/$token': typeof InviteTokenRoute
@@ -371,10 +386,12 @@ export interface FileRoutesByTo {
   '/aptitude/cognitive': typeof AptitudeCognitiveRoute
   '/aptitude/kiemurajono': typeof AptitudeKiemurajonoRoute
   '/aptitude/matrigma': typeof AptitudeMatrigmaRoute
+  '/aptitude/matrix-reasoning': typeof AptitudeMatrixReasoningRoute
   '/aptitude/mensa': typeof AptitudeMensaRoute
   '/aptitude/number-series': typeof AptitudeNumberSeriesRoute
   '/aptitude/personality': typeof AptitudePersonalityRoute
   '/aptitude/reading': typeof AptitudeReadingRoute
+  '/aptitude/serpentine-sequence': typeof AptitudeSerpentineSequenceRoute
   '/candidate/applications': typeof CandidateApplicationsRoute
   '/candidate/auth': typeof CandidateAuthRoute
   '/invite/$token': typeof InviteTokenRoute
@@ -420,10 +437,12 @@ export interface FileRoutesById {
   '/aptitude/cognitive': typeof AptitudeCognitiveRoute
   '/aptitude/kiemurajono': typeof AptitudeKiemurajonoRoute
   '/aptitude/matrigma': typeof AptitudeMatrigmaRoute
+  '/aptitude/matrix-reasoning': typeof AptitudeMatrixReasoningRoute
   '/aptitude/mensa': typeof AptitudeMensaRoute
   '/aptitude/number-series': typeof AptitudeNumberSeriesRoute
   '/aptitude/personality': typeof AptitudePersonalityRoute
   '/aptitude/reading': typeof AptitudeReadingRoute
+  '/aptitude/serpentine-sequence': typeof AptitudeSerpentineSequenceRoute
   '/candidate/applications': typeof CandidateApplicationsRoute
   '/candidate/auth': typeof CandidateAuthRoute
   '/invite/$token': typeof InviteTokenRoute
@@ -469,10 +488,12 @@ export interface FileRouteTypes {
     | '/aptitude/cognitive'
     | '/aptitude/kiemurajono'
     | '/aptitude/matrigma'
+    | '/aptitude/matrix-reasoning'
     | '/aptitude/mensa'
     | '/aptitude/number-series'
     | '/aptitude/personality'
     | '/aptitude/reading'
+    | '/aptitude/serpentine-sequence'
     | '/candidate/applications'
     | '/candidate/auth'
     | '/invite/$token'
@@ -515,10 +536,12 @@ export interface FileRouteTypes {
     | '/aptitude/cognitive'
     | '/aptitude/kiemurajono'
     | '/aptitude/matrigma'
+    | '/aptitude/matrix-reasoning'
     | '/aptitude/mensa'
     | '/aptitude/number-series'
     | '/aptitude/personality'
     | '/aptitude/reading'
+    | '/aptitude/serpentine-sequence'
     | '/candidate/applications'
     | '/candidate/auth'
     | '/invite/$token'
@@ -563,10 +586,12 @@ export interface FileRouteTypes {
     | '/aptitude/cognitive'
     | '/aptitude/kiemurajono'
     | '/aptitude/matrigma'
+    | '/aptitude/matrix-reasoning'
     | '/aptitude/mensa'
     | '/aptitude/number-series'
     | '/aptitude/personality'
     | '/aptitude/reading'
+    | '/aptitude/serpentine-sequence'
     | '/candidate/applications'
     | '/candidate/auth'
     | '/invite/$token'
@@ -595,10 +620,12 @@ export interface RootRouteChildren {
   AptitudeCognitiveRoute: typeof AptitudeCognitiveRoute
   AptitudeKiemurajonoRoute: typeof AptitudeKiemurajonoRoute
   AptitudeMatrigmaRoute: typeof AptitudeMatrigmaRoute
+  AptitudeMatrixReasoningRoute: typeof AptitudeMatrixReasoningRoute
   AptitudeMensaRoute: typeof AptitudeMensaRoute
   AptitudeNumberSeriesRoute: typeof AptitudeNumberSeriesRoute
   AptitudePersonalityRoute: typeof AptitudePersonalityRoute
   AptitudeReadingRoute: typeof AptitudeReadingRoute
+  AptitudeSerpentineSequenceRoute: typeof AptitudeSerpentineSequenceRoute
   CandidateApplicationsRoute: typeof CandidateApplicationsRoute
   CandidateAuthRoute: typeof CandidateAuthRoute
   InviteTokenRoute: typeof InviteTokenRoute
@@ -839,6 +866,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AptitudeMatrigmaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/aptitude/matrix-reasoning': {
+      id: '/aptitude/matrix-reasoning'
+      path: '/aptitude/matrix-reasoning'
+      fullPath: '/aptitude/matrix-reasoning'
+      preLoaderRoute: typeof AptitudeMatrixReasoningRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/aptitude/mensa': {
       id: '/aptitude/mensa'
       path: '/aptitude/mensa'
@@ -865,6 +899,13 @@ declare module '@tanstack/react-router' {
       path: '/aptitude/reading'
       fullPath: '/aptitude/reading'
       preLoaderRoute: typeof AptitudeReadingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/aptitude/serpentine-sequence': {
+      id: '/aptitude/serpentine-sequence'
+      path: '/aptitude/serpentine-sequence'
+      fullPath: '/aptitude/serpentine-sequence'
+      preLoaderRoute: typeof AptitudeSerpentineSequenceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/candidate/applications': {
@@ -1013,10 +1054,12 @@ const rootRouteChildren: RootRouteChildren = {
   AptitudeCognitiveRoute: AptitudeCognitiveRoute,
   AptitudeKiemurajonoRoute: AptitudeKiemurajonoRoute,
   AptitudeMatrigmaRoute: AptitudeMatrigmaRoute,
+  AptitudeMatrixReasoningRoute: AptitudeMatrixReasoningRoute,
   AptitudeMensaRoute: AptitudeMensaRoute,
   AptitudeNumberSeriesRoute: AptitudeNumberSeriesRoute,
   AptitudePersonalityRoute: AptitudePersonalityRoute,
   AptitudeReadingRoute: AptitudeReadingRoute,
+  AptitudeSerpentineSequenceRoute: AptitudeSerpentineSequenceRoute,
   CandidateApplicationsRoute: CandidateApplicationsRoute,
   CandidateAuthRoute: CandidateAuthRoute,
   InviteTokenRoute: InviteTokenRoute,

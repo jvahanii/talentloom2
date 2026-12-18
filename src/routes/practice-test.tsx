@@ -1,8 +1,8 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
-/** The Mensa practice test's first address; it now lives under Aptitude. */
+/** The matrix reasoning test's first address; it now lives under Aptitude. */
 export const Route = createFileRoute("/practice-test")({
   beforeLoad: () => {
-    throw redirect({ to: "/aptitude/mensa", statusCode: 301 });
+    throw redirect({ to: "/aptitude/matrix-reasoning", statusCode: 301 });
   },
 });

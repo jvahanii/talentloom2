@@ -30,22 +30,22 @@ type Test = {
   facts?: string[];
   /** The test's page, once it is ready. */
   to?:
-    | "/aptitude/mensa"
+    | "/aptitude/matrix-reasoning"
     | "/aptitude/matrigma"
     | "/aptitude/number-series"
     | "/aptitude/reading"
     | "/aptitude/personality"
     | "/aptitude/cognitive"
-    | "/aptitude/kiemurajono";
+    | "/aptitude/serpentine-sequence";
 };
 
 /** The tests, ready ones first. A test without `to` shows as coming soon. */
 const TESTS: Test[] = [
   {
-    name: "Mensa",
-    text: "Picture reasoning puzzles like those in Mensa's admission test in Finland: find the rule in a grid of nine pictures and pick the missing one.",
+    name: "Matrix reasoning",
+    text: "Picture matrix puzzles, a classic of reasoning and IQ tests such as Mensa's admission test in Finland: find the rule in a grid of nine pictures and pick the missing one.",
     facts: ["45 puzzles", "Six choices each", "Timer if you want one"],
-    to: "/aptitude/mensa",
+    to: "/aptitude/matrix-reasoning",
   },
   {
     name: "Matrigma",
@@ -78,10 +78,10 @@ const TESTS: Test[] = [
     to: "/aptitude/personality",
   },
   {
-    name: "Kiemurajono",
+    name: "Serpentine sequence puzzle",
     text: "A winding row of figures whose shape, colour, size and dot each follow a rule of their own: they repeat, come in runs, go there and back, grow, or go with each other. Work out the rules and pick the figures that come next.",
     facts: ["5 to 100 puzzles", "Six kinds of rule", "8 choices", "Every answer explained"],
-    to: "/aptitude/kiemurajono",
+    to: "/aptitude/serpentine-sequence",
   },
 ];
 

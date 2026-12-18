@@ -12,13 +12,13 @@ export const Route = createFileRoute("/sitemap.xml")({
           { path: "/pulse", changefreq: "monthly", priority: "0.8" },
           { path: "/docs", changefreq: "monthly", priority: "0.7" },
           { path: "/aptitude", changefreq: "monthly", priority: "0.6" },
-          { path: "/aptitude/mensa", changefreq: "monthly", priority: "0.5" },
+          { path: "/aptitude/matrix-reasoning", changefreq: "monthly", priority: "0.5" },
           { path: "/aptitude/matrigma", changefreq: "monthly", priority: "0.5" },
           { path: "/aptitude/number-series", changefreq: "monthly", priority: "0.5" },
           { path: "/aptitude/reading", changefreq: "monthly", priority: "0.5" },
           { path: "/aptitude/personality", changefreq: "monthly", priority: "0.5" },
           { path: "/aptitude/cognitive", changefreq: "monthly", priority: "0.5" },
-          { path: "/aptitude/kiemurajono", changefreq: "monthly", priority: "0.5" },
+          { path: "/aptitude/serpentine-sequence", changefreq: "monthly", priority: "0.5" },
           { path: "/auth", changefreq: "yearly", priority: "0.5" },
         ];
         const urls = entries.map(

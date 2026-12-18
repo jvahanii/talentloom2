@@ -78,7 +78,7 @@ export function AntiCheatSetting({
   setSettings: (next: IntegritySettings) => void;
   /** What it says, in the test's language; English if not given. */
   text?: IntegrityText;
-  /** True for Mensa / Matrigma where puzzles switch to protected canvas rendering. */
+  /** True for matrix reasoning / Matrigma where puzzles switch to protected canvas rendering. */
   hasVisualPuzzles?: boolean;
 }) {
   const [testingCam, setTestingCam] = useState(false);
