@@ -16,7 +16,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/app-client";
 import { useOrg } from "@/lib/org";
 import { clock } from "@/components/aptitude/timing";
-import { TESTS, minutesLabel, type PackageTest } from "@/lib/assessments";
+import { TESTS, effectiveDeadline, minutesLabel, type PackageTest } from "@/lib/assessments";
 import {
   addInvites,
   deleteInvite,
@@ -33,6 +33,11 @@ import {
 } from "@/lib/assessmentsData";
 import { sendAssessmentEmails } from "@/lib/assessments.functions";
 import { PackageEditor } from "@/components/assessments/PackageEditor";
+import {
+  formatDeadline,
+  fromLocalInput,
+  toLocalInput,
+} from "@/components/assessments/deadlineInput";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -57,20 +62,6 @@ const timeZone = () => {
   } catch {
     return undefined;
   }
-};
-
-/** A deadline input's value (local time) from a stored time, and back. */
-const toLocalInput = (iso: string | null) => {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
-const fromLocalInput = (v: string) => (v ? new Date(v).toISOString() : null);
-const inAWeek = () => {
-  const d = new Date(Date.now() + 7 * 86_400_000);
-  d.setHours(23, 59, 0, 0);
-  return toLocalInput(d.toISOString());
 };
 
 const formatTime = (iso: string) =>
@@ -122,6 +113,20 @@ function PackagePage() {
             <h1 className="font-display text-2xl font-bold sm:text-3xl">{pkg.name}</h1>
             <p className="text-sm text-muted-foreground">
               {position ? `For ${position.title}` : "No position"}
+              {" · "}
+              {pkg.deadline ? (
+                <span
+                  className={
+                    new Date(pkg.deadline).getTime() < Date.now()
+                      ? "text-rose-700 dark:text-rose-300"
+                      : undefined
+                  }
+                >
+                  Deadline {formatDeadline(pkg.deadline)}
+                </span>
+              ) : (
+                "No deadline"
+              )}
             </p>
           </div>
           <div className="flex gap-2">
@@ -161,6 +166,7 @@ function PackagePage() {
       <InviteForm pkg={pkg} invited={q.data!.invites} onDone={() => void refresh()} />
 
       <People
+        pkg={pkg}
         tests={pkg.tests}
         invites={q.data!.invites}
         results={q.data!.results}
@@ -176,6 +182,7 @@ function PackagePage() {
             name: pkg.name,
             requisitionId: pkg.requisition_id,
             tests: pkg.tests,
+            deadline: pkg.deadline,
           }}
           positions={positions.data ?? []}
           testsLocked={q.data!.invites.length > 0}
@@ -254,13 +261,12 @@ function InviteForm({
   invited,
   onDone,
 }: {
-  pkg: { id: string; org_id: string; requisition_id: string | null };
+  pkg: { id: string; org_id: string; requisition_id: string | null; deadline: string | null };
   invited: PackageInvite[];
   onDone: () => void;
 }) {
   const [rows, setRows] = useState<Row[]>([{ name: "", email: "" }]);
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
-  const [deadline, setDeadline] = useState(inAWeek);
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState(true);
   const [sending, setSending] = useState(false);
@@ -304,14 +310,13 @@ function InviteForm({
       toast.error(`${bad.email} doesn't look like an email address.`);
       return;
     }
-    const due = fromLocalInput(deadline);
-    if (due && new Date(due).getTime() < Date.now()) {
-      toast.error("The deadline is in the past.");
+    if (pkg.deadline && new Date(pkg.deadline).getTime() < Date.now()) {
+      toast.error("The package's deadline has passed. Set a new one with Edit first.");
       return;
     }
     setSending(true);
     try {
-      const made = await addInvites(pkg, people, due);
+      const made = await addInvites(pkg, people);
       const withEmail = made.filter((i) => i.email);
       if (email && withEmail.length) {
         const res = await sendAssessmentEmails({
@@ -448,20 +453,14 @@ function InviteForm({
         </fieldset>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-muted-foreground">
-              Finish by (your time)
-            </span>
-            <input
-              type="datetime-local"
-              value={deadline}
-              onChange={(e) => setDeadline(e.target.value)}
-              className={`w-full ${INPUT}`}
-            />
+          <div>
+            <span className="mb-1 block text-xs font-medium text-muted-foreground">Deadline</span>
+            <p className="text-sm">{pkg.deadline ? formatDeadline(pkg.deadline) : "No deadline"}</p>
             <span className="mt-1 block text-xs text-muted-foreground">
-              Leave empty for no deadline. After it, tests can't be started.
+              The package's deadline, set with Edit. After it, tests can't be started. Select a
+              person's deadline in the list below to give them one of their own.
             </span>
-          </label>
+          </div>
           <div>
             <label className="flex items-center gap-2 text-sm font-medium">
               <input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} />
@@ -495,10 +494,21 @@ function InviteForm({
 
 /* ---------- People and their results ---------- */
 
-function statusOf(inv: PackageInvite, results: PackageResult[], tests: number) {
+function statusOf(
+  inv: PackageInvite,
+  deadline: string | null,
+  results: PackageResult[],
+  tests: number,
+) {
   const done = results.filter((r) => r.finished_at).length;
-  if (inv.completed_at) return { label: "Done", tone: "text-emerald-700 dark:text-emerald-400" };
-  const expired = inv.deadline && new Date(inv.deadline).getTime() < Date.now();
+  if (inv.completed_at)
+    return {
+      label: inv.report_sent_at
+        ? `Done · report emailed ${formatTime(inv.report_sent_at)}`
+        : "Done",
+      tone: "text-emerald-700 dark:text-emerald-400",
+    };
+  const expired = deadline && new Date(deadline).getTime() < Date.now();
   if (expired) return { label: `Deadline passed · ${done}/${tests} done`, tone: "text-rose-700" };
   if (results.length)
     return { label: `In progress · ${done}/${tests} done`, tone: "text-amber-700" };
@@ -507,11 +517,13 @@ function statusOf(inv: PackageInvite, results: PackageResult[], tests: number) {
 }
 
 function People({
+  pkg,
   tests,
   invites,
   results,
   onChange,
 }: {
+  pkg: { deadline: string | null };
   tests: PackageTest[];
   invites: PackageInvite[];
   results: PackageResult[];
@@ -568,7 +580,8 @@ function People({
             <tbody>
               {invites.map((inv) => {
                 const mine = results.filter((r) => r.invite_id === inv.id);
-                const status = statusOf(inv, mine, tests.length);
+                const deadline = effectiveDeadline(inv, pkg);
+                const status = statusOf(inv, deadline, mine, tests.length);
                 const expanded = open.has(inv.id);
                 const toggle = () => {
                   const next = new Set(open);
@@ -607,9 +620,16 @@ function People({
                           type="button"
                           onClick={() => setDating(inv)}
                           className="hover:underline"
-                          title="Change the deadline"
+                          title={
+                            inv.deadline
+                              ? "Their own deadline: select to change it"
+                              : "The package's deadline: select to give them one of their own"
+                          }
                         >
-                          {inv.deadline ? formatTime(inv.deadline) : "None"}
+                          {deadline ? formatTime(deadline) : "None"}
+                          {inv.deadline && pkg.deadline !== inv.deadline && (
+                            <span className="ml-1 text-xs text-muted-foreground">(own)</span>
+                          )}
                         </button>
                       </td>
                       <td className="py-2 pr-3">
@@ -695,6 +715,7 @@ function People({
       {dating && (
         <DeadlineDialog
           invite={dating}
+          packageDeadline={pkg.deadline}
           onClose={() => setDating(null)}
           onSaved={() => {
             setDating(null);
@@ -708,10 +729,12 @@ function People({
 
 function DeadlineDialog({
   invite,
+  packageDeadline,
   onClose,
   onSaved,
 }: {
   invite: PackageInvite;
+  packageDeadline: string | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -722,7 +745,8 @@ function DeadlineDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Deadline for {invite.name}</AlertDialogTitle>
           <AlertDialogDescription>
-            Until then the tests can be started. Leave empty for no deadline.
+            Until then the tests can be started. Leave empty to follow the package's deadline (
+            {packageDeadline ? formatDeadline(packageDeadline) : "none"}).
           </AlertDialogDescription>
         </AlertDialogHeader>
         <input

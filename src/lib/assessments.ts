@@ -290,3 +290,116 @@ export function parseAssignmentSearch(search: Record<string, unknown>): Assignme
 export function minutesLabel(minutes: number | null): string {
   return minutes === null ? "No time limit" : `${minutes} min`;
 }
+
+/** The deadline that holds for a person: their own, or else the package's. */
+export function effectiveDeadline(
+  invite: { deadline: string | null },
+  pkg: { deadline?: string | null } | null | undefined,
+): string | null {
+  return invite.deadline ?? pkg?.deadline ?? null;
+}
+
+/* ---------- The summary report when all tests are done ---------- */
+
+/** What the summary needs of a stored result. */
+export interface SummarySource {
+  item_index: number;
+  finished_at: string | null;
+  score: number | null;
+  total: number | null;
+  answered: number | null;
+  used_ms: number | null;
+  out_of_time: boolean | null;
+  details: Record<string, unknown> | null;
+  integrity: StoredIntegrity | null;
+}
+
+export interface SummaryLine {
+  name: string;
+  finished: boolean;
+  /** "18 of 20 right", or "60 of 60 statements answered". */
+  result: string;
+  /** Right answers as a percentage, for scored tests. */
+  percent: number | null;
+  /** "12:05 of 20:00 · time ran out". */
+  time: string;
+  /** The personality profile, 0–100 a trait. */
+  traits: { name: string; score: number | null }[];
+  /** Only in the evaluator's report. */
+  integrity: Pick<StoredIntegrity, "score" | "verdict" | "verdictLabel" | "summary"> | null;
+}
+
+export interface Summary {
+  lines: SummaryLine[];
+  /** The mean percentage of the scored tests, or null if there are none. */
+  averagePercent: number | null;
+}
+
+/** Milliseconds as m:ss. */
+export const minSec = (ms: number) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+/**
+ * Each test's result in a line, for the report the person and their evaluator
+ * get when all the tests are done. `forEvaluator` adds the integrity verdicts,
+ * which the person taking the tests doesn't see.
+ */
+export function buildSummary(
+  tests: PackageTest[],
+  results: SummarySource[],
+  forEvaluator: boolean,
+): Summary {
+  const lines = tests.map((t, i): SummaryLine => {
+    const info = TESTS[t.test];
+    const r = results.find((x) => x.item_index === i);
+    if (!r?.finished_at) {
+      return {
+        name: info.name,
+        finished: false,
+        result: "Not done",
+        percent: null,
+        time: "",
+        traits: [],
+        integrity: null,
+      };
+    }
+    const total = r.total ?? 0;
+    const answered = Math.min(r.answered ?? 0, total);
+    const percent = r.score === null ? null : total ? Math.round((100 * r.score) / total) : 0;
+    const result =
+      r.score === null
+        ? `${answered} of ${total} ${info.unit} answered`
+        : `${r.score} of ${total} right` +
+          (answered < total ? ` (${total - answered} unanswered)` : "");
+    const time =
+      minSec(r.used_ms ?? 0) +
+      (t.minutes !== null ? ` of ${t.minutes}:00` : "") +
+      (r.out_of_time ? " · time ran out" : "");
+    const rawTraits = r.details?.["traits"];
+    const traits = Array.isArray(rawTraits)
+      ? (rawTraits as { name?: unknown; score?: unknown }[]).map((x) => ({
+          name: String(x.name ?? ""),
+          score: typeof x.score === "number" ? Math.round(x.score) : null,
+        }))
+      : [];
+    const integrity =
+      forEvaluator && r.integrity
+        ? {
+            score: r.integrity.score,
+            verdict: r.integrity.verdict,
+            verdictLabel: r.integrity.verdictLabel,
+            summary: r.integrity.summary,
+          }
+        : null;
+    return { name: info.name, finished: true, result, percent, time, traits, integrity };
+  });
+  const scored = lines.filter((l) => l.percent !== null).map((l) => l.percent as number);
+  return {
+    lines,
+    averagePercent: scored.length
+      ? Math.round(scored.reduce((a, b) => a + b, 0) / scored.length)
+      : null,
+  };
+}

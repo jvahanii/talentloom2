@@ -6,7 +6,9 @@ import {
   TESTS,
   TEST_KEYS,
   TestOutcomeSchema,
+  buildSummary,
   defaultPackageTest,
+  effectiveDeadline,
   parseAssignmentSearch,
   pickSpread,
 } from "./assessments";
@@ -69,5 +71,76 @@ describe("test packages", () => {
     };
     ok(TestOutcomeSchema.safeParse(outcome).success);
     ok(TestOutcomeSchema.safeParse({ ...outcome, integrity: null }).success);
+  });
+
+  test("a person follows the package's deadline unless they have their own", () => {
+    strictEqual(
+      effectiveDeadline({ deadline: null }, { deadline: "2027-01-09T14:00:00Z" }),
+      "2027-01-09T14:00:00Z",
+    );
+    strictEqual(
+      effectiveDeadline({ deadline: "2027-02-01T10:00:00Z" }, { deadline: "2027-01-09T14:00:00Z" }),
+      "2027-02-01T10:00:00Z",
+    );
+    strictEqual(effectiveDeadline({ deadline: null }, { deadline: null }), null);
+    strictEqual(effectiveDeadline({ deadline: null }, null), null);
+  });
+
+  test("the summary lists each test, and integrity only for the evaluator", () => {
+    const tests = [
+      { ...defaultPackageTest("number-series"), count: 20, minutes: 15 },
+      defaultPackageTest("personality"),
+    ];
+    const integrity = {
+      score: 55,
+      verdict: "medium" as const,
+      verdictLabel: "Some doubts",
+      summary: "Left the window twice.",
+      flags: [],
+      totalAwayMs: 4000,
+      focusLossCount: 2,
+      cameraFlagCount: 0,
+      cameraFindings: [],
+    };
+    const results = [
+      {
+        item_index: 0,
+        finished_at: "2026-12-18T10:00:00Z",
+        score: 15,
+        total: 20,
+        answered: 18,
+        used_ms: 754_000,
+        out_of_time: true,
+        details: {},
+        integrity,
+      },
+      {
+        item_index: 1,
+        finished_at: "2026-12-18T10:20:00Z",
+        score: null,
+        total: 60,
+        answered: 60,
+        used_ms: 420_000,
+        out_of_time: false,
+        details: { traits: [{ trait: "o", name: "Openness", score: 71.6 }] },
+        integrity: null,
+      },
+    ];
+    const forPerson = buildSummary(tests, results, false);
+    strictEqual(forPerson.lines[0].result, "15 of 20 right (2 unanswered)");
+    strictEqual(forPerson.lines[0].percent, 75);
+    strictEqual(forPerson.lines[0].time, "12:34 of 15:00 · time ran out");
+    strictEqual(forPerson.lines[0].integrity, null);
+    strictEqual(forPerson.lines[1].result, "60 of 60 statements answered");
+    deepStrictEqual(forPerson.lines[1].traits, [{ name: "Openness", score: 72 }]);
+    strictEqual(forPerson.averagePercent, 75);
+
+    const forEvaluator = buildSummary(tests, results, true);
+    strictEqual(forEvaluator.lines[0].integrity?.score, 55);
+    strictEqual(forEvaluator.lines[1].integrity, null);
+
+    const unfinished = buildSummary(tests, [results[1]], true);
+    strictEqual(unfinished.lines[0].finished, false);
+    strictEqual(unfinished.averagePercent, null);
   });
 });

@@ -10,7 +10,11 @@ import {
   PackageTestSchema,
   TESTS,
   TestOutcomeSchema,
+  buildSummary,
+  effectiveDeadline,
   type PackageTest,
+  type Summary,
+  type SummarySource,
   type TestKey,
 } from "@/lib/assessments";
 
@@ -85,7 +89,7 @@ export const sendAssessmentEmails = createServerFn({ method: "POST" })
     const packageIds = [...new Set(rows.map((r) => r.package_id as string))];
     const orgIds = [...new Set(rows.map((r) => r.org_id as string))];
     const [{ data: packages }, { data: orgs }, { data: me }] = await Promise.all([
-      sb.from("assessment_packages").select("id, name, tests").in("id", packageIds),
+      sb.from("assessment_packages").select("id, name, tests, deadline").in("id", packageIds),
       sb.from("organizations").select("id, name").in("id", orgIds),
       sb.from("profiles").select("full_name").eq("id", context.userId).maybeSingle(),
     ]);
@@ -105,9 +109,8 @@ export const sendAssessmentEmails = createServerFn({ method: "POST" })
       const tests = ((pkg?.tests ?? []) as PackageTest[]).map((t) => TESTS[t.test]?.name ?? t.test);
       const link = `${origin}/a/${r.token}`;
       const hello = `Hi ${String(r.name).trim()},`;
-      const by = r.deadline
-        ? ` Please complete them by ${deadlineText(r.deadline, data.timeZone)}.`
-        : "";
+      const due = effectiveDeadline(r, pkg);
+      const by = due ? ` Please complete them by ${deadlineText(due, data.timeZone)}.` : "";
       const who = sender ? `${sender} from ${orgName}` : orgName;
       const lead =
         data.kind === "reminder"
@@ -169,7 +172,9 @@ type TestStatus = "todo" | "started" | "done";
 async function loadInvite(sb: Loose, token: string) {
   const { data: invite, error } = await sb
     .from("assessment_invites")
-    .select("id, name, deadline, opened_at, completed_at, package_id, org_id")
+    .select(
+      "id, name, email, deadline, opened_at, completed_at, report_sent_at, package_id, org_id, created_by",
+    )
     .eq("token", token)
     .maybeSingle();
   fail(error);
@@ -177,7 +182,7 @@ async function loadInvite(sb: Loose, token: string) {
   const [{ data: pkg }, { data: org }, { data: results }] = await Promise.all([
     sb
       .from("assessment_packages")
-      .select("id, name, tests")
+      .select("id, name, tests, deadline, created_by")
       .eq("id", invite.package_id)
       .maybeSingle(),
     sb.from("organizations").select("name").eq("id", invite.org_id).maybeSingle(),
@@ -189,8 +194,9 @@ async function loadInvite(sb: Loose, token: string) {
   if (!pkg) return null;
   const tests = z.array(PackageTestSchema).parse(pkg.tests) as PackageTest[];
   const byIndex = new Map(((results ?? []) as Loose[]).map((r) => [r.item_index as number, r]));
-  const expired = !!invite.deadline && new Date(invite.deadline).getTime() < Date.now();
-  return { invite, pkg, orgName: String(org?.name ?? ""), tests, byIndex, expired };
+  const deadline = effectiveDeadline(invite, pkg);
+  const expired = !!deadline && new Date(deadline).getTime() < Date.now();
+  return { invite, pkg, orgName: String(org?.name ?? ""), tests, byIndex, deadline, expired };
 }
 
 /** What a personal link shows: the package's tests and how far the person has got. */
@@ -200,7 +206,7 @@ export const getAssessment = createServerFn({ method: "GET" })
     const sb = await admin();
     const ctx = await loadInvite(sb, data.token);
     if (!ctx) return { found: false as const };
-    const { invite, pkg, orgName, tests, byIndex, expired } = ctx;
+    const { invite, pkg, orgName, tests, byIndex, deadline, expired } = ctx;
     if (!invite.opened_at) {
       await sb
         .from("assessment_invites")
@@ -212,9 +218,14 @@ export const getAssessment = createServerFn({ method: "GET" })
       name: String(invite.name),
       orgName,
       packageName: String(pkg.name),
-      deadline: (invite.deadline as string | null) ?? null,
+      deadline,
       expired,
       completed: !!invite.completed_at,
+      // The person's own summary once all is done (scores and times, no integrity verdicts).
+      summary: invite.completed_at
+        ? buildSummary(tests, await loadResults(sb, invite.id as string), false)
+        : null,
+      reportEmailed: !!invite.report_sent_at && !!(invite.email as string | null)?.trim(),
       tests: tests.map((t, index) => {
         const r = byIndex.get(index);
         const status: TestStatus = r?.finished_at ? "done" : r ? "started" : "todo";
@@ -250,7 +261,7 @@ export const getAssessmentTest = createServerFn({ method: "GET" })
       name: String(ctx.invite.name),
       orgName: ctx.orgName,
       packageName: String(ctx.pkg.name),
-      deadline: (ctx.invite.deadline as string | null) ?? null,
+      deadline: ctx.deadline,
       expired: ctx.expired,
       config,
       status: (r?.finished_at ? "done" : r ? "started" : "todo") as TestStatus,
@@ -330,6 +341,173 @@ export const finishAssessmentTest = createServerFn({ method: "POST" })
         .from("assessment_invites")
         .update({ completed_at: new Date().toISOString() })
         .eq("id", ctx.invite.id);
+      // The test is saved whatever happens to the emails.
+      try {
+        await sendSummaryReports(sb, ctx);
+      } catch (e) {
+        console.error("Test package summary report:", (e as Error).message);
+      }
     }
     return { saved: true, alreadyDone: false, allDone: done };
   });
+
+/* ---------- The summary report when all tests are done ---------- */
+
+type InviteContext = NonNullable<Awaited<ReturnType<typeof loadInvite>>>;
+
+async function loadResults(sb: Loose, inviteId: string): Promise<SummarySource[]> {
+  const { data, error } = await sb
+    .from("assessment_results")
+    .select(
+      "item_index, finished_at, score, total, answered, used_ms, out_of_time, details, integrity",
+    )
+    .eq("invite_id", inviteId);
+  fail(error);
+  return (data ?? []) as SummarySource[];
+}
+
+const VERDICT_COLOUR = { high: "#047857", medium: "#b45309", low: "#be123c" } as const;
+
+/** The summary as an email's text and HTML table. */
+function summaryBody(summary: Summary, esc: (v: string) => string): { text: string; html: string } {
+  const text = summary.lines
+    .map((l) => {
+      const head = `• ${l.name}: ${l.result}${l.percent !== null ? ` (${l.percent} %)` : ""}`;
+      const rest = [
+        l.time ? `  Time: ${l.time}` : "",
+        ...l.traits.map((t) => `  ${t.name}: ${t.score ?? "–"} / 100`),
+        l.integrity
+          ? `  Integrity: ${l.integrity.score}/100, ${l.integrity.verdictLabel}. ${l.integrity.summary}`
+          : "",
+      ].filter(Boolean);
+      return [head, ...rest].join("\n");
+    })
+    .join("\n\n");
+  const average =
+    summary.averagePercent !== null
+      ? `Average of the scored tests: ${summary.averagePercent} %`
+      : "";
+  const cell = "padding:8px 10px;border-bottom:1px solid #eee4ea;vertical-align:top";
+  const rows = summary.lines
+    .map((l) => {
+      const traits = l.traits.length
+        ? `<div style="margin-top:6px;font-size:13px;color:#6b6072">${l.traits
+            .map((t) => `${esc(t.name)}: <b>${t.score ?? "–"}</b>/100`)
+            .join("<br>")}</div>`
+        : "";
+      const integrity = l.integrity
+        ? `<div style="margin-top:6px;font-size:13px"><span style="color:${
+            VERDICT_COLOUR[l.integrity.verdict]
+          };font-weight:bold">Integrity ${l.integrity.score}/100 · ${esc(
+            l.integrity.verdictLabel,
+          )}</span><br><span style="color:#6b6072">${esc(l.integrity.summary)}</span></div>`
+        : "";
+      return `<tr><td style="${cell}"><b>${esc(l.name)}</b>${traits}${integrity}</td><td style="${cell}">${esc(
+        l.result,
+      )}${l.percent !== null ? `<br><b style="font-size:17px">${l.percent} %</b>` : ""}</td><td style="${cell};white-space:nowrap;color:#6b6072">${esc(
+        l.time,
+      )}</td></tr>`;
+    })
+    .join("");
+  const html = `<table style="border-collapse:collapse;width:100%;font-size:14px"><thead><tr style="text-align:left;color:#9a90a0;font-size:12px"><th style="padding:6px 10px">Test</th><th style="padding:6px 10px">Result</th><th style="padding:6px 10px">Time</th></tr></thead><tbody>${rows}</tbody></table>${
+    average ? `<p style="margin-top:12px"><b>${esc(average)}</b></p>` : ""
+  }`;
+  return { text: average ? `${text}\n\n${average}` : text, html };
+}
+
+const EMAIL_SHELL = (inner: string) =>
+  `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#2d2433;max-width:600px">${inner}<p style="font-size:12px;color:#9a90a0;margin-top:24px">Sent with Talentloom</p></div>`;
+
+/**
+ * Emails the summary report once a person has done all their tests: to them
+ * (their scores and times) and to whoever invited them, or else the package's
+ * maker, if still a member of the organisation (everything, with the integrity
+ * verdicts and a link to the package). Sent once: report_sent_at is claimed
+ * first, and cleared again if no email could be sent.
+ */
+async function sendSummaryReports(sb: Loose, ctx: InviteContext) {
+  const { invite, pkg, orgName, tests } = ctx;
+  const { data: claimed, error } = await sb
+    .from("assessment_invites")
+    .update({ report_sent_at: new Date().toISOString() })
+    .eq("id", invite.id)
+    .is("report_sent_at", null)
+    .select("id");
+  fail(error);
+  if (!claimed?.length) return;
+
+  const results = await loadResults(sb, invite.id as string);
+  const { escapeHtml: esc, sendEmails } = await import("@/lib/email.server");
+  const person = String(invite.name).trim();
+  const org = orgName || "the organisation";
+  const emails: { to: string; subject: string; html: string; text: string }[] = [];
+
+  const personEmail = (invite.email as string | null)?.trim();
+  if (personEmail) {
+    const body = summaryBody(buildSummary(tests, results, false), esc);
+    const lead = `You have done all the tests of ${String(pkg.name)} for ${org}. Here is a summary of your results; ${org} has them too.`;
+    emails.push({
+      to: personEmail,
+      subject: `Your test results for ${org}`,
+      text: [`Hi ${person},`, "", lead, "", body.text, "", "Sent with Talentloom"].join("\n"),
+      html: EMAIL_SHELL(`<p>Hi ${esc(person)},</p><p>${esc(lead)}</p>${body.html}`),
+    });
+  }
+
+  const evaluator = await findEvaluator(sb, invite, pkg);
+  if (evaluator) {
+    const body = summaryBody(buildSummary(tests, results, true), esc);
+    const link = `${siteOrigin()}/test-packages/${pkg.id}`;
+    const lead = `${person} has done all the tests of ${String(pkg.name)}.`;
+    const hello = evaluator.name ? `Hi ${evaluator.name},` : "Hi,";
+    emails.push({
+      to: evaluator.email,
+      subject: `Test results: ${person} (${String(pkg.name)})`,
+      text: [
+        hello,
+        "",
+        lead,
+        "",
+        body.text,
+        "",
+        `The full report: ${link}`,
+        "",
+        "Sent with Talentloom",
+      ].join("\n"),
+      html: EMAIL_SHELL(
+        `<p>${esc(hello)}</p><p>${esc(lead)}</p>${body.html}<p style="margin:24px 0"><a href="${link}" style="background:#e86fa6;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:12px;font-weight:bold;display:inline-block">Open the full report</a></p><p style="font-size:13px;color:#6b6072">The full report has the score by level, the integrity findings and the number of starts.</p>`,
+      ),
+    });
+  }
+
+  const sent = emails.length ? await sendEmails(emails) : { sent: 0, failed: 0, error: null };
+  if (!sent.sent) {
+    await sb.from("assessment_invites").update({ report_sent_at: null }).eq("id", invite.id);
+    if (sent.error) throw new Error(sent.error);
+  }
+}
+
+/** Who gets the evaluator's report: whoever invited the person, else the package's maker. */
+async function findEvaluator(
+  sb: Loose,
+  invite: Loose,
+  pkg: Loose,
+): Promise<{ name: string; email: string } | null> {
+  for (const id of [invite.created_by, pkg.created_by] as (string | null)[]) {
+    if (!id) continue;
+    const [{ data: profile }, { data: member }] = await Promise.all([
+      sb.from("profiles").select("full_name, email, verified_email").eq("id", id).maybeSingle(),
+      sb
+        .from("organization_members")
+        .select("id")
+        .eq("org_id", invite.org_id)
+        .eq("user_id", id)
+        .maybeSingle(),
+    ]);
+    const email = ((profile?.verified_email ?? profile?.email) as string | null)?.trim();
+    if (member && email) {
+      return { name: String(profile?.full_name ?? "").trim(), email };
+    }
+  }
+  return null;
+}

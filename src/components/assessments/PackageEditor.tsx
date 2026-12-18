@@ -1,5 +1,5 @@
-/* Making or changing a test package: its name, the position it is for, and
- * each test's length, time limit and anti-cheat. */
+/* Making or changing a test package: its name, the position it is for, the
+ * deadline, and each test's length, time limit and anti-cheat. */
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { RequiredIndicator } from "@/components/ui/label";
@@ -10,6 +10,7 @@ import {
   type PackageTest,
   type TestKey,
 } from "@/lib/assessments";
+import { fromLocalInput, toLocalInput } from "@/components/assessments/deadlineInput";
 
 const INPUT = "rounded-xl border border-input bg-white/70 px-3 py-2 text-sm dark:bg-background";
 
@@ -18,6 +19,8 @@ export type PackageDraft = {
   name: string;
   requisitionId: string | null;
   tests: PackageTest[];
+  /** When the tests must be done by, or null for no deadline. */
+  deadline: string | null;
 };
 
 export function PackageEditor({
@@ -39,6 +42,8 @@ export function PackageEditor({
   const [name, setName] = useState(initial.name);
   const [requisitionId, setRequisitionId] = useState(initial.requisitionId);
   const [tests, setTests] = useState<PackageTest[]>(initial.tests);
+  const initialDeadline = toLocalInput(initial.deadline);
+  const [deadline, setDeadline] = useState(initialDeadline);
   // What was typed into the number fields, so a half-typed number can be corrected.
   const [counts, setCounts] = useState<Record<string, string>>(() =>
     Object.fromEntries(initial.tests.map((t) => [t.test, String(t.count)])),
@@ -97,10 +102,22 @@ export function PackageEditor({
       setError("Give the package a name.");
       return;
     }
+    const due = fromLocalInput(deadline);
+    // A deadline already passed may stay as it was, but a new one must be ahead.
+    if (due && deadline !== initialDeadline && new Date(due).getTime() < Date.now()) {
+      setError("The deadline is in the past.");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
-      await onSave({ id: initial.id, name: name.trim(), requisitionId, tests: result });
+      await onSave({
+        id: initial.id,
+        name: name.trim(),
+        requisitionId,
+        tests: result,
+        deadline: due,
+      });
       onOpenChange(false);
     } catch (err) {
       setError((err as Error).message);
@@ -147,6 +164,23 @@ export function PackageEditor({
             <span className="mt-1 block text-xs text-muted-foreground">
               Everyone who sees the position sees the package and its results, and its candidates
               can be invited in a click.
+            </span>
+          </label>
+
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-muted-foreground">
+              Deadline (your time)
+            </span>
+            <input
+              type="datetime-local"
+              value={deadline}
+              onChange={(e) => setDeadline(e.target.value)}
+              className={`w-full sm:w-64 ${INPUT}`}
+            />
+            <span className="mt-1 block text-xs text-muted-foreground">
+              Everyone invited must finish the tests by then; after it, tests can't be started. It
+              is in the invitation email. Leave empty for no deadline. You can give a person a
+              deadline of their own on the package's page.
             </span>
           </label>
 

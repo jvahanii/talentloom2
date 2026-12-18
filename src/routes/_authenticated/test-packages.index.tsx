@@ -8,6 +8,7 @@ import { useAccess } from "@/lib/access";
 import { TEST_KEYS, TESTS, defaultPackageTest } from "@/lib/assessments";
 import { fetchPackages, packagesKey, savePackage, usePositions } from "@/lib/assessmentsData";
 import { PackageEditor } from "@/components/assessments/PackageEditor";
+import { formatDeadline, fromLocalInput, inAWeek } from "@/components/assessments/deadlineInput";
 
 export const Route = createFileRoute("/_authenticated/test-packages/")({
   head: () => ({ meta: [{ title: "Test packages — Talentloom" }] }),
@@ -76,6 +77,17 @@ function TestPackages() {
               <span className="rounded-full border border-border bg-muted px-2 py-1 text-foreground/80">
                 {p.counts.done} done
               </span>
+              {p.deadline && (
+                <span
+                  className={`rounded-full border border-border bg-muted px-2 py-1 ${
+                    new Date(p.deadline).getTime() < Date.now()
+                      ? "text-rose-700 dark:text-rose-300"
+                      : "text-foreground/80"
+                  }`}
+                >
+                  Due {formatDeadline(p.deadline)}
+                </span>
+              )}
             </div>
           </Link>
         ))}
@@ -93,7 +105,12 @@ function TestPackages() {
         <PackageEditor
           open={creating}
           onOpenChange={setCreating}
-          initial={{ name: "", requisitionId: null, tests: TEST_KEYS.map(defaultPackageTest) }}
+          initial={{
+            name: "",
+            requisitionId: null,
+            tests: TEST_KEYS.map(defaultPackageTest),
+            deadline: fromLocalInput(inAWeek()),
+          }}
           positions={positions.data ?? []}
           testsLocked={false}
           onSave={async (draft) => {

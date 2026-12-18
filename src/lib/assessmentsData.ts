@@ -15,6 +15,8 @@ export interface TestPackage {
   requisition_id: string | null;
   name: string;
   tests: PackageTest[];
+  /** When the tests must be done by; a person's own deadline overrides it. */
+  deadline: string | null;
   created_by: string | null;
   created_at: string;
 }
@@ -26,10 +28,12 @@ export interface PackageInvite {
   name: string;
   email: string | null;
   token: string;
+  /** This person's own deadline, or null to follow the package's. */
   deadline: string | null;
   emailed_at: string | null;
   opened_at: string | null;
   completed_at: string | null;
+  report_sent_at: string | null;
   created_at: string;
 }
 
@@ -61,7 +65,7 @@ function fail(error: { message: string } | null) {
 export async function fetchPackages(orgId: string) {
   const { data, error } = await db
     .from("assessment_packages")
-    .select("id, org_id, requisition_id, name, tests, created_by, created_at")
+    .select("id, org_id, requisition_id, name, tests, deadline, created_by, created_at")
     .eq("org_id", orgId)
     .order("created_at", { ascending: false });
   fail(error);
@@ -87,13 +91,13 @@ export async function fetchPackage(id: string) {
   const [{ data: pkg, error }, { data: invites, error: invError }] = await Promise.all([
     db
       .from("assessment_packages")
-      .select("id, org_id, requisition_id, name, tests, created_by, created_at")
+      .select("id, org_id, requisition_id, name, tests, deadline, created_by, created_at")
       .eq("id", id)
       .maybeSingle(),
     db
       .from("assessment_invites")
       .select(
-        "id, package_id, candidate_id, name, email, token, deadline, emailed_at, opened_at, completed_at, created_at",
+        "id, package_id, candidate_id, name, email, token, deadline, emailed_at, opened_at, completed_at, report_sent_at, created_at",
       )
       .eq("package_id", id)
       .order("created_at", { ascending: true }),
@@ -124,8 +128,14 @@ export async function savePackage(input: {
   requisitionId: string | null;
   name: string;
   tests: PackageTest[];
+  deadline: string | null;
 }): Promise<string> {
-  const row = { name: input.name.trim(), requisition_id: input.requisitionId, tests: input.tests };
+  const row = {
+    name: input.name.trim(),
+    requisition_id: input.requisitionId,
+    tests: input.tests,
+    deadline: input.deadline,
+  };
   if (input.id) {
     const { error } = await db.from("assessment_packages").update(row).eq("id", input.id);
     fail(error);
@@ -154,7 +164,6 @@ export async function deletePackage(id: string) {
 export async function addInvites(
   pkg: { id: string; org_id: string },
   people: { name: string; email: string | null; candidateId: string | null }[],
-  deadline: string | null,
 ): Promise<PackageInvite[]> {
   const { data, error } = await db
     .from("assessment_invites")
@@ -165,11 +174,12 @@ export async function addInvites(
         candidate_id: p.candidateId,
         name: p.name.trim(),
         email: p.email?.trim() || null,
-        deadline,
+        // No deadline of their own: they follow the package's.
+        deadline: null,
       })),
     )
     .select(
-      "id, package_id, candidate_id, name, email, token, deadline, emailed_at, opened_at, completed_at, created_at",
+      "id, package_id, candidate_id, name, email, token, deadline, emailed_at, opened_at, completed_at, report_sent_at, created_at",
     );
   fail(error);
   return (data ?? []) as PackageInvite[];

@@ -2379,9 +2379,10 @@ function Docs() {
                       <>
                         Open <strong>Test packages</strong> in the side menu and select{" "}
                         <strong>New</strong>. Name the package, choose the position it is for (or
-                        none), and tick the tests. For each test set how many questions it has, a
-                        time limit or none, and whether anti-cheat is on, with full screen,
-                        mouse-only answering, the webcam check and listening for other voices.
+                        none), set the deadline everyone must finish by (or none), and tick the
+                        tests. For each test set how many questions it has, a time limit or none,
+                        and whether anti-cheat is on, with full screen, mouse-only answering, the
+                        webcam check and listening for other voices.
                       </>
                     ),
                   },
@@ -2390,10 +2391,10 @@ function Docs() {
                     text: (
                       <>
                         On the package's page, under <strong>Invite people</strong>, tick the
-                        position's candidates or type names and emails, and set the date and time to
-                        finish by. Each person gets a personal link by email, with your note if you
-                        write one; you can also copy a link from the list and send it yourself. They
-                        need no account.
+                        position's candidates or type names and emails. The package's deadline holds
+                        for them all. Each person gets a personal link by email, with your note if
+                        you write one; you can also copy a link from the list and send it yourself.
+                        They need no account.
                       </>
                     ),
                   },
@@ -2402,9 +2403,9 @@ function Docs() {
                     text: (
                       <>
                         The link shows the person the package's tests, to take in any order. The
-                        settings are locked, answers can't be shown, and the results aren't shown to
-                        them. A test left or reloaded before it is finished starts again, and the
-                        number of starts is reported. After the deadline, tests can't be started.
+                        settings are locked and answers can't be shown. A test left or reloaded
+                        before it is finished starts again, and the number of starts is reported.
+                        After the deadline, tests can't be started.
                       </>
                     ),
                   },
@@ -2416,7 +2417,10 @@ function Docs() {
                         a chip per test, coloured by its integrity verdict. Open a name for the
                         score by level or text, the time used, the personality profile, and the
                         integrity report with its findings. Webcam pictures are never saved: only
-                        what the checks found.
+                        what the checks found. When a person has done all the tests, a summary
+                        report is emailed to them (their scores, times and personality profile) and
+                        to whoever invited them (the same with the integrity verdicts and a link to
+                        the package); the person also sees their summary on their link's page.
                       </>
                     ),
                   },
@@ -2427,8 +2431,8 @@ function Docs() {
                         Admins see every package. Others see the packages they made and those for
                         positions they see. Admins and supervisors may make packages; others may
                         make them for positions they see. Use the mail icon to send a reminder,
-                        select a deadline to change it, and delete a person or a whole package when
-                        it is no longer needed.
+                        select a person's deadline to give them one of their own, and delete a
+                        person or a whole package when it is no longer needed.
                       </>
                     ),
                   },
