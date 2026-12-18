@@ -5,7 +5,7 @@ import { ClipboardCheck, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useOrg } from "@/lib/org";
 import { useAccess } from "@/lib/access";
-import { TESTS } from "@/lib/assessments";
+import { TEST_KEYS, TESTS, defaultPackageTest } from "@/lib/assessments";
 import { fetchPackages, packagesKey, savePackage, usePositions } from "@/lib/assessmentsData";
 import { PackageEditor } from "@/components/assessments/PackageEditor";
 
@@ -93,7 +93,7 @@ function TestPackages() {
         <PackageEditor
           open={creating}
           onOpenChange={setCreating}
-          initial={{ name: "", requisitionId: null, tests: [] }}
+          initial={{ name: "", requisitionId: null, tests: TEST_KEYS.map(defaultPackageTest) }}
           positions={positions.data ?? []}
           testsLocked={false}
           onSave={async (draft) => {
