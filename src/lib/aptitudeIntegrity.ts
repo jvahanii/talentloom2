@@ -82,6 +82,10 @@ export interface CameraSummary {
   longestIntervalMs?: number;
   /** Time the checks ran slower than every 2 s (ms). */
   slowedMs?: number;
+  /** How long nobody was in front of the camera, in all (ms). */
+  nobodyMs?: number;
+  /** How long the camera was covered, dark or sent no new picture, in all (ms). */
+  coveredMs?: number;
 }
 
 export interface IntegritySettings {
@@ -157,6 +161,13 @@ export function formatElapsed(ms: number): string {
 }
 
 /** Formats a short duration like "14s" or "1m 12s". */
+/** A finding's detail, with how long it lasted in all when that is known. */
+function withTotal(t: IntegrityText, detail: string, totalMs: number | undefined): string {
+  return totalMs && totalMs >= 1000
+    ? `${detail} ${t.totalTime(formatShortDuration(totalMs))}`
+    : detail;
+}
+
 export function formatShortDuration(ms: number): string {
   const sec = Math.max(0, Math.round(ms / 1000));
   if (sec < 60) return `${sec}s`;
@@ -377,7 +388,7 @@ export function evaluateIntegrity(
       id: "camera-blocked",
       severity: "warning",
       title: t.coveredTitle(counts.camera_blocked),
-      detail: t.coveredDetail,
+      detail: withTotal(t, t.coveredDetail, snapshot.cameraSummary?.coveredMs),
     });
   }
 
@@ -387,7 +398,7 @@ export function evaluateIntegrity(
       id: "camera-absent",
       severity: counts.camera_no_person >= 2 ? "warning" : "info",
       title: t.nobodyTitle(counts.camera_no_person),
-      detail: t.nobodyDetail,
+      detail: withTotal(t, t.nobodyDetail, snapshot.cameraSummary?.nobodyMs),
     });
   }
 

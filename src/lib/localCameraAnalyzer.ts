@@ -38,13 +38,10 @@ export interface SimpleObjectDetection {
   score: number;
 }
 
-/**
- * Checks whether an RGBA image buffer appears covered, blocked, or almost pitch black.
- * Samples every 4th pixel for speed.
- */
-export function isFrameDarkOrBlocked(rgba: Uint8ClampedArray): boolean {
+/** Brightness of a frame (0–255) and how much it varies: a covered lens shows no detail. */
+export function frameStats(rgba: Uint8ClampedArray): { mean: number; stdDev: number } {
   const totalPixels = Math.floor(rgba.length / 4);
-  if (totalPixels === 0) return true;
+  if (totalPixels === 0) return { mean: 0, stdDev: 0 };
 
   let count = 0;
   let sum = 0;
@@ -55,13 +52,59 @@ export function isFrameDarkOrBlocked(rgba: Uint8ClampedArray): boolean {
     sumSq += luma * luma;
     count += 1;
   }
-  if (count === 0) return true;
+  if (count === 0) return { mean: 0, stdDev: 0 };
   const mean = sum / count;
   const variance = Math.max(0, sumSq / count - mean * mean);
-  const stdDev = Math.sqrt(variance);
+  return { mean, stdDev: Math.sqrt(variance) };
+}
 
+/**
+ * Checks whether an RGBA image buffer appears covered, blocked, or almost pitch black.
+ * Samples every 4th pixel for speed.
+ */
+export function isFrameDarkOrBlocked(rgba: Uint8ClampedArray): boolean {
+  const { mean, stdDev } = frameStats(rgba);
   // Completely black or near-uniform dark obstruction (e.g., finger/tape over lens).
   return mean < 18 || (mean < 32 && stdDev < 8);
+}
+
+/**
+ * A frame of almost one colour, at any brightness: a light-coloured shutter, a
+ * sheet of paper or a hand right in front of the lens. A room, even a plain wall
+ * with someone in front of it, varies far more. Counts as covered only when no
+ * one is found in it either.
+ */
+export function isFrameFeatureless(rgba: Uint8ClampedArray): boolean {
+  return frameStats(rgba).stdDev < 10;
+}
+
+/** Pixels sampled to tell whether the camera still sends new pictures. */
+const SAMPLE_POINTS = 600;
+
+/**
+ * Single pixels of a frame, spread over it (not averaged: a live camera's noise
+ * changes single pixels in every frame, while averages of a still scene may not change).
+ */
+export function frameSample(rgba: Uint8ClampedArray): Uint8Array {
+  const pixels = Math.floor(rgba.length / 4);
+  const out = new Uint8Array(Math.min(SAMPLE_POINTS, pixels) * 3);
+  if (pixels === 0) return out;
+  const step = pixels / (out.length / 3);
+  for (let i = 0, o = 0; o < out.length; i += 1) {
+    // An odd offset, so the samples don't line up in columns.
+    const at = (Math.floor(i * step) + ((i * 7919) % Math.max(1, Math.floor(step)))) * 4;
+    out[o++] = rgba[at];
+    out[o++] = rgba[at + 1];
+    out[o++] = rgba[at + 2];
+  }
+  return out;
+}
+
+/** True when two samples are exactly alike: the camera sent no new picture in between. */
+export function sameFrame(a: Uint8Array | null, b: Uint8Array): boolean {
+  if (!a || a.length !== b.length || a.length === 0) return false;
+  for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return false;
+  return true;
 }
 
 /**
@@ -268,9 +311,11 @@ export async function analyzeCanvasLocally(
 ): Promise<LocalCameraAnalysisResult> {
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   let darkOrBlocked = false;
+  let featureless = false;
   if (ctx) {
     const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
     darkOrBlocked = isFrameDarkOrBlocked(imgData.data);
+    featureless = isFrameFeatureless(imgData.data);
   }
   if (darkOrBlocked) {
     return buildLocalCameraResult({ darkOrBlocked: true, faceKeypointsList: [], objects: [] }, t);
@@ -285,5 +330,9 @@ export async function analyzeCanvasLocally(
   );
   const objects = extractSimpleObjects(objectResult.detections ?? []);
 
-  return buildLocalCameraResult({ darkOrBlocked: false, faceKeypointsList, objects }, t);
+  const result = buildLocalCameraResult({ darkOrBlocked: false, faceKeypointsList, objects }, t);
+  if (featureless && result.personCount === 0) {
+    return buildLocalCameraResult({ darkOrBlocked: true, faceKeypointsList: [], objects: [] }, t);
+  }
+  return result;
 }

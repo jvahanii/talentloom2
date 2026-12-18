@@ -86,17 +86,20 @@ export const fr: IntegrityText = {
   tagPeople: (n) => `${n} personnes`,
   tagCovered: "Caméra masquée/sombre",
   tagNobody: "Personne de visible",
+  tagNoPicture: "Pas d'image de la caméra",
   tagLookingAway: "Tête détournée",
   lensCovered: "L'objectif semble masqué ou l'image est trop sombre.",
   phoneSeen: (p) => `Téléphone détecté dans l'image (confiance ${p} %)`,
   peopleSeen: (n) => `${n} personnes détectées dans l'image`,
   nobodySeen: "Personne n'est visible dans l'image",
+  noPicture: "La caméra n'a envoyé aucune nouvelle image (éteinte, obturée ou figée).",
   headDown: "Tête penchée vers le bas, hors de l'écran",
   phoneInView: (s) => `Téléphone visible pendant environ ${s} s`,
   lookedDown: (s) =>
     `A regardé vers le bas pendant environ ${s} s, peut-être un téléphone ou des notes`,
   tagLookingDown: "Regard vers le bas",
   lasted: (f, s) => `${f} (environ ${s} s)`,
+  totalTime: (d) => `Au total environ ${d}.`,
   headSideways: "Tête tournée sur le côté, hors de l'écran",
   allClear: "Une personne face à l'écran (vérifié dans le navigateur).",
 
@@ -165,8 +168,9 @@ export const fr: IntegrityText = {
   peopleTitle: (n) => `Plusieurs personnes repérées dans l'image (${n}×)`,
   peopleDetail:
     "Plus d'une personne est apparue dans l'image pendant le test. Vérifiez si quelqu'un a aidé ou est simplement passé.",
-  coveredTitle: (n) => `Webcam masquée ou trop sombre (${n}×)`,
-  coveredDetail: "Une ou plusieurs images étaient obstruées ou entièrement sombres.",
+  coveredTitle: (n) => `Webcam masquée, sombre ou sans image (${n}×)`,
+  coveredDetail:
+    "La caméra était masquée, entièrement sombre ou n'envoyait aucune nouvelle image lors d'une ou plusieurs vérifications.",
   nobodyTitle: (n) => `Personne de visible dans l'image (${n}×)`,
   nobodyDetail:
     "La personne testée n'était pas visible devant la caméra lors d'une ou plusieurs vérifications.",

@@ -20,11 +20,12 @@ const LATE_MS = 400;
 export const PHONE_MIN_SCORE = 0.45;
 
 /** What the watch looks for. */
-export type WatchKind = "phone" | "people" | "covered" | "nobody" | "sideways" | "down";
+export type WatchKind = "phone" | "people" | "covered" | "frozen" | "nobody" | "sideways" | "down";
 export const WATCH_KINDS: readonly WatchKind[] = [
   "phone",
   "people",
   "covered",
+  "frozen",
   "nobody",
   "sideways",
   "down",
@@ -44,6 +45,9 @@ const RULES: Record<WatchKind, Rule> = {
   phone: { mode: "of", hits: 2, window: 3, missesToEnd: 3 },
   people: { mode: "of", hits: 2, window: 3, missesToEnd: 2 },
   covered: { mode: "run", minScans: 2, minMs: 0, missesToEnd: 2 },
+  // No new picture: the camera's shutter or switch turned the picture off, or it froze.
+  // Seen when a frame is exactly the last one, so two in a row are three alike frames.
+  frozen: { mode: "run", minScans: 2, minMs: 0, missesToEnd: 2 },
   // Leaving the frame or turning away for a moment is natural; a few seconds is not.
   nobody: { mode: "run", minScans: 2, minMs: 4_000, missesToEnd: 2 },
   sideways: { mode: "run", minScans: 2, minMs: 4_000, missesToEnd: 2 },

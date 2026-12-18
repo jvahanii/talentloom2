@@ -80,16 +80,19 @@ export const de: IntegrityText = {
   tagPeople: (n) => `${n} Personen`,
   tagCovered: "Kamera verdeckt/dunkel",
   tagNobody: "Niemand zu sehen",
+  tagNoPicture: "Kein Kamerabild",
   tagLookingAway: "Kopf abgewandt",
   lensCovered: "Die Kameralinse scheint verdeckt oder das Bild ist zu dunkel.",
   phoneSeen: (p) => `Handy im Bild erkannt (Sicherheit ${p} %)`,
   peopleSeen: (n) => `${n} Personen im Bild erkannt`,
   nobodySeen: "Keine Person im Bild",
+  noPicture: "Die Kamera lieferte kein neues Bild (ausgeschaltet, verschlossen oder eingefroren).",
   headDown: "Kopf nach unten geneigt, weg vom Bildschirm",
   phoneInView: (s) => `Handy etwa ${s} s lang im Bild`,
   lookedDown: (s) => `Etwa ${s} s lang nach unten geschaut, vielleicht auf ein Handy oder Notizen`,
   tagLookingDown: "Blick nach unten",
   lasted: (f, s) => `${f} (etwa ${s} s)`,
+  totalTime: (d) => `Insgesamt etwa ${d}.`,
   headSideways: "Kopf zur Seite gedreht, weg vom Bildschirm",
   allClear: "Eine Person blickt auf den Bildschirm (im Browser geprüft).",
 
@@ -158,8 +161,9 @@ export const de: IntegrityText = {
   peopleTitle: (n) => `Mehrere Personen im Webcam-Bild entdeckt (${n}×)`,
   peopleDetail:
     "Während des Tests war mehr als eine Person im Kamerabild. Kläre, ob jemand geholfen hat oder nur vorbeigegangen ist.",
-  coveredTitle: (n) => `Webcam verdeckt oder zu dunkel (${n}×)`,
-  coveredDetail: "Eine oder mehrere Aufnahmen waren verdeckt oder völlig dunkel.",
+  coveredTitle: (n) => `Webcam verdeckt, dunkel oder ohne Bild (${n}×)`,
+  coveredDetail:
+    "Die Kamera war bei einer oder mehreren Prüfungen verdeckt, völlig dunkel oder lieferte kein neues Bild.",
   nobodyTitle: (n) => `Keine Person im Webcam-Bild (${n}×)`,
   nobodyDetail:
     "Die Testperson war bei einer oder mehreren Prüfungen nicht vor der Kamera zu sehen.",

@@ -78,11 +78,14 @@ export type IntegrityText = {
   tagPeople: (n: number) => string;
   tagCovered: string;
   tagNobody: string;
+  tagNoPicture: string;
   tagLookingAway: string;
   lensCovered: string;
   phoneSeen: (percent: number) => string;
   peopleSeen: (n: number) => string;
   nobodySeen: string;
+  /** The camera sent the very same picture again and again, or none: shut, turned off or frozen. */
+  noPicture: string;
   headDown: string;
   /** The phone watch: a phone was in view for about this many seconds. */
   phoneInView: (seconds: number) => string;
@@ -91,6 +94,8 @@ export type IntegrityText = {
   tagLookingDown: string;
   /** A camera finding and about how long it lasted. */
   lasted: (finding: string, seconds: number) => string;
+  /** How long findings of one kind lasted in all, after their report finding. */
+  totalTime: (duration: string) => string;
   headSideways: string;
   allClear: string;
 

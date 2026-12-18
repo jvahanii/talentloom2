@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   analyzeCanvasLocally,
+  frameSample,
+  isFrameDarkOrBlocked,
   loadLocalVisionModels,
+  sameFrame,
   type LocalCameraAnalysisResult,
 } from "@/lib/localCameraAnalyzer";
 import {
@@ -55,6 +58,7 @@ const EVENT_OF: Record<WatchKind, IntegrityEventType> = {
   phone: "camera_phone_detected",
   people: "camera_multiple_people",
   covered: "camera_blocked",
+  frozen: "camera_blocked",
   nobody: "camera_no_person",
   sideways: "camera_looking_away",
   down: "camera_looking_away",
@@ -64,6 +68,7 @@ const CONFIDENCE_OF: Record<WatchKind, "low" | "medium" | "high"> = {
   phone: "medium",
   people: "medium",
   covered: "high",
+  frozen: "medium",
   nobody: "medium",
   sideways: "low",
   down: "low",
@@ -91,6 +96,8 @@ function findingText(t: IntegrityText, e: Extract<WatchEvent, { kind: "start" }>
       return t.peopleSeen(e.value ?? 2);
     case "covered":
       return t.lensCovered;
+    case "frozen":
+      return t.noPicture;
     case "nobody":
       return t.nobodySeen;
     case "sideways":
@@ -108,6 +115,8 @@ function tagText(t: IntegrityText, what: WatchKind, value?: number): string {
       return t.tagPeople(value ?? 2);
     case "covered":
       return t.tagCovered;
+    case "frozen":
+      return t.tagNoPicture;
     case "nobody":
       return t.tagNobody;
     case "sideways":
@@ -192,6 +201,10 @@ export function useCameraProctor({
   const intervalRef = useRef(SCAN_MS);
   const costRef = useRef<number | null>(null);
   const paceRef = useRef<ScanPace>({ longestMs: 0, slowedMs: 0 });
+  // The last frame's sample, to notice when the camera sends no new picture.
+  const lastSampleRef = useRef<Uint8Array | null>(null);
+  // How long, in all, nobody was in front of the camera and it was covered or without picture.
+  const totalsRef = useRef({ nobodyMs: 0, coveredMs: 0 });
 
   const stopTracks = useCallback(() => {
     window.clearTimeout(timerRef.current);
@@ -243,6 +256,8 @@ export function useCameraProctor({
         return;
       }
       // An episode ended: its entry now says how long it lasted.
+      if (e.what === "nobody") totalsRef.current.nobodyMs += e.durationMs;
+      if (e.what === "covered" || e.what === "frozen") totalsRef.current.coveredMs += e.durationMs;
       const id = episodeRecordRef.current[e.what];
       delete episodeRecordRef.current[e.what];
       const seconds = Math.max(1, Math.round(e.durationMs / 1000));
@@ -284,7 +299,19 @@ export function useCameraProctor({
 
       const began = performance.now();
       ctx.drawImage(video, 0, 0, width, height);
-      const result = await analyzeCanvasLocally(canvas, textRef.current);
+      // A camera turned off by its shutter or key, or one that froze, sends no new
+      // picture: the frame is the very last one again (a live camera's noise
+      // changes it every time) or the track says it has gone silent. Checking the
+      // old picture again would only repeat its findings.
+      const pixels = ctx.getImageData(0, 0, width, height).data;
+      const sample = frameSample(pixels);
+      const silent = streamRef.current?.getVideoTracks()[0]?.muted === true;
+      const noPicture =
+        silent || (sameFrame(lastSampleRef.current, sample) && !isFrameDarkOrBlocked(pixels));
+      lastSampleRef.current = sample;
+      const found: Pick<WatchScan, "seen" | "maybe"> = noPicture
+        ? { seen: { frozen: true } }
+        : toWatchScan(await analyzeCanvasLocally(canvas, textRef.current));
       const tookMs = performance.now() - began;
       if (stoppedRef.current) return { kind: "skipped" };
 
@@ -295,7 +322,7 @@ export function useCameraProctor({
       const step = stepWatch(watchRef.current, {
         atMs,
         intervalMs: intervalRef.current,
-        ...toWatchScan(result),
+        ...found,
       });
       watchRef.current = step.state;
       for (const e of step.events) recordWatchEvent(e, canvas);
@@ -344,6 +371,7 @@ export function useCameraProctor({
     episodeRecordRef.current = {};
     intervalRef.current = SCAN_MS;
     costRef.current = null;
+    lastSampleRef.current = null;
 
     // The checks, one after another. Each measures how long it took and how late
     // its timer fired, and sets the interval before the next one; the intervals
@@ -496,6 +524,8 @@ export function useCameraProctor({
       flaggedChecks: flaggedCountRef.current,
       longestIntervalMs: pace.longestMs,
       slowedMs: pace.slowedMs,
+      nobodyMs: totalsRef.current.nobodyMs,
+      coveredMs: totalsRef.current.coveredMs,
     };
     return { checks: [...checksRef.current], summary };
   }, [enabled, stopTracks, recordWatchEvent]);

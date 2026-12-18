@@ -9,7 +9,10 @@ import {
 import {
   buildLocalCameraResult,
   detectHeadTurn,
+  frameSample,
   isFrameDarkOrBlocked,
+  isFrameFeatureless,
+  sameFrame,
 } from "./localCameraAnalyzer";
 
 function baseSnapshot(overrides: Partial<IntegritySnapshot> = {}): IntegritySnapshot {
@@ -258,7 +261,67 @@ describe("evaluateIntegrity", () => {
   });
 });
 
+/** A frame of grey around `level`, varying by up to `spread` from pixel to pixel. */
+function greyFrame(pixels: number, level: number, spread: number, seed = 1): Uint8ClampedArray {
+  const f = new Uint8ClampedArray(pixels * 4);
+  let x = seed;
+  for (let i = 0; i < f.length; i += 4) {
+    x = (x * 1103515245 + 12345) & 0x7fffffff;
+    const v = level + (spread ? x % (spread + 1) : 0);
+    f[i] = v;
+    f[i + 1] = v;
+    f[i + 2] = v;
+    f[i + 3] = 255;
+  }
+  return f;
+}
+
 describe("localCameraAnalyzer", () => {
+  test("a light, even cover counts as featureless; a room does not", () => {
+    strictEqual(isFrameFeatureless(greyFrame(4800, 190, 8)), true);
+    strictEqual(isFrameDarkOrBlocked(greyFrame(4800, 190, 8)), false);
+    strictEqual(isFrameFeatureless(greyFrame(4800, 40, 160)), false);
+  });
+
+  test("the same picture again is told apart from a live camera's next frame", () => {
+    const a = frameSample(greyFrame(480 * 360, 100, 6, 1));
+    strictEqual(sameFrame(null, a), false);
+    strictEqual(sameFrame(a, frameSample(greyFrame(480 * 360, 100, 6, 1))), true);
+    strictEqual(sameFrame(a, frameSample(greyFrame(480 * 360, 100, 6, 2))), false);
+    strictEqual(a.length, 600 * 3);
+    strictEqual(frameSample(greyFrame(10, 100, 0)).length, 30);
+  });
+
+  test("covered and away findings tell how long they lasted in all", () => {
+    const camera = { ...DEFAULT_INTEGRITY_SETTINGS, enabled: true, cameraMonitoring: true };
+    const at = (type: "camera_blocked" | "camera_no_person") => ({
+      id: type,
+      type,
+      atMs: 20_000,
+      questionIndex: 0,
+      questionLabel: "Puzzle 1",
+    });
+    const res = evaluateIntegrity(
+      baseSnapshot({
+        settings: camera,
+        events: [at("camera_blocked"), at("camera_no_person")],
+        cameraSummary: {
+          enabled: true,
+          permissionGranted: true,
+          checksCompleted: 60,
+          checksFailed: 0,
+          flaggedChecks: 2,
+          coveredMs: 14_000,
+          nobodyMs: 95_000,
+        },
+      }),
+    );
+    const covered = res.flags.find((f) => f.id === "camera-blocked");
+    const away = res.flags.find((f) => f.id === "camera-absent");
+    ok(covered?.detail.includes("In total about 14s"), covered?.detail);
+    ok(away?.detail.includes("In total about 1m 35s"), away?.detail);
+  });
+
   test("detects covered/dark lens frames", () => {
     const black = new Uint8ClampedArray(64 * 4).fill(0);
     strictEqual(isFrameDarkOrBlocked(black), true);

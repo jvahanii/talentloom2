@@ -2225,7 +2225,10 @@ function Docs() {
                         Detection runs 100% locally in your browser using MediaPipe — no images are
                         ever uploaded to a server or sent to an external API. Each check looks for a
                         phone, another person, nobody in front of the camera, a head turned sideways
-                        or down, and a covered or very dark lens.
+                        or down, and a covered lens: a dark picture, or one of a single colour with
+                        no one in it, such as a closed shutter or a sheet of paper. A camera turned
+                        off with its shutter or key, or one that froze, sends the very same picture
+                        again; that is reported as no picture from the camera.
                       </>
                     ),
                   },
@@ -2239,7 +2242,8 @@ function Docs() {
                         is usually out of the camera's view, so a head kept bent down for about 8
                         seconds or more is logged as possible phone use (it can also be notes). Each
                         is reported once, with a snapshot and how long it lasted, and the candidate
-                        sees a notice.
+                        sees a notice. The report also tells how long the candidate was away from
+                        the camera, and how long it was covered, in all.
                       </>
                     ),
                   },

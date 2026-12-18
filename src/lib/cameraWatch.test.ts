@@ -156,6 +156,16 @@ describe("camera watch: other findings", () => {
       ["covered"],
     );
   });
+
+  test("no new picture is reported from two checks in a row (three alike frames)", () => {
+    const frozen = { seen: { frozen: true as const } };
+    deepStrictEqual(run([frozen, none]).events, []);
+    const { events } = run([frozen, frozen, frozen, none, none]);
+    deepStrictEqual(
+      events.map((e) => `${e.kind} ${e.what}`),
+      ["start frozen", "end frozen"],
+    );
+  });
 });
 
 describe("check interval", () => {
