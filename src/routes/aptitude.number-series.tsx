@@ -5,6 +5,7 @@ import { ChoiceTest, type ChoiceItem } from "@/components/aptitude/ChoiceTest";
 import {
   AssignedDone,
   AssignedIntro,
+  AssignedShell,
   choiceOutcome,
   useAssignment,
 } from "@/components/aptitude/Assignment";
@@ -126,7 +127,7 @@ function NumberSeriesTest() {
 
   if (assignment.active) {
     return (
-      <MarketingShell plain>
+      <AssignedShell assignment={assignment}>
         {run ? (
           <ChoiceTest
             key={run.key}
@@ -151,7 +152,7 @@ function NumberSeriesTest() {
             onStart={(c) => begin(c.minutes, c.integrity, c.count, 1)}
           />
         )}
-      </MarketingShell>
+      </AssignedShell>
     );
   }
 

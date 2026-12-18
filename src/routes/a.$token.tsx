@@ -1,6 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Camera, CheckCircle2, Circle, CircleDot, Clock3, Mic, ShieldCheck } from "lucide-react";
+import {
+  Camera,
+  CheckCircle2,
+  Circle,
+  CircleDot,
+  CircleSlash,
+  Clock3,
+  Mic,
+  ShieldCheck,
+} from "lucide-react";
 import { MarketingShell } from "@/components/MarketingShell";
 import { BTN_PRIMARY, BTN_SECONDARY, LABEL, MUTED } from "@/components/aptitude/PuzzleParts";
 import { getAssessment } from "@/lib/assessments.functions";
@@ -43,6 +52,8 @@ function PackagePage() {
     queryFn: () => getAssessment({ data: { token } }),
   });
   const data = q.data?.found ? q.data : null;
+  // Only one test at a time: while one runs, the others wait.
+  const running = data?.tests.find((t) => t.status === "running") ?? null;
 
   return (
     <MarketingShell plain>
@@ -67,12 +78,12 @@ function PackagePage() {
             </h1>
             <p className={`mt-5 text-lg leading-relaxed ${MUTED}`}>
               {data.completed
-                ? `You have done all the tests of ${data.packageName}. Your results have been sent to ${data.orgName}${
+                ? `You have taken all the tests of ${data.packageName}. Your results have been sent to ${data.orgName}${
                     data.reportEmailed ? ", and this summary to your email" : ""
                   }.`
                 : `${data.orgName} asks you to take ${
                     data.tests.length === 1 ? "this test" : `these ${data.tests.length} tests`
-                  } (${data.packageName}). Take them in any order, each in one go.`}
+                  } (${data.packageName}). Take them in any order, one at a time.`}
             </p>
             {data.deadline && !data.completed && (
               <p
@@ -84,6 +95,20 @@ function PackagePage() {
                 {data.expired
                   ? "The deadline has passed: the tests can no longer be started."
                   : `Please finish by ${formatDeadline(data.deadline)}.`}
+              </p>
+            )}
+
+            {!data.completed && (
+              <p className="mt-6 rounded-[12px] border border-[#c2185b]/30 bg-[#c2185b]/5 p-4 text-sm">
+                <strong>Each test is taken once, in one go.</strong> Once you start a test, finish
+                it before starting the next. If you leave, close or reload a test's page before the
+                end, that test is interrupted: it can't be continued or taken again.
+              </p>
+            )}
+            {running && !data.completed && (
+              <p className="mt-4 font-semibold">
+                {running.name} is open in another window or tab: finish it there first. If you
+                closed it, it is marked as interrupted within two minutes; then reload this page.
               </p>
             )}
 
@@ -100,8 +125,13 @@ function PackagePage() {
                       <h2 className="flex items-center gap-2 font-sans text-xl font-semibold tracking-tight">
                         {t.status === "done" ? (
                           <CheckCircle2 className="h-5 w-5 text-emerald-600" aria-label="Done" />
-                        ) : t.status === "started" ? (
-                          <CircleDot className="h-5 w-5 text-amber-600" aria-label="Started" />
+                        ) : t.status === "running" ? (
+                          <CircleDot className="h-5 w-5 text-amber-600" aria-label="In progress" />
+                        ) : t.status === "interrupted" ? (
+                          <CircleSlash
+                            className="h-5 w-5 text-[#c2185b]"
+                            aria-label="Interrupted"
+                          />
                         ) : (
                           <Circle className="h-5 w-5 text-foreground/40" aria-label="Not started" />
                         )}
@@ -136,13 +166,21 @@ function PackagePage() {
                       <span className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
                         Done
                       </span>
-                    ) : data.expired ? null : (
+                    ) : t.status === "interrupted" ? (
+                      <span className="text-sm font-semibold text-[#c2185b]">Interrupted</span>
+                    ) : t.status === "running" ? (
+                      <span className="text-sm font-semibold text-amber-700">In progress</span>
+                    ) : data.expired ? null : running ? (
+                      <span className={`${BTN_SECONDARY} pointer-events-none opacity-50`}>
+                        Start
+                      </span>
+                    ) : (
                       <Link
                         to={TEST_PAGE[t.test as TestKey]}
                         search={{ a: token, i: t.index }}
-                        className={t.status === "started" ? BTN_SECONDARY : BTN_PRIMARY}
+                        className={BTN_PRIMARY}
                       >
-                        {t.status === "started" ? "Start again" : "Start"}
+                        Start
                       </Link>
                     )}
                   </li>
@@ -151,10 +189,8 @@ function PackagePage() {
             )}
             {!data.completed && (
               <p className={`mt-8 text-sm ${MUTED}`}>
-                A test that is left or reloaded before it is finished starts again from the
-                beginning, and the number of starts is reported. When you have done them all, you
-                will see a summary of your results here, and by email if {data.orgName} has your
-                address.
+                When every test is done, you will see a summary of your results here, and by email
+                if {data.orgName} has your address.
               </p>
             )}
           </>
@@ -175,7 +211,11 @@ function SummaryReport({ summary }: { summary: Summary }) {
           <li key={i} className="rounded-[14px] border border-foreground/20 bg-card p-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="flex items-center gap-2 font-sans text-lg font-semibold tracking-tight">
-                <CheckCircle2 className="h-5 w-5 text-emerald-600" aria-hidden />
+                {l.finished ? (
+                  <CheckCircle2 className="h-5 w-5 text-emerald-600" aria-hidden />
+                ) : (
+                  <CircleSlash className="h-5 w-5 text-[#c2185b]" aria-hidden />
+                )}
                 {l.name}
               </h3>
               {l.percent !== null && (

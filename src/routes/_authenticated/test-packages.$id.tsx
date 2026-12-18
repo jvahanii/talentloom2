@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import {
   ArrowLeft,
   ChevronDown,
@@ -16,7 +16,13 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/app-client";
 import { useOrg } from "@/lib/org";
 import { clock } from "@/components/aptitude/timing";
-import { TESTS, effectiveDeadline, minutesLabel, type PackageTest } from "@/lib/assessments";
+import {
+  TESTS,
+  effectiveDeadline,
+  minutesLabel,
+  testStatus,
+  type PackageTest,
+} from "@/lib/assessments";
 import {
   addInvites,
   deleteInvite,
@@ -31,7 +37,7 @@ import {
   type PackageInvite,
   type PackageResult,
 } from "@/lib/assessmentsData";
-import { sendAssessmentEmails } from "@/lib/assessments.functions";
+import { sendAssessmentEmails, settleAssessmentPackage } from "@/lib/assessments.functions";
 import { PackageEditor } from "@/components/assessments/PackageEditor";
 import {
   formatDeadline,
@@ -88,6 +94,19 @@ function PackagePage() {
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const refresh = () => qc.invalidateQueries({ queryKey: packageKey(id) });
+  // People who left their last test and never came back are completed (and
+  // their report sent) here, so the list doesn't wait on them.
+  useEffect(() => {
+    let live = true;
+    settleAssessmentPackage({ data: { packageId: id } })
+      .then((r) => {
+        if (live && r.completed > 0) void qc.invalidateQueries({ queryKey: packageKey(id) });
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [id, qc]);
 
   if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>;
   if (q.error) return <p className="text-sm text-destructive">{(q.error as Error).message}</p>;
@@ -501,6 +520,8 @@ function statusOf(
   tests: number,
 ) {
   const done = results.filter((r) => r.finished_at).length;
+  const interrupted = results.filter((r) => testStatus(r) === "interrupted").length;
+  const left = interrupted ? `, ${interrupted} interrupted` : "";
   if (inv.completed_at)
     return {
       label: inv.report_sent_at
@@ -509,9 +530,10 @@ function statusOf(
       tone: "text-emerald-700 dark:text-emerald-400",
     };
   const expired = deadline && new Date(deadline).getTime() < Date.now();
-  if (expired) return { label: `Deadline passed · ${done}/${tests} done`, tone: "text-rose-700" };
+  if (expired)
+    return { label: `Deadline passed · ${done}/${tests} done${left}`, tone: "text-rose-700" };
   if (results.length)
-    return { label: `In progress · ${done}/${tests} done`, tone: "text-amber-700" };
+    return { label: `In progress · ${done}/${tests} done${left}`, tone: "text-amber-700" };
   if (inv.opened_at) return { label: "Opened", tone: "text-foreground/80" };
   return { label: inv.emailed_at ? "Emailed" : "Not opened", tone: "text-muted-foreground" };
 }
@@ -785,13 +807,16 @@ function ResultChips({ tests, results }: { tests: PackageTest[]; results: Packag
       {tests.map((t, i) => {
         const r = results.find((x) => x.item_index === i);
         const name = TESTS[t.test].name;
+        const status = testStatus(r);
         const label = !r
           ? "—"
-          : !r.finished_at
-            ? "started"
-            : r.score === null
-              ? "done"
-              : `${pct(r.score, r.total ?? 0)} %`;
+          : status === "interrupted"
+            ? "interrupted"
+            : status === "running"
+              ? "in progress"
+              : r.score === null
+                ? "done"
+                : `${pct(r.score, r.total ?? 0)} %`;
         const verdict = r?.integrity?.verdict;
         return (
           <span
@@ -824,10 +849,17 @@ function ResultDetails({ tests, results }: { tests: PackageTest[]; results: Pack
             {!r ? (
               <p className="text-muted-foreground">Not started.</p>
             ) : !r.finished_at ? (
-              <p className="text-muted-foreground">
-                Started {formatTime(r.started_at)}, not finished
-                {r.attempts > 1 ? ` (started ${r.attempts} times)` : ""}.
-              </p>
+              testStatus(r) === "interrupted" ? (
+                <p className="text-rose-700">
+                  Interrupted: started {formatTime(r.started_at)} and left before the end
+                  {r.attempts > 1 ? ` (started ${r.attempts} times)` : ""}. No answers were saved,
+                  and the test can't be taken again.
+                </p>
+              ) : (
+                <p className="text-muted-foreground">
+                  In progress: started {formatTime(r.started_at)}.
+                </p>
+              )
             ) : (
               <div className="mt-1 space-y-2">
                 <p>

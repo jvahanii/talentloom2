@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Clock3, RotateCcw } from "lucide-react";
 import {
   AssignedDone,
   AssignedIntro,
+  AssignedShell,
   outcomeIntegrity,
   useAssignment,
 } from "@/components/aptitude/Assignment";
@@ -150,7 +151,7 @@ function SerpentineTest() {
 
   if (assignment.active) {
     return (
-      <MarketingShell plain>
+      <AssignedShell assignment={assignment}>
         {run ? (
           <Session
             key={run.key}
@@ -165,7 +166,7 @@ function SerpentineTest() {
             onStart={(c) => begin(c.minutes, c.integrity, c.count, true)}
           />
         )}
-      </MarketingShell>
+      </AssignedShell>
     );
   }
 

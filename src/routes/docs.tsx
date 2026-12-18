@@ -2402,10 +2402,12 @@ function Docs() {
                     icon: Lock,
                     text: (
                       <>
-                        The link shows the person the package's tests, to take in any order. The
-                        settings are locked and answers can't be shown. A test left or reloaded
-                        before it is finished starts again, and the number of starts is reported.
-                        After the deadline, tests can't be started.
+                        The link shows the person the package's tests, to take in any order but one
+                        at a time. The settings are locked and answers can't be shown. Each test is
+                        taken once, in one go: leaving its page before the end asks first, and a
+                        test that is left, closed or reloaded is interrupted. It can't be continued
+                        or taken again, and the results show it as interrupted. After the deadline,
+                        tests can't be started.
                       </>
                     ),
                   },

@@ -10,6 +10,7 @@ import { AntiCheatSetting } from "@/components/aptitude/IntegrityGuard";
 import {
   AssignedDone,
   AssignedIntro,
+  AssignedShell,
   choiceOutcome,
   useAssignment,
 } from "@/components/aptitude/Assignment";
@@ -147,7 +148,7 @@ function CognitiveTest() {
 
   if (assignment.active) {
     return (
-      <MarketingShell plain>
+      <AssignedShell assignment={assignment}>
         {run ? (
           test(run)
         ) : (
@@ -156,7 +157,7 @@ function CognitiveTest() {
             onStart={(c) => begin(c.minutes, c.integrity, c.count)}
           />
         )}
-      </MarketingShell>
+      </AssignedShell>
     );
   }
 

@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Check, Clock3, RotateCcw } from "lucide-react";
 import {
   AssignedDone,
   AssignedIntro,
+  AssignedShell,
   outcomeIntegrity,
   useAssignment,
 } from "@/components/aptitude/Assignment";
@@ -176,7 +177,7 @@ function MatrigmaTest() {
 
   if (assignment.active) {
     return (
-      <MarketingShell plain>
+      <AssignedShell assignment={assignment}>
         {!run ? (
           <AssignedIntro
             assignment={assignment}
@@ -187,7 +188,7 @@ function MatrigmaTest() {
         ) : (
           <AssignedDone assignment={assignment} outcome={outcomeOf(run)} />
         )}
-      </MarketingShell>
+      </AssignedShell>
     );
   }
 

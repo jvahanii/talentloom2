@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, RotateCcw } from "lucide-react";
 import {
   AssignedDone,
   AssignedIntro,
+  AssignedShell,
   outcomeIntegrity,
   useAssignment,
 } from "@/components/aptitude/Assignment";
@@ -92,7 +93,7 @@ function PersonalityTest() {
 
   if (assignment.active) {
     return (
-      <MarketingShell plain>
+      <AssignedShell assignment={assignment}>
         {run ? (
           <Questionnaire
             key={run.key}
@@ -130,7 +131,7 @@ function PersonalityTest() {
         ) : (
           <AssignedIntro assignment={assignment} onStart={(c) => begin(c.count, c.integrity)} />
         )}
-      </MarketingShell>
+      </AssignedShell>
     );
   }
 

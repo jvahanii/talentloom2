@@ -299,12 +299,53 @@ export function effectiveDeadline(
   return invite.deadline ?? pkg?.deadline ?? null;
 }
 
+/* ---------- Each test in one go ---------- */
+
+/** How often a running test's page tells the server it is still open. */
+export const RUN_PING_MS = 20_000;
+/**
+ * A running test that has been quiet this long has been left (closed, or the
+ * computer went to sleep). Well above the ping, which a browser may slow to
+ * once a minute in a tab in the background.
+ */
+export const RUN_STALE_MS = 90_000;
+
+/**
+ * Where a test of a package stands. A test is taken once: "running" while its
+ * page is open, then "done", or "interrupted" if it was left before the end;
+ * neither can be started again.
+ */
+export type TestStatus = "todo" | "running" | "interrupted" | "done";
+
+export interface RunState {
+  started_at: string;
+  finished_at: string | null;
+  interrupted_at?: string | null;
+  last_seen_at?: string | null;
+}
+
+/** The time before which a running test's last sign of life means it was left. */
+export const staleBefore = (now = Date.now()) => new Date(now - RUN_STALE_MS).toISOString();
+
+export function testStatus(r: RunState | null | undefined, now = Date.now()): TestStatus {
+  if (!r) return "todo";
+  if (r.finished_at) return "done";
+  if (r.interrupted_at) return "interrupted";
+  const seen = new Date(r.last_seen_at ?? r.started_at).getTime();
+  return now - seen > RUN_STALE_MS ? "interrupted" : "running";
+}
+
+/** All of a person's tests are behind them: each done or interrupted. */
+export const allSettled = (statuses: TestStatus[]) =>
+  statuses.length > 0 && statuses.every((s) => s === "done" || s === "interrupted");
+
 /* ---------- The summary report when all tests are done ---------- */
 
 /** What the summary needs of a stored result. */
 export interface SummarySource {
   item_index: number;
   finished_at: string | null;
+  interrupted_at?: string | null;
   score: number | null;
   total: number | null;
   answered: number | null;
@@ -358,7 +399,7 @@ export function buildSummary(
       return {
         name: info.name,
         finished: false,
-        result: "Not done",
+        result: r?.interrupted_at ? "Interrupted: left before the end" : "Not done",
         percent: null,
         time: "",
         traits: [],

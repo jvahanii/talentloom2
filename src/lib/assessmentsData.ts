@@ -46,6 +46,10 @@ export interface PackageResult {
   attempts: number;
   started_at: string;
   finished_at: string | null;
+  /** Left before the end: the test can't be continued or taken again. */
+  interrupted_at: string | null;
+  /** The test's page last said it was open. */
+  last_seen_at: string | null;
   score: number | null;
   total: number | null;
   answered: number | null;
@@ -110,7 +114,7 @@ export async function fetchPackage(id: string) {
     const { data, error: resError } = await db
       .from("assessment_results")
       .select(
-        "id, invite_id, item_index, test_key, config, attempts, started_at, finished_at, score, total, answered, used_ms, out_of_time, details, integrity",
+        "id, invite_id, item_index, test_key, config, attempts, started_at, finished_at, interrupted_at, last_seen_at, score, total, answered, used_ms, out_of_time, details, integrity",
       )
       .in(
         "invite_id",

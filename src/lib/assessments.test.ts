@@ -9,8 +9,11 @@ import {
   buildSummary,
   defaultPackageTest,
   effectiveDeadline,
+  RUN_STALE_MS,
+  allSettled,
   parseAssignmentSearch,
   pickSpread,
+  testStatus,
 } from "./assessments";
 
 describe("test packages", () => {
@@ -142,5 +145,76 @@ describe("test packages", () => {
     const unfinished = buildSummary(tests, [results[1]], true);
     strictEqual(unfinished.lines[0].finished, false);
     strictEqual(unfinished.averagePercent, null);
+  });
+
+  test("a test is taken once: running while its page pings, interrupted once left", () => {
+    const now = Date.parse("2026-12-18T12:00:00Z");
+    const ago = (ms: number) => new Date(now - ms).toISOString();
+    strictEqual(testStatus(undefined, now), "todo");
+    strictEqual(testStatus({ started_at: ago(600_000), finished_at: ago(1000) }, now), "done");
+    strictEqual(
+      testStatus({ started_at: ago(600_000), finished_at: null, last_seen_at: ago(5_000) }, now),
+      "running",
+    );
+    strictEqual(
+      testStatus(
+        { started_at: ago(600_000), finished_at: null, last_seen_at: ago(RUN_STALE_MS + 1) },
+        now,
+      ),
+      "interrupted",
+    );
+    // Older rows have no pings: their start counts.
+    strictEqual(testStatus({ started_at: ago(10_000), finished_at: null }, now), "running");
+    strictEqual(
+      testStatus(
+        {
+          started_at: ago(10_000),
+          finished_at: null,
+          interrupted_at: ago(1_000),
+          last_seen_at: ago(0),
+        },
+        now,
+      ),
+      "interrupted",
+    );
+    ok(allSettled(["done", "interrupted"]));
+    strictEqual(allSettled(["done", "running"]), false);
+    strictEqual(allSettled([]), false);
+  });
+
+  test("the summary marks an interrupted test and leaves it out of the average", () => {
+    const tests = [defaultPackageTest("number-series"), defaultPackageTest("matrigma")];
+    const s = buildSummary(
+      tests,
+      [
+        {
+          item_index: 0,
+          finished_at: "2026-12-18T12:00:00Z",
+          score: 10,
+          total: 20,
+          answered: 20,
+          used_ms: 60_000,
+          out_of_time: false,
+          details: null,
+          integrity: null,
+        },
+        {
+          item_index: 1,
+          finished_at: null,
+          interrupted_at: "2026-12-18T12:05:00Z",
+          score: null,
+          total: null,
+          answered: null,
+          used_ms: null,
+          out_of_time: null,
+          details: null,
+          integrity: null,
+        },
+      ],
+      true,
+    );
+    strictEqual(s.lines[1].finished, false);
+    ok(s.lines[1].result.startsWith("Interrupted"));
+    strictEqual(s.averagePercent, 50);
   });
 });

@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Check, Clock3, RotateCcw } from "lucide-react";
 import {
   AssignedDone,
   AssignedIntro,
+  AssignedShell,
   outcomeIntegrity,
   useAssignment,
 } from "@/components/aptitude/Assignment";
@@ -173,7 +174,7 @@ function PracticeTest() {
 
   if (assignment.active) {
     return (
-      <MarketingShell plain>
+      <AssignedShell assignment={assignment}>
         {!run ? (
           <AssignedIntro
             assignment={assignment}
@@ -184,7 +185,7 @@ function PracticeTest() {
         ) : (
           <AssignedDone assignment={assignment} outcome={outcomeOf(run)} />
         )}
-      </MarketingShell>
+      </AssignedShell>
     );
   }
 
