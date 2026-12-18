@@ -6,6 +6,7 @@ import {
   TESTS,
   TEST_KEYS,
   TestOutcomeSchema,
+  averageLabel,
   buildSummary,
   defaultPackageTest,
   effectiveDeadline,
@@ -185,7 +186,7 @@ describe("test packages", () => {
     strictEqual(allSettled([]), false);
   });
 
-  test("the summary marks an interrupted test and leaves it out of the average", () => {
+  test("the summary marks an interrupted test and counts it as 0 % in the average", () => {
     const tests = [defaultPackageTest("number-series"), defaultPackageTest("matrigma")];
     const s = buildSummary(
       tests,
@@ -218,7 +219,13 @@ describe("test packages", () => {
     );
     strictEqual(s.lines[1].finished, false);
     ok(s.lines[1].result.startsWith("Interrupted"));
-    strictEqual(s.averagePercent, 50);
+    strictEqual(s.averagePercent, 25); // (50 + 0) / 2, as in the people list
+    strictEqual(s.averageOf, 2);
+    strictEqual(s.interruptedCounted, 1);
+    strictEqual(
+      averageLabel(s),
+      "Average of the scored tests: 25 % (an interrupted test counts as 0 %)",
+    );
   });
 
   test("a person's overall is the mean of their scored tests, interrupted ones as 0", () => {

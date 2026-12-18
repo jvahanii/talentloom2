@@ -372,8 +372,28 @@ export interface SummaryLine {
 
 export interface Summary {
   lines: SummaryLine[];
-  /** The mean percentage of the scored tests, or null if there are none. */
+  /**
+   * The mean percentage right of the scored tests behind the person, each
+   * weighing the same; an interrupted one counts as 0 %, as in the people
+   * list's Overall (personOverall). Null if there are none.
+   */
   averagePercent: number | null;
+  /** How many tests the average is over, and how many of them were interrupted. */
+  averageOf: number;
+  interruptedCounted: number;
+}
+
+/** The average as a sentence, e.g. "Average of the scored tests: 40 % (an interrupted test counts as 0 %)". */
+export function averageLabel(summary: Summary): string | null {
+  if (summary.averagePercent === null) return null;
+  const n = summary.interruptedCounted;
+  const note =
+    n === 0
+      ? ""
+      : n === 1
+        ? " (an interrupted test counts as 0 %)"
+        : ` (${n} interrupted tests count as 0 %)`;
+  return `Average of the scored tests: ${summary.averagePercent} %${note}`;
 }
 
 /** Milliseconds as m:ss. */
@@ -437,11 +457,17 @@ export function buildSummary(
     return { name: info.name, finished: true, result, percent, time, traits, integrity };
   });
   const scored = lines.filter((l) => l.percent !== null).map((l) => l.percent as number);
+  // An interrupted scored test can't be taken again: it counts as 0 %.
+  const interrupted = tests.filter((t, i) => {
+    const r = results.find((x) => x.item_index === i);
+    return TESTS[t.test].scored && !r?.finished_at && !!r?.interrupted_at;
+  }).length;
+  const all = [...scored, ...Array.from({ length: interrupted }, () => 0)];
   return {
     lines,
-    averagePercent: scored.length
-      ? Math.round(scored.reduce((a, b) => a + b, 0) / scored.length)
-      : null,
+    averagePercent: all.length ? Math.round(all.reduce((a, b) => a + b, 0) / all.length) : null,
+    averageOf: all.length,
+    interruptedCounted: interrupted,
   };
 }
 

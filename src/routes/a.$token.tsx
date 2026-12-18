@@ -13,7 +13,7 @@ import {
 import { MarketingShell } from "@/components/MarketingShell";
 import { BTN_PRIMARY, BTN_SECONDARY, LABEL, MUTED } from "@/components/aptitude/PuzzleParts";
 import { getAssessment } from "@/lib/assessments.functions";
-import { minutesLabel, type Summary, type TestKey } from "@/lib/assessments";
+import { averageLabel, minutesLabel, type Summary, type TestKey } from "@/lib/assessments";
 
 export const Route = createFileRoute("/a/$token")({
   head: () => ({
@@ -202,7 +202,7 @@ function PackagePage() {
 
 /** The person's own results once all the tests are done. */
 function SummaryReport({ summary }: { summary: Summary }) {
-  const scored = summary.lines.filter((l) => l.percent !== null).length;
+  const average = averageLabel(summary);
   return (
     <section className="mt-10">
       <h2 className="font-sans text-2xl font-semibold tracking-tight">Your summary</h2>
@@ -245,11 +245,7 @@ function SummaryReport({ summary }: { summary: Summary }) {
           </li>
         ))}
       </ol>
-      {summary.averagePercent !== null && scored > 1 && (
-        <p className="mt-4 font-semibold">
-          Average of the scored tests: {summary.averagePercent} %
-        </p>
-      )}
+      {average && summary.averageOf > 1 && <p className="mt-4 font-semibold">{average}</p>}
     </section>
   );
 }

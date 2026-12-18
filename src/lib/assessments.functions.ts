@@ -11,6 +11,7 @@ import {
   TESTS,
   TestOutcomeSchema,
   allSettled,
+  averageLabel,
   buildSummary,
   effectiveDeadline,
   staleBefore,
@@ -540,10 +541,7 @@ function summaryBody(summary: Summary, esc: (v: string) => string): { text: stri
       return [head, ...rest].join("\n");
     })
     .join("\n\n");
-  const average =
-    summary.averagePercent !== null
-      ? `Average of the scored tests: ${summary.averagePercent} %`
-      : "";
+  const average = averageLabel(summary) ?? "";
   const cell = "padding:8px 10px;border-bottom:1px solid #eee4ea;vertical-align:top";
   const rows = summary.lines
     .map((l) => {
