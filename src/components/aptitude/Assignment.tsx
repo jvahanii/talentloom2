@@ -8,6 +8,11 @@ import { ArrowLeft, Camera, CheckCircle2, Clock3, Mic, ShieldCheck } from "lucid
 import { BTN_PRIMARY, BTN_SECONDARY, LABEL, MUTED } from "@/components/aptitude/PuzzleParts";
 import { requestTestFullscreen } from "@/components/aptitude/useIntegrityMonitor";
 import {
+  useDeviceAccess,
+  type DeviceAccess,
+  type DeviceKind,
+} from "@/components/aptitude/deviceAccess";
+import {
   finishAssessmentTest,
   getAssessmentTest,
   startAssessmentTest,
@@ -102,6 +107,14 @@ export function AssignedIntro({
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { data } = assignment;
+  // The browser's permission prompt takes the focus, which during the test would
+  // count as leaving it: ask for the camera and microphone here, before Start.
+  const wanted = data && data.status !== "done" && !data.expired ? data.config.integrity : null;
+  const camera = useDeviceAccess("camera", !!wanted?.enabled && !!wanted.cameraMonitoring);
+  const microphone = useDeviceAccess(
+    "microphone",
+    !!wanted?.enabled && !!wanted.microphoneMonitoring,
+  );
 
   if (assignment.loading) {
     return (
@@ -127,6 +140,8 @@ export function AssignedIntro({
   const info = TESTS[config.test];
   const done = data.status === "done";
   const blocked = done || data.expired;
+  const devices = [camera.access, microphone.access];
+  const waiting = devices.includes("asking") || devices.includes("denied");
 
   const start = async () => {
     setStarting(true);
@@ -179,6 +194,7 @@ export function AssignedIntro({
             <span>
               Your webcam is checked in your browser. No pictures are sent anywhere; only what the
               checks find is reported.
+              <DeviceNote kind="camera" state={camera} />
             </span>
           </li>
         )}
@@ -188,6 +204,7 @@ export function AssignedIntro({
             <span>
               Your microphone is listened to in your browser for more than one voice. Nothing is
               recorded or sent.
+              <DeviceNote kind="microphone" state={microphone} />
             </span>
           </li>
         )}
@@ -211,7 +228,7 @@ export function AssignedIntro({
           <button
             type="button"
             className={BTN_PRIMARY}
-            disabled={starting || blocked}
+            disabled={starting || blocked || waiting}
             onClick={() => void start()}
           >
             {starting ? "Starting…" : data.status === "started" ? "Start again" : "Start the test"}
@@ -220,6 +237,52 @@ export function AssignedIntro({
         {error && <p className="mt-3 text-sm text-[#c2185b]">{error}</p>}
       </div>
     </Frame>
+  );
+}
+
+/** How asking for the camera or microphone went, under its line. */
+function DeviceNote({
+  kind,
+  state,
+}: {
+  kind: DeviceKind;
+  state: { access: DeviceAccess; retry: () => void };
+}) {
+  const name = kind === "camera" ? "camera" : "microphone";
+  const { access, retry } = state;
+  if (access === "idle") return null;
+  if (access === "asking") {
+    return (
+      <span className={`mt-1 block text-sm ${MUTED}`}>
+        Your browser asks to use the {name}: allow it to start.
+      </span>
+    );
+  }
+  if (access === "granted") {
+    return (
+      <span className="mt-1 block text-sm text-emerald-700 dark:text-emerald-400">
+        The {name} is allowed. It is used only during the test.
+      </span>
+    );
+  }
+  if (access === "denied") {
+    return (
+      <span className="mt-1 block text-sm text-[#c2185b]">
+        The {name} is blocked. The test needs it: allow it from the icon by the address, then{" "}
+        <button type="button" onClick={retry} className="font-semibold underline">
+          try again
+        </button>
+        .
+      </span>
+    );
+  }
+  return (
+    <span className={`mt-1 block text-sm ${MUTED}`}>
+      No {name} was found. You can still start; the results will show that it was missing.{" "}
+      <button type="button" onClick={retry} className="font-semibold underline">
+        Look again
+      </button>
+    </span>
   );
 }
 
