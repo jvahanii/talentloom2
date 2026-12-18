@@ -3,7 +3,7 @@
    list of paths, as <svg> normally and onto a <canvas> in anti-cheat mode, so
    no figure's geometry sits in the page then. The board stays white with
    black lines in dark mode too: the figures' colours are part of the puzzle. */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { Check, X } from "lucide-react";
 import type { Bead, BeadColor, BeadShape, KiemuraPuzzle } from "@/lib/kiemurajono";
 
@@ -114,20 +114,28 @@ const LINE = 100;
 const PAD = 62;
 const TURN = LINE / 2;
 
-function boardSize(p: KiemuraPuzzle) {
-  const rows = Math.ceil((p.shown.length + p.missing.length) / p.perRow);
-  return { rows, width: PAD * 2 + p.perRow * 100, height: 62 * 2 + (rows - 1) * LINE };
+/* `cols` is how many figures a line of the board holds. The rule lives in the
+   order of the figures, not in the lines, so a phone winds the same row in
+   shorter lines to draw the figures larger. */
+function boardSize(p: KiemuraPuzzle, cols: number) {
+  const rows = Math.ceil((p.shown.length + p.missing.length) / cols);
+  return { rows, width: PAD * 2 + cols * 100, height: 62 * 2 + (rows - 1) * LINE };
 }
 
-function place(p: KiemuraPuzzle, i: number): [number, number] {
-  const row = Math.floor(i / p.perRow);
-  const c = i % p.perRow;
-  const col = row % 2 === 0 ? c : p.perRow - 1 - c;
+function place(cols: number, i: number): [number, number] {
+  const row = Math.floor(i / cols);
+  const c = i % cols;
+  const col = row % 2 === 0 ? c : cols - 1 - c;
   return [PAD + 50 + col * 100, 62 + row * LINE];
 }
 
-function boardOps(p: KiemuraPuzzle, filled: (Bead | null)[], active: number | null): Op[] {
-  const { rows, width } = boardSize(p);
+function boardOps(
+  p: KiemuraPuzzle,
+  cols: number,
+  filled: (Bead | null)[],
+  active: number | null,
+): Op[] {
+  const { rows, width } = boardSize(p, cols);
   const left = PAD;
   const right = width - PAD;
   // The line: in at the top left, winding down, out with an arrow at the end.
@@ -156,9 +164,9 @@ function boardOps(p: KiemuraPuzzle, filled: (Bead | null)[], active: number | nu
       width: 1.5,
     },
   ];
-  p.shown.forEach((b, i) => ops.push(...beadOps(b, ...place(p, i))));
+  p.shown.forEach((b, i) => ops.push(...beadOps(b, ...place(cols, i))));
   p.missing.forEach((_, k) => {
-    const [x, y] = place(p, p.shown.length + k);
+    const [x, y] = place(cols, p.shown.length + k);
     const bead = filled[k];
     const on = active === k;
     ops.push({
@@ -278,6 +286,23 @@ function Drawing(props: { ops: Op[]; width: number; height: number; protectedCan
 
 /* ---------- What the pages use ---------- */
 
+/** Figures on a line of the board on a phone. */
+const PHONE_COLS = 4;
+const PHONE = "(max-width: 639px)";
+
+/** Whether the screen is phone-narrow; false on the server, then the browser's answer. */
+function usePhone() {
+  return useSyncExternalStore(
+    (change) => {
+      const query = window.matchMedia(PHONE);
+      query.addEventListener("change", change);
+      return () => query.removeEventListener("change", change);
+    },
+    () => window.matchMedia(PHONE).matches,
+    () => false,
+  );
+}
+
 /** The winding row. The gaps show the figures chosen for them, or a question mark. */
 export function KiemuraBoard({
   puzzle,
@@ -295,15 +320,16 @@ export function KiemuraBoard({
   protectedCanvas?: boolean;
   className?: string;
 }) {
-  const { width, height } = boardSize(puzzle);
+  const cols = usePhone() ? Math.min(PHONE_COLS, puzzle.perRow) : puzzle.perRow;
+  const { width, height } = boardSize(puzzle, cols);
   return (
     <div
       role="img"
       aria-label={label}
-      className={`rounded-[14px] border border-foreground/25 bg-white p-2 sm:p-3 ${className}`}
+      className={`rounded-[14px] border border-foreground/25 bg-white p-1.5 sm:p-3 ${className}`}
     >
       <Drawing
-        ops={boardOps(puzzle, filled, active)}
+        ops={boardOps(puzzle, cols, filled, active)}
         width={width}
         height={height}
         protectedCanvas={protectedCanvas}
