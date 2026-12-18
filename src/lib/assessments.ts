@@ -507,7 +507,8 @@ export function personOverall(
     const status = testStatus(r, now);
     if (status === "done" && r) {
       done += 1;
-      if (r.score !== null) percents.push(r.total ? (100 * r.score) / r.total : 0);
+      // Rounded as each test shows it, so the mean matches the summary report's.
+      if (r.score !== null) percents.push(r.total ? Math.round((100 * r.score) / r.total) : 0);
       const v = r.integrity?.verdict;
       if (v && (worst === null || VERDICT_RANK[v] > VERDICT_RANK[worst])) worst = v;
     } else if (status === "interrupted") {
@@ -549,4 +550,34 @@ export function ranks(percents: Map<string, number | null>): Map<string, number>
   const out = new Map<string, number>();
   for (const [id, p] of scored) out.set(id, 1 + scored.filter(([, q]) => q > p).length);
   return out;
+}
+
+/** A person's overall place among the people of a package, as the report tells it. */
+export interface PackagePlace {
+  /** 1 for the best; equal percentages share a place. */
+  place: number;
+  /** People with an overall percentage so far. */
+  of: number;
+  invited: number;
+  /** People who have taken all their tests. */
+  finished: number;
+}
+
+/** Where `id` stands by overall percentage, or null if they have none. */
+export function placeAmong(
+  overalls: Map<string, number | null>,
+  id: string,
+  counts: { invited: number; finished: number },
+): PackagePlace | null {
+  const place = ranks(overalls).get(id);
+  if (place === undefined) return null;
+  const of = [...overalls.values()].filter((p) => p !== null).length;
+  return { place, of, ...counts };
+}
+
+/** The place as a sentence, e.g. "Overall place: 2 of 5 with results so far (7 invited, 3 finished)". */
+export function placeLabel(p: PackagePlace): string {
+  const where =
+    p.of === 1 ? "the only one with results so far" : `${p.place} of ${p.of} with results so far`;
+  return `Overall place: ${where} (${p.invited} invited, ${p.finished} finished)`;
 }

@@ -13,10 +13,15 @@ import {
   allSettled,
   averageLabel,
   buildSummary,
+  personOverall,
+  placeAmong,
+  placeLabel,
   effectiveDeadline,
   staleBefore,
   testStatus,
+  type PackagePlace,
   type PackageTest,
+  type PersonResult,
   type Summary,
   type SummarySource,
   type TestKey,
@@ -402,10 +407,56 @@ async function loadResults(sb: Loose, inviteId: string): Promise<SummarySource[]
   return (data ?? []) as SummarySource[];
 }
 
+/**
+ * Where a person stands by Overall (personOverall) among everyone invited to
+ * the package, as the people list ranks them: for the evaluator's report.
+ */
+async function placeInPackage(
+  sb: Loose,
+  packageId: string,
+  tests: PackageTest[],
+  inviteId: string,
+): Promise<PackagePlace | null> {
+  const { data: invites, error } = await sb
+    .from("assessment_invites")
+    .select("id, completed_at")
+    .eq("package_id", packageId);
+  fail(error);
+  const rows = (invites ?? []) as { id: string; completed_at: string | null }[];
+  if (!rows.length) return null;
+  const { data: results, error: resError } = await sb
+    .from("assessment_results")
+    .select(
+      "invite_id, item_index, started_at, finished_at, interrupted_at, last_seen_at, score, total, answered, used_ms, out_of_time, details, integrity",
+    )
+    .in(
+      "invite_id",
+      rows.map((r) => r.id),
+    );
+  fail(resError);
+  const byInvite = new Map<string, PersonResult[]>();
+  for (const r of (results ?? []) as (PersonResult & { invite_id: string })[]) {
+    byInvite.set(r.invite_id, [...(byInvite.get(r.invite_id) ?? []), r]);
+  }
+  const now = Date.now();
+  const overalls = new Map(
+    rows.map((r) => [r.id, personOverall(tests, byInvite.get(r.id) ?? [], now).percent]),
+  );
+  return placeAmong(overalls, inviteId, {
+    invited: rows.length,
+    // This person counts as finished: the report goes out as they finish.
+    finished: rows.filter((r) => r.completed_at || r.id === inviteId).length,
+  });
+}
+
 const VERDICT_COLOUR = { high: "#047857", medium: "#b45309", low: "#be123c" } as const;
 
 /** The summary as an email's text and HTML table. */
-function summaryBody(summary: Summary, esc: (v: string) => string): { text: string; html: string } {
+function summaryBody(
+  summary: Summary,
+  esc: (v: string) => string,
+  place: PackagePlace | null = null,
+): { text: string; html: string } {
   const text = summary.lines
     .map((l) => {
       const head = `• ${l.name}: ${l.result}${l.percent !== null ? ` (${l.percent} %)` : ""}`;
@@ -420,6 +471,7 @@ function summaryBody(summary: Summary, esc: (v: string) => string): { text: stri
     })
     .join("\n\n");
   const average = averageLabel(summary) ?? "";
+  const standing = place ? placeLabel(place) : "";
   const cell = "padding:8px 10px;border-bottom:1px solid #eee4ea;vertical-align:top";
   const rows = summary.lines
     .map((l) => {
@@ -444,8 +496,8 @@ function summaryBody(summary: Summary, esc: (v: string) => string): { text: stri
     .join("");
   const html = `<table style="border-collapse:collapse;width:100%;font-size:14px"><thead><tr style="text-align:left;color:#9a90a0;font-size:12px"><th style="padding:6px 10px">Test</th><th style="padding:6px 10px">Result</th><th style="padding:6px 10px">Time</th></tr></thead><tbody>${rows}</tbody></table>${
     average ? `<p style="margin-top:12px"><b>${esc(average)}</b></p>` : ""
-  }`;
-  return { text: average ? `${text}\n\n${average}` : text, html };
+  }${standing ? `<p style="margin-top:4px"><b>${esc(standing)}</b></p>` : ""}`;
+  return { text: [text, average, standing].filter(Boolean).join("\n\n"), html };
 }
 
 const EMAIL_SHELL = (inner: string) =>
@@ -489,7 +541,14 @@ async function sendSummaryReports(sb: Loose, ctx: InviteContext) {
 
   const evaluator = await findEvaluator(sb, invite, pkg);
   if (evaluator) {
-    const body = summaryBody(buildSummary(tests, results, true), esc);
+    // The place is for the evaluator only: it tells of the other people tested.
+    let place: PackagePlace | null = null;
+    try {
+      place = await placeInPackage(sb, pkg.id as string, tests, invite.id as string);
+    } catch (e) {
+      console.error("Test package place:", (e as Error).message);
+    }
+    const body = summaryBody(buildSummary(tests, results, true), esc, place);
     const link = `${siteOrigin()}/test-packages/${pkg.id}`;
     const lead = `${person} has taken all the tests of ${String(pkg.name)}.`;
     const hello = evaluator.name ? `Hi ${evaluator.name},` : "Hi,";
