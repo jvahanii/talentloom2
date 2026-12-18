@@ -8,6 +8,7 @@ import {
   PHONE_SCAN_MS,
   endPhoneWatch,
   newPhoneWatch,
+  nextScanInterval,
   stepPhoneWatch,
   type PhoneWatchEvent,
 } from "@/lib/phoneWatch";
@@ -65,7 +66,8 @@ function makeThumbnailDataUrl(source: HTMLCanvasElement): string | undefined {
 /**
  * Manages webcam access and 100% local, in-browser MediaPipe Vision analysis: a full
  * check about every 30 s (±5 s), and between them a quick scan every 2 s that watches
- * for phone use (a phone in view, or the head bent down for a while).
+ * for phone use (a phone in view, or the head bent down for a while). The quick scan
+ * slows down, to every 6 s at most, when the computer is slow or busy.
  * Zero frames ever leave the browser — only short text observations are kept for the report.
  */
 export function useCameraProctor({
@@ -115,6 +117,9 @@ export function useCameraProctor({
   // each episode in progress, and when each kind of finding was last flagged.
   const scanTimerRef = useRef<number | undefined>(undefined);
   const scanCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  // The interval in use, and how long a scan takes (averaged; null before the first).
+  const scanIntervalRef = useRef(PHONE_SCAN_MS);
+  const scanCostRef = useRef<number | null>(null);
   const watchRef = useRef(newPhoneWatch());
   const episodeCheckRef = useRef<{ phone: string | null; down: string | null }>({
     phone: null,
@@ -139,7 +144,7 @@ export function useCameraProctor({
   const stopTracks = useCallback(() => {
     window.clearTimeout(timerRef.current);
     timerRef.current = undefined;
-    window.clearInterval(scanTimerRef.current);
+    window.clearTimeout(scanTimerRef.current);
     scanTimerRef.current = undefined;
     const s = streamRef.current;
     if (s) {
@@ -327,13 +332,16 @@ export function useCameraProctor({
     [currentQuestionRef, flagOnce],
   );
 
-  /** The quick scan of the phone watch, every PHONE_SCAN_MS while the camera runs. */
-  const scanForPhoneUse = useCallback(async () => {
-    if (stoppedRef.current || inFlightRef.current) return;
-    if (typeof document !== "undefined" && document.hidden) return;
+  /**
+   * The quick scan of the phone watch. Returns how long the detection took (ms),
+   * or null when no scan was made (hidden tab, a full check running, an error).
+   */
+  const scanForPhoneUse = useCallback(async (): Promise<number | null> => {
+    if (stoppedRef.current || inFlightRef.current) return null;
+    if (typeof document !== "undefined" && document.hidden) return null;
     const video = videoRef.current;
     if (!video || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
-      return;
+      return null;
     }
     inFlightRef.current = true;
     try {
@@ -345,17 +353,25 @@ export function useCameraProctor({
       if (canvas.width !== width) canvas.width = width;
       if (canvas.height !== height) canvas.height = height;
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
-      if (!ctx) return;
+      if (!ctx) return null;
+      const began = performance.now();
       ctx.drawImage(video, 0, 0, width, height);
       const scan = await scanCanvasForPhoneUse(canvas);
-      if (stoppedRef.current) return;
+      const took = performance.now() - began;
+      if (stoppedRef.current) return null;
       const atMs = Math.max(0, Date.now() - startedAtRef.current);
-      const step = stepPhoneWatch(watchRef.current, { atMs, ...scan });
+      const step = stepPhoneWatch(watchRef.current, {
+        atMs,
+        ...scan,
+        intervalMs: scanIntervalRef.current,
+      });
       watchRef.current = step.state;
       for (const e of step.events) recordWatchEvent(e, canvas);
+      return took;
     } catch (err) {
       // A missed scan only leaves a gap; the full checks report failures.
       console.warn("Phone scan failed", err);
+      return null;
     } finally {
       inFlightRef.current = false;
     }
@@ -373,6 +389,35 @@ export function useCameraProctor({
     let cancelled = false;
     watchRef.current = newPhoneWatch();
     episodeCheckRef.current = { phone: null, down: null };
+    scanIntervalRef.current = PHONE_SCAN_MS;
+    scanCostRef.current = null;
+
+    // The phone watch's scans, one after another. Each measures how long it took
+    // and how late its timer fired, and sets the interval before the next one.
+    let warmedUp = false;
+    const scanLoop = () => {
+      if (cancelled || stoppedRef.current) return;
+      const interval = scanIntervalRef.current;
+      const dueAt = performance.now() + interval;
+      scanTimerRef.current = window.setTimeout(() => {
+        const lateMs = performance.now() - dueAt;
+        void scanForPhoneUse().then((took) => {
+          if (took !== null && !warmedUp) {
+            // The first scan warms the detector up and is slow: it doesn't count.
+            warmedUp = true;
+          } else if (took !== null) {
+            const avg = scanCostRef.current;
+            scanCostRef.current = avg === null ? took : avg * 0.7 + took * 0.3;
+            scanIntervalRef.current = nextScanInterval({
+              current: interval,
+              avgScanMs: scanCostRef.current,
+              lateMs,
+            });
+          }
+          scanLoop();
+        });
+      }, interval);
+    };
 
     const scheduleNext = (isFirst: boolean) => {
       if (cancelled || stoppedRef.current) return;
@@ -455,10 +500,8 @@ export function useCameraProctor({
             if (!cancelled && !stoppedRef.current) {
               setModelsLoading(false);
               scheduleNext(true);
-              window.clearInterval(scanTimerRef.current);
-              scanTimerRef.current = window.setInterval(() => {
-                void scanForPhoneUse();
-              }, PHONE_SCAN_MS);
+              window.clearTimeout(scanTimerRef.current);
+              scanLoop();
             }
           });
       } catch (err) {

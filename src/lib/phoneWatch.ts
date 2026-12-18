@@ -2,10 +2,18 @@
  * camera frame into episodes ("a phone was in view for about 12 s", "looked down
  * for about 10 s"). One sighting is not enough: a phone must be seen in two of
  * three scans in a row, which keeps a stray false detection out of the report.
+ * The scans slow down when the computer is busy (nextScanInterval), so the rules
+ * count time, not scans, wherever a length matters.
  * Pure functions, so the rules can be tested without a camera. */
 
-/** How often the camera frame is scanned for a phone while the webcam check is on. */
+/** How often the camera frame is scanned for a phone while the webcam check is on… */
 export const PHONE_SCAN_MS = 2_000;
+/** …and the longest interval it slows down to when the computer is busy. */
+export const PHONE_SCAN_MAX_MS = 6_000;
+/** The scans may take at most this share of the time (5 %: a 100 ms scan, every 2 s). */
+const SCAN_BUDGET = 0.05;
+/** A scan timer firing this late means the browser was busy with something else. */
+const LATE_MS = 400;
 
 /** A phone counts from this detector score (the same as the periodic check). */
 export const PHONE_MIN_SCORE = 0.45;
@@ -14,8 +22,9 @@ const PHONE_HITS_TO_START = 2;
 const PHONE_WINDOW = 3;
 /** …and ends after this many scans in a row without it. */
 const PHONE_MISSES_TO_END = 3;
-/** Looking down counts once the head stays pitched down for this many scans in a row (~8 s). */
-const DOWN_SCANS_TO_START = 4;
+/** Looking down counts once the head stays pitched down this long, over at least two scans. */
+const DOWN_MIN_MS = 8_000;
+const DOWN_MIN_SCANS = 2;
 /** …and ends after this many scans in a row with the head up again. */
 const DOWN_MISSES_TO_END = 2;
 
@@ -27,6 +36,8 @@ export interface PhoneScan {
   faceCount: number;
   /** One face, pitched sharply down (as at a phone in the lap). */
   headDown: boolean;
+  /** The scan interval in use: each scan stands for this much time. */
+  intervalMs: number;
 }
 
 export type PhoneWatchEvent =
@@ -41,6 +52,8 @@ export interface PhoneWatchState {
   /** Start of the phone episode in progress, or null. */
   phoneSince: number | null;
   phoneLastSeen: number;
+  /** The scan interval when the phone was last seen, for the episode's length. */
+  phoneLastInterval: number;
   phoneMisses: number;
   /** Consecutive head-down scans before an episode starts, and when the run began. */
   downRun: number;
@@ -48,6 +61,7 @@ export interface PhoneWatchState {
   /** Start of the looking-down episode in progress, or null. */
   downSince: number | null;
   downLastSeen: number;
+  downLastInterval: number;
   downMisses: number;
 }
 
@@ -56,18 +70,20 @@ export function newPhoneWatch(): PhoneWatchState {
     recent: [],
     phoneSince: null,
     phoneLastSeen: 0,
+    phoneLastInterval: PHONE_SCAN_MS,
     phoneMisses: 0,
     downRun: 0,
     downRunStart: 0,
     downSince: null,
     downLastSeen: 0,
+    downLastInterval: PHONE_SCAN_MS,
     downMisses: 0,
   };
 }
 
 /** A scan stands for the time up to the next one, so an episode lasts at least one interval. */
-function episodeLength(startMs: number, lastSeenMs: number): number {
-  return lastSeenMs - startMs + PHONE_SCAN_MS;
+function episodeLength(startMs: number, lastSeenMs: number, intervalMs: number): number {
+  return lastSeenMs - startMs + intervalMs;
 }
 
 /** Adds one scan; returns the new state and any episode that started or ended. */
@@ -87,6 +103,7 @@ export function stepPhoneWatch(
     if (hits.length >= PHONE_HITS_TO_START) {
       s.phoneSince = hits[0].atMs;
       s.phoneLastSeen = scan.atMs;
+      s.phoneLastInterval = scan.intervalMs;
       s.phoneMisses = 0;
       events.push({
         kind: "phone-start",
@@ -96,6 +113,7 @@ export function stepPhoneWatch(
     }
   } else if (score !== null) {
     s.phoneLastSeen = scan.atMs;
+    s.phoneLastInterval = scan.intervalMs;
     s.phoneMisses = 0;
   } else {
     s.phoneMisses = prev.phoneMisses + 1;
@@ -103,7 +121,7 @@ export function stepPhoneWatch(
       events.push({
         kind: "phone-end",
         startMs: s.phoneSince,
-        durationMs: episodeLength(s.phoneSince, s.phoneLastSeen),
+        durationMs: episodeLength(s.phoneSince, s.phoneLastSeen, s.phoneLastInterval),
       });
       s.phoneSince = null;
       s.phoneMisses = 0;
@@ -118,22 +136,21 @@ export function stepPhoneWatch(
     if (down) {
       s.downRunStart = prev.downRun === 0 ? scan.atMs : prev.downRunStart;
       s.downRun = prev.downRun + 1;
-      if (s.downRun >= DOWN_SCANS_TO_START) {
+      const soFar = episodeLength(s.downRunStart, scan.atMs, scan.intervalMs);
+      if (s.downRun >= DOWN_MIN_SCANS && soFar >= DOWN_MIN_MS) {
         s.downSince = s.downRunStart;
         s.downLastSeen = scan.atMs;
+        s.downLastInterval = scan.intervalMs;
         s.downMisses = 0;
         s.downRun = 0;
-        events.push({
-          kind: "down-start",
-          atMs: s.downSince,
-          durationMs: episodeLength(s.downSince, scan.atMs),
-        });
+        events.push({ kind: "down-start", atMs: s.downSince, durationMs: soFar });
       }
     } else {
       s.downRun = 0;
     }
   } else if (down || scan.faceCount === 0) {
     s.downLastSeen = scan.atMs;
+    s.downLastInterval = scan.intervalMs;
     s.downMisses = 0;
   } else {
     s.downMisses = prev.downMisses + 1;
@@ -141,7 +158,7 @@ export function stepPhoneWatch(
       events.push({
         kind: "down-end",
         startMs: s.downSince,
-        durationMs: episodeLength(s.downSince, s.downLastSeen),
+        durationMs: episodeLength(s.downSince, s.downLastSeen, s.downLastInterval),
       });
       s.downSince = null;
       s.downMisses = 0;
@@ -158,15 +175,40 @@ export function endPhoneWatch(state: PhoneWatchState): PhoneWatchEvent[] {
     events.push({
       kind: "phone-end",
       startMs: state.phoneSince,
-      durationMs: episodeLength(state.phoneSince, state.phoneLastSeen),
+      durationMs: episodeLength(state.phoneSince, state.phoneLastSeen, state.phoneLastInterval),
     });
   }
   if (state.downSince !== null) {
     events.push({
       kind: "down-end",
       startMs: state.downSince,
-      durationMs: episodeLength(state.downSince, state.downLastSeen),
+      durationMs: episodeLength(state.downSince, state.downLastSeen, state.downLastInterval),
     });
   }
   return events;
+}
+
+/**
+ * The interval before the next scan, so the watch never makes the test sluggish:
+ * the scans take at most SCAN_BUDGET of the time (a slow computer scans less
+ * often), and a timer that fired late (the browser was busy) slows them down
+ * further. When the load eases, the interval comes back towards PHONE_SCAN_MS
+ * a step at a time.
+ *
+ * @param current the interval just used
+ * @param avgScanMs how long a scan takes, averaged over the last ones
+ * @param lateMs how late the timer of the scan just made fired
+ */
+export function nextScanInterval({
+  current,
+  avgScanMs,
+  lateMs,
+}: {
+  current: number;
+  avgScanMs: number;
+  lateMs: number;
+}): number {
+  const byCost = avgScanMs / SCAN_BUDGET;
+  const next = lateMs > LATE_MS ? current * 1.5 : Math.max(byCost, current * 0.85);
+  return Math.round(Math.min(PHONE_SCAN_MAX_MS, Math.max(PHONE_SCAN_MS, byCost, next)));
 }

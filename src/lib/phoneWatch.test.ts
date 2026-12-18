@@ -1,16 +1,21 @@
 import { describe, test } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert";
 import {
+  PHONE_SCAN_MAX_MS,
   PHONE_SCAN_MS,
   endPhoneWatch,
+  nextScanInterval,
   newPhoneWatch,
   stepPhoneWatch,
   type PhoneScan,
   type PhoneWatchEvent,
 } from "./phoneWatch";
 
-/** Runs scans 2 s apart; each entry is the phone score (or null) and whether the head is down. */
-function run(frames: { phone?: number | null; down?: boolean; faces?: number }[]): {
+/** Runs scans intervalMs apart (2 s by default); each entry is the phone score (or null) and whether the head is down. */
+function run(
+  frames: { phone?: number | null; down?: boolean; faces?: number }[],
+  intervalMs = PHONE_SCAN_MS,
+): {
   events: PhoneWatchEvent[];
   open: PhoneWatchEvent[];
 } {
@@ -18,10 +23,11 @@ function run(frames: { phone?: number | null; down?: boolean; faces?: number }[]
   const events: PhoneWatchEvent[] = [];
   frames.forEach((f, i) => {
     const scan: PhoneScan = {
-      atMs: i * PHONE_SCAN_MS,
+      atMs: i * intervalMs,
       phoneScore: f.phone ?? null,
       faceCount: f.faces ?? 1,
       headDown: f.down ?? false,
+      intervalMs,
     };
     const step = stepPhoneWatch(state, scan);
     state = step.state;
@@ -124,5 +130,50 @@ describe("phone watch", () => {
       { down: true, faces: 2 },
     ]);
     deepStrictEqual(events, []);
+  });
+
+  test("with slower scans, looking down still needs about 8 s", () => {
+    // 6 s apart: one scan isn't enough, two (12 s) are.
+    deepStrictEqual(run([{ down: true }, {}, {}], 6_000).events, []);
+    deepStrictEqual(run([{ down: true }, { down: true }], 6_000).events, [
+      { kind: "down-start", atMs: 0, durationMs: 12_000 },
+    ]);
+  });
+
+  test("an episode's length counts the interval the scans were made at", () => {
+    const { open } = run([{ phone: 0.9 }, { phone: 0.9 }], 6_000);
+    deepStrictEqual(open, [{ kind: "phone-end", startMs: 0, durationMs: 12_000 }]);
+  });
+});
+
+describe("scan interval", () => {
+  test("a fast computer scans every 2 s", () => {
+    strictEqual(nextScanInterval({ current: PHONE_SCAN_MS, avgScanMs: 40, lateMs: 5 }), 2_000);
+  });
+
+  test("slow scans are spread out to take at most 5 % of the time", () => {
+    strictEqual(nextScanInterval({ current: PHONE_SCAN_MS, avgScanMs: 200, lateMs: 5 }), 4_000);
+  });
+
+  test("never less often than every 6 s", () => {
+    strictEqual(nextScanInterval({ current: 4_000, avgScanMs: 900, lateMs: 5 }), PHONE_SCAN_MAX_MS);
+    strictEqual(
+      nextScanInterval({ current: 5_000, avgScanMs: 40, lateMs: 3_000 }),
+      PHONE_SCAN_MAX_MS,
+    );
+  });
+
+  test("a late timer (a busy browser) slows the scans down", () => {
+    strictEqual(nextScanInterval({ current: 2_000, avgScanMs: 40, lateMs: 800 }), 3_000);
+  });
+
+  test("when the load eases, the interval comes back a step at a time", () => {
+    let interval = PHONE_SCAN_MAX_MS;
+    const seen: number[] = [];
+    while (interval > PHONE_SCAN_MS) {
+      interval = nextScanInterval({ current: interval, avgScanMs: 40, lateMs: 5 });
+      seen.push(interval);
+    }
+    deepStrictEqual(seen, [5_100, 4_335, 3_685, 3_132, 2_662, 2_263, 2_000]);
   });
 });
