@@ -2122,9 +2122,11 @@ function Docs() {
                     icon: Brain,
                     text: (
                       <>
-                        <strong>Kiemurajono</strong> (20 winding rows of figures whose shape,
-                        colour, size and dot each repeat in their own cycle; pick the one or two
-                        figures that come next from eight choices, with every answer explained).
+                        <strong>Kiemurajono</strong> (5 to 100 winding rows of figures, your choice,
+                        whose shape, colour, size and dot each follow their own rule: they repeat,
+                        come in runs, go there and back, grow a run at a time or go with another
+                        feature; pick the one or two figures that come next from eight choices, with
+                        every answer explained).
                       </>
                     ),
                   },

@@ -3,22 +3,47 @@ import { deepStrictEqual, ok, strictEqual } from "node:assert";
 import {
   beadAt,
   beadKey,
+  figuresNeeded,
   hasShorterPeriod,
-  KIEMURA_LENGTH,
   KIEMURA_LEVELS,
+  levelPlan,
   makeKiemura,
   makeKiemuraTest,
   OPTION_COUNT,
+  period,
   sameBead,
-  type Cycles,
+  type Feature,
+  type KiemuraPuzzle,
+  type RuleKind,
 } from "./kiemurajono";
 import { makeRng } from "./reasoningTest";
 
-const cycleLengths = (c: Cycles) => [c.shape, c.color, c.size, c.dot].map((v) => v.length);
+const FEATURES: Feature[] = ["shape", "color", "size", "dot"];
 
-test("the same seed gives the same test", () => {
-  deepStrictEqual(makeKiemuraTest(7), makeKiemuraTest(7));
-  strictEqual(makeKiemuraTest(7).length, KIEMURA_LENGTH);
+function many(level: (typeof KIEMURA_LEVELS)[number], n: number, seed: number): KiemuraPuzzle[] {
+  const rng = makeRng(seed);
+  return Array.from({ length: n }, () => makeKiemura(rng, level));
+}
+
+test("the same seed gives the same test, as long as asked for", () => {
+  deepStrictEqual(makeKiemuraTest(7, 20), makeKiemuraTest(7, 20));
+  for (const n of [5, 10, 13, 40, 100]) {
+    strictEqual(makeKiemuraTest(n, n).length, n);
+    strictEqual(levelPlan(n).length, n);
+  }
+});
+
+test("a test goes from easy to hardest and has no two puzzles alike", () => {
+  const plan = levelPlan(40);
+  deepStrictEqual(
+    plan,
+    [...plan].sort((a, b) => a - b),
+  );
+  strictEqual(plan.filter((l) => l === 1).length, 8);
+  strictEqual(plan.filter((l) => l === 4).length, 8);
+  const t = makeKiemuraTest(3, 100);
+  const keys = t.map((p) => [...p.shown, ...p.missing].map(beadKey).join("|"));
+  strictEqual(new Set(keys).size, keys.length);
 });
 
 test("hasShorterPeriod finds a repeated shorter cycle", () => {
@@ -28,32 +53,61 @@ test("hasShorterPeriod finds a repeated shorter cycle", () => {
   ok(!hasShorterPeriod(["a", "b", "b"]));
 });
 
-test("every puzzle follows its cycles and can be solved from what it shows", () => {
-  const rng = makeRng(20261218);
-  for (let n = 0; n < 400; n++) {
-    for (const level of KIEMURA_LEVELS) {
-      const p = makeKiemura(rng, level);
-      const { cycles } = p;
-      // The row and the missing figures are the cycles' figures in order.
-      p.shown.forEach((b, i) => ok(sameBead(b, beadAt(cycles, i))));
-      p.missing.forEach((b, i) => ok(sameBead(b, beadAt(cycles, p.shown.length + i))));
-      // Every changing cycle is genuinely that long and seen at least twice over.
-      for (const values of [cycles.shape, cycles.color, cycles.size, cycles.dot]) {
-        ok(!hasShorterPeriod(values as unknown[]), `level ${level}: cycle has a shorter period`);
-        ok(p.shown.length >= 2 * values.length, `level ${level}: cycle not shown twice`);
+test("every puzzle follows its rules and shows enough to solve it", () => {
+  for (const level of KIEMURA_LEVELS) {
+    for (const p of many(level, 400, 20261218 + level)) {
+      const { rules } = p;
+      p.shown.forEach((b, i) => ok(sameBead(b, beadAt(rules, i))));
+      p.missing.forEach((b, i) => ok(sameBead(b, beadAt(rules, p.shown.length + i))));
+      for (const f of FEATURES) {
+        const r = rules[f];
+        ok(p.shown.length >= figuresNeeded(r), `level ${level}: ${r.kind} not shown in full`);
+        if (r.kind === "cycle") ok(!hasShorterPeriod(r.values), "cycle has a shorter period");
+        if (r.kind === "runs" || r.kind === "bounce")
+          strictEqual(new Set(r.values).size, r.values.length, `${r.kind} repeats a value`);
+        if (r.kind === "bounce") ok(r.values.length >= 3);
+        if (r.kind === "growing") ok(r.base !== r.mark);
+        if (r.kind === "follows") {
+          ok(rules[r.leader].kind !== "same" && rules[r.leader].kind !== "follows");
+          ok(new Set(r.pairs.map(([, v]) => v)).size >= 2, "follows only one value");
+          const leaderValues = new Set([...p.shown, ...p.missing].map((b) => b[r.leader]));
+          for (const v of leaderValues) ok(r.pairs.some(([l]) => l === v));
+        }
       }
-      const changing = cycleLengths(cycles).filter((l) => l > 1);
+      const changing = FEATURES.filter((f) => rules[f].kind !== "same");
       ok(changing.length >= 1);
-      if (level >= 3) ok(new Set(changing).size >= 2, `level ${level}: cycles all the same length`);
-      // Eight different choices with each missing figure among them.
+      if (level >= 3) {
+        const own = changing.map((f) => rules[f]).filter((r) => r.kind !== "follows");
+        if (own.length >= 2) {
+          const kinds = new Set(own.map((r) => `${r.kind}:${period(r)?.length ?? 0}`));
+          ok(kinds.size >= 2, `level ${level}: every changing rule alike`);
+        }
+      }
       strictEqual(p.options.length, OPTION_COUNT);
       strictEqual(new Set(p.options.map(beadKey)).size, OPTION_COUNT);
       strictEqual(p.answer.length, p.missing.length);
       p.answer.forEach((a, i) => ok(a >= 0 && sameBead(p.options[a], p.missing[i])));
-      // The missing figures fit after the last shown one on the same line.
       const lastLine = p.shown.length % p.perRow || p.perRow;
       ok(lastLine + p.missing.length <= p.perRow, `level ${level}: gap wraps to a new line`);
-      ok(p.rules.length > 0);
+      ok(p.explanation.length > 0);
     }
   }
+});
+
+test("the rules vary: every kind turns up, on every feature that can have it", () => {
+  const seen = new Set<string>();
+  for (const level of KIEMURA_LEVELS) {
+    for (const p of many(level, 300, 99 + level)) {
+      for (const f of FEATURES) seen.add(`${level}:${p.rules[f].kind}`);
+      for (const f of FEATURES) seen.add(`${f}:${p.rules[f].kind}`);
+    }
+  }
+  const kinds: RuleKind[] = ["cycle", "runs", "bounce", "growing", "follows"];
+  for (const k of kinds) ok(seen.has(`3:${k}`) && seen.has(`4:${k}`), `no ${k} on hard levels`);
+  for (const k of ["cycle", "runs", "bounce"]) ok(seen.has(`1:${k}`), `no ${k} on the easy level`);
+  for (const f of FEATURES) {
+    for (const k of ["cycle", "runs", "growing", "follows"])
+      ok(seen.has(`${f}:${k}`), `${f}: no ${k}`);
+  }
+  for (const f of ["shape", "color", "size"]) ok(seen.has(`${f}:bounce`), `${f}: no bounce`);
 });

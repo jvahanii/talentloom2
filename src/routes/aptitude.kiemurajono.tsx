@@ -45,12 +45,15 @@ import {
 } from "@/components/ui/alert-dialog";
 import {
   describeBead,
-  KIEMURA_LENGTH,
+  KIEMURA_DEFAULT_LENGTH,
   KIEMURA_LEVEL_NAMES,
   KIEMURA_LEVELS,
-  KIEMURA_MINUTES,
+  KIEMURA_MAX,
+  KIEMURA_MIN,
+  KIEMURA_SUGGESTED,
   makeKiemura,
   makeKiemuraTest,
+  minutesFor,
   OPTION_COUNT,
   type KiemuraPuzzle,
 } from "@/lib/kiemurajono";
@@ -93,16 +96,34 @@ const boardLabel = (p: KiemuraPuzzle, n: number) =>
   }`;
 
 function KiemuraTest() {
-  const [timer, setTimer] = useState<TimerChoice>({ on: false, minutes: String(KIEMURA_MINUTES) });
+  const [countText, setCountText] = useState(String(KIEMURA_DEFAULT_LENGTH));
+  const count = parseCount(countText);
+  const [timer, setTimer] = useState<TimerChoice>({
+    on: false,
+    minutes: String(minutesFor(KIEMURA_DEFAULT_LENGTH)),
+  });
+  // The suggested time follows the length, unless the visitor typed a time of their own.
+  const changeCount = (text: string) => {
+    const before = parseCount(countText);
+    const after = parseCount(text);
+    if (after !== null && (before === null || timer.minutes === String(minutesFor(before))))
+      setTimer({ ...timer, minutes: String(minutesFor(after)) });
+    setCountText(text);
+  };
   const [integrity, setIntegrity] = useState<IntegritySettings>(DEFAULT_INTEGRITY_SETTINGS);
   const [run, setRun] = useState<Run | null>(null);
 
   const start = () => {
     const minutes = timer.on ? parseMinutes(timer.minutes) : null;
-    if (timer.on && minutes === null) return;
+    if ((timer.on && minutes === null) || count === null) return;
     if (integrity.enabled && integrity.requireFullscreen) void requestTestFullscreen();
     const seed = Math.floor(Math.random() * 2 ** 31);
-    setRun({ key: seed, puzzles: makeKiemuraTest(seed), minutes, integrity: { ...integrity } });
+    setRun({
+      key: seed,
+      puzzles: makeKiemuraTest(seed, count),
+      minutes,
+      integrity: { ...integrity },
+    });
     window.scrollTo({ top: 0 });
   };
 
@@ -120,6 +141,9 @@ function KiemuraTest() {
         />
       ) : (
         <Intro
+          countText={countText}
+          setCountText={changeCount}
+          count={count}
           timer={timer}
           setTimer={setTimer}
           integrity={integrity}
@@ -133,6 +157,71 @@ function KiemuraTest() {
 
 /* ---------- Before the test ---------- */
 
+/** The number of puzzles typed, if it is a whole number in range. */
+function parseCount(text: string): number | null {
+  if (!/^\d+$/.test(text.trim())) return null;
+  const n = Number(text.trim());
+  return n >= KIEMURA_MIN && n <= KIEMURA_MAX ? n : null;
+}
+
+function LengthSetting({
+  countText,
+  setCountText,
+  count,
+}: {
+  countText: string;
+  setCountText: (text: string) => void;
+  count: number | null;
+}) {
+  return (
+    <fieldset className="mt-8 rounded-[12px] border border-border bg-card px-4 py-4">
+      <legend className="px-1 text-sm font-semibold">How many puzzles</legend>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <input
+          type="number"
+          inputMode="numeric"
+          min={KIEMURA_MIN}
+          max={KIEMURA_MAX}
+          step={1}
+          value={countText}
+          onChange={(e) => setCountText(e.target.value)}
+          aria-label={`Number of puzzles, ${KIEMURA_MIN} to ${KIEMURA_MAX}`}
+          aria-invalid={count === null}
+          aria-describedby="count-note"
+          className={`w-20 rounded-[8px] border bg-background px-2.5 py-1.5 font-mono text-sm tabular-nums ${
+            count === null ? "border-[#c2185b]" : "border-foreground/25"
+          }`}
+        />
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick choices">
+          {KIEMURA_SUGGESTED.map((n) => (
+            <button
+              key={n}
+              type="button"
+              onClick={() => setCountText(String(n))}
+              aria-pressed={count === n}
+              className={`rounded-[8px] border px-2.5 py-1 font-mono text-sm font-bold transition-colors ${
+                count === n
+                  ? "border-[#e86fa6] bg-primary/20"
+                  : "border-border hover:border-foreground/50"
+              }`}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p
+        id="count-note"
+        className={`mt-2 text-sm ${count === null ? "text-[#c2185b] dark:text-[#ff8bbb]" : MUTED}`}
+      >
+        {count === null
+          ? `Give a whole number from ${KIEMURA_MIN} to ${KIEMURA_MAX}.`
+          : "Easiest first, then harder: a fifth easy, a fifth of the hardest kind. Every test is new."}
+      </p>
+    </fieldset>
+  );
+}
+
 /** A fixed example with two gaps, the same on the server and in the browser. */
 function examplePuzzle(): KiemuraPuzzle {
   for (let seed = 20261218; ; seed++) {
@@ -142,12 +231,18 @@ function examplePuzzle(): KiemuraPuzzle {
 }
 
 function Intro({
+  countText,
+  setCountText,
+  count,
   timer,
   setTimer,
   integrity,
   setIntegrity,
   onStart,
 }: {
+  countText: string;
+  setCountText: (text: string) => void;
+  count: number | null;
   timer: TimerChoice;
   setTimer: (t: TimerChoice) => void;
   integrity: IntegritySettings;
@@ -167,24 +262,34 @@ function Intro({
           </h1>
           <p className={`mt-5 text-lg leading-relaxed ${MUTED}`}>
             A kiemurajono is a row of figures that winds across the page. The shape, the colour, the
-            size and a dot in the middle each repeat in a cycle of their own, often of different
-            lengths. Work out every cycle and pick the figure, or the two, that come next.
+            size and a dot in the middle each follow a rule of their own: they repeat, come in runs,
+            go there and back, grow a run at a time, or go with another feature. Work out every rule
+            and pick the figure, or the two, that come next.
           </p>
           <Facts
             facts={[
-              `${KIEMURA_LENGTH} puzzles, easiest first`,
+              `${KIEMURA_MIN} to ${KIEMURA_MAX} puzzles, your choice`,
               `${OPTION_COUNT} choices for each gap`,
-              "One or two missing figures",
+              "Six kinds of rule, mixed",
               "Every answer explained",
             ]}
           />
+          <LengthSetting countText={countText} setCountText={setCountText} count={count} />
           <TimerSetting
             timer={timer}
             setTimer={setTimer}
-            hint={`About a minute a puzzle: ${KIEMURA_MINUTES} minutes for ${KIEMURA_LENGTH}.`}
+            hint={
+              count === null
+                ? "About a minute a puzzle."
+                : `About a minute a puzzle: ${minutesFor(count)} minutes for ${count}.`
+            }
           />
           <AntiCheatSetting settings={integrity} setSettings={setIntegrity} hasVisualPuzzles />
-          <StartRow onStart={onStart} disabled={timer.on && minutes === null} minutes={minutes} />
+          <StartRow
+            onStart={onStart}
+            disabled={(timer.on && minutes === null) || count === null}
+            minutes={minutes}
+          />
           <p
             className={`mt-8 rounded-[12px] border border-border bg-card px-4 py-3 text-sm leading-relaxed ${MUTED}`}
           >
@@ -204,11 +309,11 @@ function Intro({
               line, and so on.
             </li>
             <li>
-              Look at one feature at a time: shape, colour, size, dot. Count after how many figures
-              it starts again.
+              Look at one feature at a time: shape, colour, size, dot. Does it repeat, come in runs,
+              go there and back, grow by one each time, or change together with another feature?
             </li>
             <li>
-              Carry each cycle on into the gap. Then put the features together and find that figure
+              Carry each rule on into the gap. Then put the features together and find that figure
               among the choices.
             </li>
             <li>With two gaps, pick one for each. Both must be right.</li>
@@ -649,7 +754,7 @@ function Explanation({ puzzle, className = "" }: { puzzle: KiemuraPuzzle; classN
         Why {puzzle.answer.map((a) => OPTION_LETTERS[a]).join(" and ")} {two ? "are" : "is"} right
       </p>
       <ul className={`mt-1 list-disc space-y-1 pl-5 ${MUTED}`}>
-        {puzzle.rules.map((r) => (
+        {puzzle.explanation.map((r) => (
           <li key={r}>{r}</li>
         ))}
       </ul>

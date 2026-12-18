@@ -79,8 +79,8 @@ const TESTS: Test[] = [
   },
   {
     name: "Kiemurajono",
-    text: "A winding row of figures whose shape, colour, size and dot each repeat in a cycle of their own. Work out the cycles and pick the figures that come next.",
-    facts: ["20 puzzles", "One or two gaps", "8 choices", "Every answer explained"],
+    text: "A winding row of figures whose shape, colour, size and dot each follow a rule of their own: they repeat, come in runs, go there and back, grow, or go with each other. Work out the rules and pick the figures that come next.",
+    facts: ["5 to 100 puzzles", "Six kinds of rule", "8 choices", "Every answer explained"],
     to: "/aptitude/kiemurajono",
   },
 ];
