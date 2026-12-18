@@ -87,6 +87,9 @@ export const is: IntegrityText = {
   peopleSeen: (n) => `${n} manns sjást á myndinni`,
   nobodySeen: "Enginn sést á myndinni",
   headDown: "Höfuðið hallar niður, frá skjánum",
+  phoneInView: (s) => `Sími sýnilegur í um ${s} s`,
+  lookedDown: (s) => `Horfði niður í um ${s} s, mögulega á síma eða minnispunkta`,
+  tagLookingDown: "Horfir niður",
   headSideways: "Höfðinu er snúið til hliðar, frá skjánum",
   allClear: "Einn einstaklingur horfir á skjáinn (skoðað í vafranum).",
 

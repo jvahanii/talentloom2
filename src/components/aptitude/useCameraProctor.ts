@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { analyzeCanvasLocally, loadLocalVisionModels } from "@/lib/localCameraAnalyzer";
+import {
+  analyzeCanvasLocally,
+  loadLocalVisionModels,
+  scanCanvasForPhoneUse,
+} from "@/lib/localCameraAnalyzer";
+import {
+  PHONE_SCAN_MS,
+  endPhoneWatch,
+  newPhoneWatch,
+  stepPhoneWatch,
+  type PhoneWatchEvent,
+} from "@/lib/phoneWatch";
 import type { CameraCheckRecord, CameraSummary, IntegrityEventType } from "@/lib/aptitudeIntegrity";
 import type { IntegrityText } from "@/lib/integrityText";
 
@@ -29,6 +40,10 @@ const MAX_THUMBNAIL_WIDTH = 360;
 const THUMBNAIL_JPEG_QUALITY = 0.68;
 const MAX_FLAGGED_THUMBNAILS = 12;
 const FIRST_CHECK_DELAY_MS = 5_000;
+/** The phone watch scans a smaller frame: it runs every couple of seconds. */
+const PHONE_SCAN_WIDTH = 320;
+/** A phone or looking-down finding within this long of the last one is the same moment. */
+const SAME_MOMENT_MS = 15_000;
 
 function makeThumbnailDataUrl(source: HTMLCanvasElement): string | undefined {
   try {
@@ -48,7 +63,9 @@ function makeThumbnailDataUrl(source: HTMLCanvasElement): string | undefined {
 }
 
 /**
- * Manages webcam access and 100% local, in-browser MediaPipe Vision analysis (~every 30s, ±5s).
+ * Manages webcam access and 100% local, in-browser MediaPipe Vision analysis: a full
+ * check about every 30 s (±5 s), and between them a quick scan every 2 s that watches
+ * for phone use (a phone in view, or the head bent down for a while).
  * Zero frames ever leave the browser — only short text observations are kept for the report.
  */
 export function useCameraProctor({
@@ -94,10 +111,36 @@ export function useCameraProctor({
   // Read when a check runs, so a new text object doesn't restart the camera.
   const textRef = useRef(text);
   textRef.current = text;
+  // The phone watch: its scan timer and canvas, its state, the report entry of
+  // each episode in progress, and when each kind of finding was last flagged.
+  const scanTimerRef = useRef<number | undefined>(undefined);
+  const scanCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const watchRef = useRef(newPhoneWatch());
+  const episodeCheckRef = useRef<{ phone: string | null; down: string | null }>({
+    phone: null,
+    down: null,
+  });
+  const lastFlagAtRef = useRef<Partial<Record<IntegrityEventType, number>>>({});
+
+  /**
+   * Flags a phone or looking-down finding once per moment: the quick scan and the
+   * full check often see the same thing, and an episode is flagged when it starts.
+   */
+  const flagOnce = useCallback(
+    (type: IntegrityEventType, atMs: number, opts: { detail: string; notice: string }) => {
+      const last = lastFlagAtRef.current[type];
+      lastFlagAtRef.current[type] = atMs;
+      if (last !== undefined && atMs - last < SAME_MOMENT_MS) return;
+      onFlagEvent(type, opts);
+    },
+    [onFlagEvent],
+  );
 
   const stopTracks = useCallback(() => {
     window.clearTimeout(timerRef.current);
     timerRef.current = undefined;
+    window.clearInterval(scanTimerRef.current);
+    scanTimerRef.current = undefined;
     const s = streamRef.current;
     if (s) {
       for (const track of s.getTracks()) {
@@ -147,10 +190,12 @@ export function useCameraProctor({
       const labels: string[] = [];
       if (result.phoneOrCameraDetected) {
         labels.push(t.tagPhone);
-        onFlagEvent("camera_phone_detected", {
-          detail: result.reason,
-          notice: t.cameraNotice(result.reason),
-        });
+        if (watchRef.current.phoneSince === null) {
+          flagOnce("camera_phone_detected", atMs, {
+            detail: result.reason,
+            notice: t.cameraNotice(result.reason),
+          });
+        }
       }
       if (result.multiplePeopleDetected) {
         labels.push(t.tagPeople(result.personCount));
@@ -175,10 +220,12 @@ export function useCameraProctor({
       }
       if (result.lookingAwayDetected) {
         labels.push(t.tagLookingAway);
-        onFlagEvent("camera_looking_away", {
-          detail: result.reason,
-          notice: t.cameraNotice(result.reason),
-        });
+        if (watchRef.current.downSince === null) {
+          flagOnce("camera_looking_away", atMs, {
+            detail: result.reason,
+            notice: t.cameraNotice(result.reason),
+          });
+        }
       }
 
       const flagged = labels.length > 0;
@@ -232,7 +279,87 @@ export function useCameraProctor({
       inFlightRef.current = false;
       setChecking(false);
     }
-  }, [startedAtRef, currentQuestionRef, onFlagEvent]);
+  }, [startedAtRef, currentQuestionRef, onFlagEvent, flagOnce]);
+
+  /** Puts an episode of the phone watch in the report: flagged when it starts, its length when it ends. */
+  const recordWatchEvent = useCallback(
+    (e: PhoneWatchEvent, frame: HTMLCanvasElement | null) => {
+      const t = textRef.current;
+      if (e.kind === "phone-start" || e.kind === "down-start") {
+        const phone = e.kind === "phone-start";
+        const reason = phone
+          ? t.phoneSeen(Math.round(e.score * 100))
+          : t.lookedDown(Math.round(e.durationMs / 1000));
+        flagOnce(phone ? "camera_phone_detected" : "camera_looking_away", e.atMs, {
+          detail: reason,
+          notice: t.cameraNotice(reason),
+        });
+        const cur = currentQuestionRef.current;
+        const record: CameraCheckRecord = {
+          id: `cam-${phone ? "phone" : "down"}-${e.atMs}`,
+          atMs: e.atMs,
+          questionIndex: cur.index,
+          questionLabel: cur.label,
+          status: "flagged",
+          flags: [phone ? t.tagPhone : t.tagLookingDown],
+          reason,
+          confidence: phone ? "medium" : "low",
+          thumbnailDataUrl:
+            frame && flaggedCountRef.current < MAX_FLAGGED_THUMBNAILS
+              ? makeThumbnailDataUrl(frame)
+              : undefined,
+        };
+        checksRef.current = [...checksRef.current, record];
+        episodeCheckRef.current[phone ? "phone" : "down"] = record.id;
+        flaggedCountRef.current += 1;
+        setFlaggedChecks(flaggedCountRef.current);
+        setLastFinding(reason);
+        return;
+      }
+      // An episode ended: its entry now says how long it lasted.
+      const phone = e.kind === "phone-end";
+      const id = episodeCheckRef.current[phone ? "phone" : "down"];
+      episodeCheckRef.current[phone ? "phone" : "down"] = null;
+      const seconds = Math.max(1, Math.round(e.durationMs / 1000));
+      const reason = phone ? t.phoneInView(seconds) : t.lookedDown(seconds);
+      checksRef.current = checksRef.current.map((c) => (c.id === id ? { ...c, reason } : c));
+    },
+    [currentQuestionRef, flagOnce],
+  );
+
+  /** The quick scan of the phone watch, every PHONE_SCAN_MS while the camera runs. */
+  const scanForPhoneUse = useCallback(async () => {
+    if (stoppedRef.current || inFlightRef.current) return;
+    if (typeof document !== "undefined" && document.hidden) return;
+    const video = videoRef.current;
+    if (!video || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
+      return;
+    }
+    inFlightRef.current = true;
+    try {
+      const scale = Math.min(1, PHONE_SCAN_WIDTH / video.videoWidth);
+      const width = Math.max(160, Math.round(video.videoWidth * scale));
+      const height = Math.max(120, Math.round(video.videoHeight * scale));
+      const canvas = scanCanvasRef.current ?? document.createElement("canvas");
+      scanCanvasRef.current = canvas;
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (!ctx) return;
+      ctx.drawImage(video, 0, 0, width, height);
+      const scan = await scanCanvasForPhoneUse(canvas);
+      if (stoppedRef.current) return;
+      const atMs = Math.max(0, Date.now() - startedAtRef.current);
+      const step = stepPhoneWatch(watchRef.current, { atMs, ...scan });
+      watchRef.current = step.state;
+      for (const e of step.events) recordWatchEvent(e, canvas);
+    } catch (err) {
+      // A missed scan only leaves a gap; the full checks report failures.
+      console.warn("Phone scan failed", err);
+    } finally {
+      inFlightRef.current = false;
+    }
+  }, [startedAtRef, recordWatchEvent]);
 
   useEffect(() => {
     if (!enabled) {
@@ -244,6 +371,8 @@ export function useCameraProctor({
 
     stoppedRef.current = false;
     let cancelled = false;
+    watchRef.current = newPhoneWatch();
+    episodeCheckRef.current = { phone: null, down: null };
 
     const scheduleNext = (isFirst: boolean) => {
       if (cancelled || stoppedRef.current) return;
@@ -326,6 +455,10 @@ export function useCameraProctor({
             if (!cancelled && !stoppedRef.current) {
               setModelsLoading(false);
               scheduleNext(true);
+              window.clearInterval(scanTimerRef.current);
+              scanTimerRef.current = window.setInterval(() => {
+                void scanForPhoneUse();
+              }, PHONE_SCAN_MS);
             }
           });
       } catch (err) {
@@ -348,7 +481,15 @@ export function useCameraProctor({
       stoppedRef.current = true;
       stopTracks();
     };
-  }, [enabled, intervalSec, attemptKey, captureAndAnalyze, onFlagEvent, stopTracks]);
+  }, [
+    enabled,
+    intervalSec,
+    attemptKey,
+    captureAndAnalyze,
+    scanForPhoneUse,
+    onFlagEvent,
+    stopTracks,
+  ]);
 
   const retryCamera = useCallback(() => {
     stopTracks();
@@ -358,6 +499,9 @@ export function useCameraProctor({
   const stopAndCollect = useCallback(() => {
     stoppedRef.current = true;
     stopTracks();
+    // Episodes still in progress end with the test.
+    for (const e of endPhoneWatch(watchRef.current)) recordWatchEvent(e, null);
+    watchRef.current = newPhoneWatch();
     const checks = [...checksRef.current];
     const summary: CameraSummary = {
       enabled,
@@ -367,7 +511,7 @@ export function useCameraProctor({
       flaggedChecks: flaggedCountRef.current,
     };
     return { checks, summary };
-  }, [enabled, stopTracks]);
+  }, [enabled, stopTracks, recordWatchEvent]);
 
   return {
     state: {

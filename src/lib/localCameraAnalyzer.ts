@@ -250,6 +250,37 @@ function extractSimpleObjects(detections: readonly Detection[]): SimpleObjectDet
   return out;
 }
 
+export interface PhoneUseScanResult {
+  /** The best phone detection in the frame, or null when none. */
+  phoneScore: number | null;
+  faceCount: number;
+  /** One face, pitched sharply down. */
+  headDown: boolean;
+}
+
+/**
+ * The quick scan the phone watch runs every couple of seconds: only whether a
+ * phone is in view and whether the head is bent down. Runs in the browser like
+ * the full check; nothing leaves the device.
+ */
+export async function scanCanvasForPhoneUse(
+  canvas: HTMLCanvasElement,
+): Promise<PhoneUseScanResult> {
+  const { faceDetector, objectDetector } = await loadLocalVisionModels();
+  const phones = extractSimpleObjects(objectDetector.detect(canvas).detections ?? [])
+    .filter((o) => o.category === "cell phone")
+    .map((o) => o.score);
+  const faces = faceDetector.detect(canvas).detections ?? [];
+  const headDown =
+    faces.length === 1 &&
+    detectHeadTurn(faces[0].keypoints?.map((kp) => ({ x: kp.x, y: kp.y }))).direction === "down";
+  return {
+    phoneScore: phones.length > 0 ? Math.max(...phones) : null,
+    faceCount: faces.length,
+    headDown,
+  };
+}
+
 /**
  * Analyzes a canvas frame completely inside the browser using MediaPipe Vision Tasks.
  * Never transmits image data to any server.

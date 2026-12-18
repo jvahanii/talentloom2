@@ -87,6 +87,9 @@ export const da: IntegrityText = {
   peopleSeen: (n) => `${n} personer kan ses i billedet`,
   nobodySeen: "Ingen person kan ses i billedet",
   headDown: "Hovedet er bøjet ned, væk fra skærmen",
+  phoneInView: (s) => `Telefon synlig i cirka ${s} s`,
+  lookedDown: (s) => `Kiggede ned i cirka ${s} s, måske på en telefon eller noter`,
+  tagLookingDown: "Kigger ned",
   headSideways: "Hovedet er vendt til siden, væk fra skærmen",
   allClear: "Én person ser mod skærmen (tjekket i browseren).",
 

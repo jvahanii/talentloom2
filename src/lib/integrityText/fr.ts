@@ -94,6 +94,10 @@ export const fr: IntegrityText = {
   peopleSeen: (n) => `${n} personnes détectées dans l'image`,
   nobodySeen: "Personne n'est visible dans l'image",
   headDown: "Tête penchée vers le bas, hors de l'écran",
+  phoneInView: (s) => `Téléphone visible pendant environ ${s} s`,
+  lookedDown: (s) =>
+    `A regardé vers le bas pendant environ ${s} s, peut-être un téléphone ou des notes`,
+  tagLookingDown: "Regard vers le bas",
   headSideways: "Tête tournée sur le côté, hors de l'écran",
   allClear: "Une personne face à l'écran (vérifié dans le navigateur).",
 

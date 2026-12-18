@@ -85,6 +85,9 @@ export const fi: IntegrityText = {
   peopleSeen: (n) => `Kuvassa näkyy ${n} henkilöä`,
   nobodySeen: "Kuvassa ei näy ketään",
   headDown: "Pää on painunut alas, pois näytöltä",
+  phoneInView: (s) => `Puhelin näkyvissä noin ${s} s`,
+  lookedDown: (s) => `Katsoi alas noin ${s} s, ehkä puhelinta tai muistiinpanoja`,
+  tagLookingDown: "Katse alhaalla",
   headSideways: "Pää on kääntynyt sivulle, pois näytöltä",
   allClear: "Yksi henkilö katsoo näyttöä (tarkistettu selaimessa).",
 

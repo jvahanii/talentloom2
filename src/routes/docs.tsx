@@ -2220,6 +2220,19 @@ function Docs() {
                     ),
                   },
                   {
+                    icon: Smartphone,
+                    text: (
+                      <>
+                        Between the checks, a quick scan every 2 seconds watches for phone use. A
+                        phone seen in two of three scans in a row is logged with how long it stayed
+                        in view. A phone in the lap is usually out of the camera's view, so a head
+                        kept bent down for about 8 seconds or more is logged too, as possible phone
+                        use (it can also be notes). Each moment is reported once, with one snapshot,
+                        and the candidate sees a notice.
+                      </>
+                    ),
+                  },
+                  {
                     icon: EyeOff,
                     text: (
                       <>

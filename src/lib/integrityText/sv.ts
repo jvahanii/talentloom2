@@ -87,6 +87,9 @@ export const sv: IntegrityText = {
   peopleSeen: (n) => `${n} personer syns i bilden`,
   nobodySeen: "Ingen person syns i bilden",
   headDown: "Huvudet är böjt nedåt, bort från skärmen",
+  phoneInView: (s) => `Telefon synlig i cirka ${s} s`,
+  lookedDown: (s) => `Tittade ner i cirka ${s} s, kanske på en telefon eller anteckningar`,
+  tagLookingDown: "Tittar ner",
   headSideways: "Huvudet är vänt åt sidan, bort från skärmen",
   allClear: "En person tittar mot skärmen (kontrollerat i webbläsaren).",
 

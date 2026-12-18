@@ -86,6 +86,11 @@ export type IntegrityText = {
   peopleSeen: (n: number) => string;
   nobodySeen: string;
   headDown: string;
+  /** The phone watch: a phone was in view for about this many seconds. */
+  phoneInView: (seconds: number) => string;
+  /** The phone watch: the head stayed bent down for about this many seconds. */
+  lookedDown: (seconds: number) => string;
+  tagLookingDown: string;
   headSideways: string;
   allClear: string;
 

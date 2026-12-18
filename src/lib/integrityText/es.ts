@@ -90,6 +90,9 @@ export const es: IntegrityText = {
   peopleSeen: (n) => `Se ven ${n} personas en la imagen`,
   nobodySeen: "No se ve a ninguna persona en la imagen",
   headDown: "Cabeza inclinada hacia abajo, fuera de la pantalla",
+  phoneInView: (s) => `Teléfono visible durante unos ${s} s`,
+  lookedDown: (s) => `Miró hacia abajo durante unos ${s} s, quizá un teléfono o apuntes`,
+  tagLookingDown: "Mirando hacia abajo",
   headSideways: "Cabeza girada hacia un lado, fuera de la pantalla",
   allClear: "Una persona mirando a la pantalla (comprobado en el navegador).",
 
