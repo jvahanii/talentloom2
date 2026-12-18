@@ -18,6 +18,7 @@ import {
   CalendarDays,
   TrendingUp,
   Wallet,
+  CircleHelp,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/app-client";
@@ -126,6 +127,44 @@ function NavUser({ user, fullName }: { user: AppUser | null; fullName?: string |
         <p className="truncate text-[11px] text-muted-foreground">{user.email}</p>
       </div>
     </div>
+  );
+}
+
+// The user guide's section for each part of the app (ids of sections in /docs).
+const GUIDE_SECTIONS: [string, string][] = [
+  ["/pipeline", "recruiting"],
+  ["/candidates", "recruiting"],
+  ["/requisitions", "recruiting"],
+  ["/analytics", "recruiting"],
+  ["/people", "organisations"],
+  ["/org-chart", "org-chart"],
+  ["/work-and-vacations", "work"],
+  ["/skills", "skills"],
+  ["/career-paths", "careers"],
+  ["/compensation", "compensation"],
+  ["/surveys", "pulse"],
+  ["/settings", "settings"],
+];
+
+/**
+ * Opens the user guide at the part about the current page, in a new tab so
+ * whatever the person was doing stays open.
+ */
+function GuideLink() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const section = GUIDE_SECTIONS.find(([to]) => under(pathname, to))?.[1];
+  return (
+    <a
+      href={section ? `/docs#${section}` : "/docs"}
+      target="_blank"
+      rel="noopener"
+      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+      title="User guide for this page (opens in a new tab)"
+      aria-label="User guide for this page, opens in a new tab"
+    >
+      <CircleHelp className="h-4 w-4" />
+      <span className="hidden sm:inline">Guide</span>
+    </a>
   );
 }
 
@@ -503,6 +542,7 @@ function ShellInner({ children }: { children: ReactNode }) {
               </div>
             )}
             <OrgSwitcher />
+            <GuideLink />
             {user && <SignOutButton />}
           </div>
         </header>
