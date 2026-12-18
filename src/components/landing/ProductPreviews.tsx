@@ -1,14 +1,16 @@
 import type { ReactNode } from "react";
 import {
   Activity,
+  ArrowDown,
+  ArrowUpDown,
   BarChart3,
+  Brain,
   Briefcase,
   Building2,
   CalendarDays,
   Check,
   ChevronLeft,
   ChevronRight,
-  KanbanSquare,
   Minus,
   Search,
   Settings,
@@ -156,9 +158,9 @@ function Tabs({ active, rest }: { active: string; rest: string[] }) {
 
 /** The app's side menu, in its own order: every part of the suite. */
 const SUITE_NAV = [
-  { label: "Candidate flow", icon: KanbanSquare },
   { label: "Candidates", icon: Users },
   { label: "Positions", icon: Briefcase },
+  { label: "Aptitude tests", icon: Brain },
   { label: "Analytics", icon: BarChart3 },
   { label: "People", icon: UsersRound },
   { label: "Org chart & teams", icon: Workflow },
@@ -218,8 +220,9 @@ export function SuiteWindow() {
       </div>
       <figcaption className="flex items-start gap-2 border-t border-foreground/10 bg-card px-4 py-2.5 text-xs leading-relaxed text-foreground/70">
         <span className="sr-only">
-          Talentloom with its side menu of hiring, people, org chart, work and vacations, skills,
-          career paths, compensation and surveys, open on example skill cards.{" "}
+          Talentloom with its side menu of candidates, positions, aptitude tests, analytics, people,
+          org chart, work and vacations, skills, career paths, compensation and surveys, open on
+          example skill cards.{" "}
         </span>
         <span className="mt-px" aria-hidden>
           <PairBadge n={1} />
@@ -384,8 +387,12 @@ export function HiringBoardPreview() {
           </span>
         }
       >
-        <span className="font-semibold">Candidate flow</span>
+        <span className="font-semibold">Talentloom</span>
       </WindowBar>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-3 pt-3 sm:px-4 sm:pt-4">
+        <p className="text-base font-semibold">Candidates</p>
+        <Tabs active="Candidate flow" rest={["Candidates", "Import", "Export"]} />
+      </div>
       <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-4 sm:p-4" aria-hidden>
         {BOARD.map((col) => (
           <div
@@ -421,9 +428,191 @@ export function HiringBoardPreview() {
         ))}
       </div>
       <figcaption className="sr-only">
-        Example candidate flow for a UX Designer position: candidates in the Applied, Screen,
-        Interview and Offer stages, each with their source and rating. One candidate is being
-        dragged from Interview to Offer.
+        Example candidate flow, the first tab of the Candidates page, for a UX Designer position:
+        candidates in the Applied, Screen, Interview and Offer stages, each with their source and
+        rating. One candidate is being dragged from Interview to Offer.
+      </figcaption>
+    </figure>
+  );
+}
+
+/* ---------- Aptitude tests ---------- */
+
+/** The app's colours for a test's integrity verdict (VERDICT_CLASS on a test package's page). */
+const VERDICTS = {
+  high: { label: "High integrity", chip: "border-emerald-300 bg-emerald-100 text-emerald-800" },
+  medium: { label: "Review recommended", chip: "border-amber-300 bg-amber-100 text-amber-800" },
+  low: { label: "Flagged — verify live", chip: "border-rose-300 bg-rose-100 text-rose-800" },
+} as const;
+type Verdict = keyof typeof VERDICTS;
+
+/** The package's tests, headed by their first word as in the app; the last two hide on phones. */
+const PACKAGE_TESTS = ["Matrix", "Number", "Reading", "Personality"];
+const DONE = { label: "Done", tone: "text-emerald-700" };
+
+/**
+ * People of a package as its page lists them, best first. Overall is the mean of the
+ * scored tests taken (the personality questionnaire has no score): 87, 90 and 81 make 86.
+ */
+const TAKERS: {
+  name: string;
+  overall: number;
+  done: number;
+  results: ({ label: string; verdict?: Verdict } | null)[];
+  status: { label: string; tone: string };
+  worst?: Verdict;
+}[] = [
+  {
+    name: "Aada Koivu",
+    overall: 86,
+    done: 4,
+    results: [
+      { label: "87 %", verdict: "high" },
+      { label: "90 %", verdict: "high" },
+      { label: "81 %", verdict: "high" },
+      { label: "done", verdict: "high" },
+    ],
+    status: DONE,
+  },
+  {
+    name: "Kasper Laine",
+    overall: 84,
+    done: 4,
+    results: [
+      { label: "78 %", verdict: "high" },
+      { label: "85 %", verdict: "high" },
+      { label: "88 %", verdict: "high" },
+      { label: "done", verdict: "high" },
+    ],
+    status: DONE,
+  },
+  {
+    name: "Helmi Ranta",
+    overall: 72,
+    done: 4,
+    results: [
+      { label: "72 %", verdict: "high" },
+      { label: "75 %", verdict: "medium" },
+      { label: "69 %", verdict: "high" },
+      { label: "48/60", verdict: "high" },
+    ],
+    status: DONE,
+    worst: "medium",
+  },
+  {
+    name: "Oskar Niemi",
+    overall: 64,
+    done: 1,
+    results: [{ label: "64 %", verdict: "high" }, { label: "in progress" }, null, null],
+    status: { label: "In progress · 1/4 done", tone: "text-amber-700" },
+  },
+];
+
+/** A cell that hides on narrow screens: the last two tests on phones, the status where it's tight. */
+const HIDE = ["", "", "hidden sm:table-cell", "hidden sm:table-cell"];
+const STATUS_CELL = "hidden md:table-cell lg:hidden xl:table-cell";
+
+/** A test package's people: each test's result coloured by its integrity verdict, and Overall. */
+export function TestPackagePreview() {
+  return (
+    <figure className={FRAME}>
+      <WindowBar>
+        <span className="font-semibold">Talentloom</span>
+      </WindowBar>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-3 pt-3 sm:px-4 sm:pt-4">
+        <p className="text-base font-semibold">Aptitude tests</p>
+        <Tabs active="Test packages" rest={["Practice tests"]} />
+      </div>
+      <div className="px-3 pt-3 sm:px-4">
+        <p className="font-semibold">UX Designer tests</p>
+        <p className="text-xs text-foreground/60">For UX Designer · Deadline Wed 23 Dec, 23:59</p>
+      </div>
+      <div className="p-3 sm:p-4" aria-hidden>
+        <div className="overflow-hidden rounded-[10px] border border-border bg-card px-3 pb-1 sm:px-4">
+          <p className="pt-3 text-sm font-semibold">People (4)</p>
+          <table className="mt-2 w-full text-left text-[13px]">
+            <thead>
+              <tr className="border-b border-border text-[11px] text-foreground/60">
+                <th className="py-1.5 pr-2 font-medium">
+                  <span className="inline-flex items-center gap-1">
+                    Name <ArrowUpDown className="h-3 w-3 opacity-40" />
+                  </span>
+                </th>
+                <th className="py-1.5 pr-2 font-medium text-foreground">
+                  <span className="inline-flex items-center gap-1">
+                    Overall <ArrowDown className="h-3 w-3" />
+                  </span>
+                </th>
+                {PACKAGE_TESTS.map((t, i) => (
+                  <th key={t} className={`py-1.5 pr-1.5 font-medium ${HIDE[i]}`}>
+                    <span className="inline-flex items-center gap-1">
+                      {t} <ArrowUpDown className="h-3 w-3 opacity-40" />
+                    </span>
+                  </th>
+                ))}
+                <th className={`py-1.5 font-medium ${STATUS_CELL}`}>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {TAKERS.map((p, row) => (
+                <tr key={p.name} className="border-b border-border/60 align-top last:border-b-0">
+                  <td className="py-2 pr-2 font-medium">
+                    <span className="flex items-start gap-0.5">
+                      <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-foreground/50" />
+                      {p.name}
+                    </span>
+                  </td>
+                  <td className="py-2 pr-2 whitespace-nowrap">
+                    <span className="font-semibold tabular-nums">{p.overall} %</span>
+                    <span className="ml-1 text-[11px] text-foreground/60">
+                      #{row + 1}/{TAKERS.length}
+                    </span>
+                    <span className="block text-[11px] text-foreground/60">
+                      {p.done}/{PACKAGE_TESTS.length} tests
+                    </span>
+                    {p.worst && (
+                      <span
+                        className={`mt-1 inline-block rounded-full border px-1.5 text-[10px] ${VERDICTS[p.worst].chip}`}
+                      >
+                        Integrity {p.worst}
+                      </span>
+                    )}
+                  </td>
+                  {p.results.map((r, i) => (
+                    <td key={i} className={`py-2 pr-1.5 whitespace-nowrap ${HIDE[i]}`}>
+                      {r ? (
+                        <span
+                          className={`rounded-full border px-1.5 py-px text-[11px] tabular-nums ${r.verdict ? VERDICTS[r.verdict].chip : "border-border bg-foreground/[0.05] text-foreground/80"}`}
+                        >
+                          {r.label}
+                        </span>
+                      ) : (
+                        <span className="text-foreground/40">—</span>
+                      )}
+                    </td>
+                  ))}
+                  <td className={`py-2 text-[12px] ${p.status.tone} ${STATUS_CELL}`}>
+                    {p.status.label}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <figcaption className="flex flex-wrap gap-x-4 gap-y-1.5 border-t border-foreground/10 bg-card px-4 py-2.5 text-xs text-foreground/70">
+        <span className="sr-only">
+          An example test package for a UX Designer position: four candidates with their results in
+          matrix reasoning, number series, reading comprehension and the personality questionnaire,
+          their overall score and place, and each test coloured by its integrity verdict. One test
+          is marked for review, and one candidate is still taking the tests.{" "}
+        </span>
+        {Object.values(VERDICTS).map((v) => (
+          <span key={v.label} className="flex items-center gap-1.5" aria-hidden>
+            <span className={`h-2.5 w-2.5 rounded-sm border ${v.chip}`} />
+            {v.label}
+          </span>
+        ))}
       </figcaption>
     </figure>
   );
@@ -496,24 +685,27 @@ const LINE = "bg-foreground/25";
 export function OrgChartPreview() {
   return (
     <figure className={FRAME}>
-      <WindowBar
-        right={
-          <>
-            <span className="hidden sm:inline">Show salaries</span>
-            <span className="flex h-4 w-7 items-center justify-end rounded-full bg-[#e86fa6] p-0.5">
-              <span className="h-3 w-3 rounded-full bg-card" />
-            </span>
-          </>
-        }
-      >
-        <span className="font-semibold">Org chart</span>
-        <span className="flex items-center gap-1 truncate rounded-full border border-border bg-background px-2 py-0.5 text-xs">
-          2027 plan
+      <WindowBar>
+        <span className="font-semibold">Talentloom</span>
+      </WindowBar>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-3 pt-3 sm:px-4 sm:pt-4">
+        <p className="text-base font-semibold">Org chart &amp; teams</p>
+        <Tabs active="Units (4)" rest={["Supervisors", "Teams"]} />
+      </div>
+      <div className="flex items-center gap-3 px-3 pt-3 text-xs sm:px-4" aria-hidden>
+        <span className="flex min-w-0 items-center gap-1.5 rounded-[8px] border border-border bg-card px-2.5 py-1">
+          <span className="truncate">2027 plan</span>
           <span className="rounded-full bg-amber-200/80 px-1.5 text-[10px] font-semibold uppercase tracking-wide text-amber-900">
             planned
           </span>
         </span>
-      </WindowBar>
+        <span className="ml-auto flex shrink-0 items-center gap-2 text-foreground/70">
+          Show salaries
+          <span className="flex h-4 w-7 items-center justify-end rounded-full bg-[#e86fa6] p-0.5">
+            <span className="h-3 w-3 rounded-full bg-card" />
+          </span>
+        </span>
+      </div>
       <div className="px-3 pt-5 pb-5 sm:px-5" aria-hidden>
         <div className="flex flex-col items-center">
           <div className="w-44 sm:w-52">
@@ -546,9 +738,10 @@ export function OrgChartPreview() {
         <span className="font-semibold text-amber-800">+€4,300 (+3.0%)</span>
       </div>
       <figcaption className="sr-only">
-        Example planned org chart with salaries shown: a company unit with Product, Sales and
-        Finance under it, each with its head, members and monthly salary cost. Planned raises in
-        Product and Finance make the plan cost €4,300 a month more than today.
+        Example planned org chart on the Units tab of Org chart &amp; teams, with salaries shown: a
+        company unit with Product, Sales and Finance under it, each with its head, members and
+        monthly salary cost. Planned raises in Product and Finance make the plan cost €4,300 a month
+        more than today.
       </figcaption>
     </figure>
   );

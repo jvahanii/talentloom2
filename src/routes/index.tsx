@@ -9,6 +9,7 @@ import {
   OrgChartPreview,
   PulsePreview,
   SuiteWindow,
+  TestPackagePreview,
 } from "@/components/landing/ProductPreviews";
 import { supabase } from "@/integrations/supabase/app-client";
 import { useSession } from "@/lib/auth";
@@ -21,7 +22,7 @@ import {
 
 const TITLE = "Talentloom — The free HR suite";
 const DESCRIPTION =
-  "A free HR suite: skills and multilearning, surveys, hiring, org charts and pay, people and access rights, and work and vacations, in one place.";
+  "A free HR suite: skills and multilearning, surveys, hiring with aptitude tests, org charts and pay, people and access rights, and work and vacations, in one place.";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -52,7 +53,8 @@ const SECTION = "mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24";
 const ANCHORED = "scroll-mt-16 border-t border-border";
 const TINT = "bg-foreground/[0.025]";
 
-type SignedInRoute = "/skills" | "/pipeline" | "/org-chart" | "/work-and-vacations";
+type SignedInRoute =
+  "/skills" | "/pipeline" | "/test-packages" | "/org-chart" | "/work-and-vacations";
 
 /**
  * Where a link to an organisation page goes: the page itself, or sign-up first,
@@ -118,6 +120,7 @@ function Landing() {
       <SkillsSection {...org} />
       <PulseSection />
       <HiringSection {...org} />
+      <AptitudeSection {...org} />
       <OrgChartSection {...org} />
       <AccessSection />
       <WorkSection {...org} />
@@ -147,7 +150,9 @@ function Hero(org: Org) {
     <section className="mx-auto max-w-6xl px-4 pt-14 pb-16 sm:px-6 sm:pt-20 sm:pb-24">
       <div className="grid gap-8 lg:grid-cols-12 lg:items-end lg:gap-12">
         <div className="lg:col-span-7">
-          <p className={LABEL}>Skills · Surveys · Hiring · People · Pay · Time off</p>
+          <p className={LABEL}>
+            Skills · Surveys · Hiring · Aptitude tests · People · Pay · Time off
+          </p>
           <h1 className="mt-4 font-sans text-[2.5rem] leading-[1.05] font-semibold tracking-tight sm:text-6xl">
             The complete HR suite, free for everyone.
           </h1>
@@ -198,9 +203,9 @@ const MODULES = [
     text: "Engagement surveys and structured interviews in rounds, with each answer compared with the person's own previous one.",
   },
   {
-    title: "Hiring",
+    title: "Hiring and aptitude tests",
     href: "#hiring",
-    text: "Positions, a candidate flow from Applied to Hired, hiring analytics, and a job board where people apply without an account.",
+    text: "Positions, a candidate flow from Applied to Hired, aptitude tests sent to candidates by link, hiring analytics, and a job board where people apply without an account.",
   },
   {
     title: "Org chart and pay",
@@ -258,13 +263,20 @@ function SuiteSection() {
           <p className="text-[0.95rem] leading-relaxed">
             <span className="font-semibold">Looking for work?</span>{" "}
             <span className={MUTED}>
-              Browse open positions from many organisations and apply in minutes, no account needed.
+              Browse open positions from many organisations, apply in minutes and practise for
+              aptitude tests, no account needed.
             </span>
           </p>
-          <Link to="/apply" className={TEXT_LINK}>
-            Explore open positions
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-          </Link>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <Link to="/apply" className={TEXT_LINK}>
+              Explore open positions
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+            </Link>
+            <Link to="/aptitude" className={TEXT_LINK}>
+              Practise aptitude tests
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+            </Link>
+          </div>
         </div>
       </div>
     </section>
@@ -340,6 +352,63 @@ function HiringSection(org: Org) {
   );
 }
 
+/* ---------- Aptitude tests ---------- */
+
+const APTITUDE_POINTS = [
+  {
+    t: "Seven tests, free to practise",
+    d: "Picture puzzles, number series, reading comprehension, a cognitive assessment, serpentine sequences and a personality questionnaire, new every time. Anyone can practise them without signing in.",
+  },
+  {
+    t: "Sent by personal link",
+    d: "Choose the tests, their length, time limits and a deadline. Candidates need no account, and take each test once, in one go.",
+  },
+  {
+    t: "Integrity checks on the candidate's device",
+    d: "Anti-cheat mode shields the test when the candidate leaves it, and can watch the webcam and listen for other voices. No picture or sound is saved or sent, only what the checks found.",
+  },
+];
+
+function AptitudeSection(org: Org) {
+  return (
+    <section
+      id="aptitude-tests"
+      className={`${ANCHORED} ${TINT}`}
+      aria-labelledby="aptitude-heading"
+    >
+      <div className={`${SECTION} grid gap-12 lg:grid-cols-12 lg:items-center`}>
+        <div className="lg:order-2 lg:col-span-5 lg:col-start-8">
+          <p className={LABEL}>Aptitude tests</p>
+          <h2 id="aptitude-heading" className={`mt-4 ${H2}`}>
+            Send aptitude tests by link, and compare the results
+          </h2>
+          <p className={`mt-5 leading-relaxed ${MUTED}`}>
+            Put together a package of tests for a position and give each candidate a personal link.
+            Their results line up side by side: a score for each test, an overall score and place,
+            and an integrity verdict for every test.
+          </p>
+          <PointList points={APTITUDE_POINTS} />
+          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
+            <AppLink
+              to="/test-packages"
+              member="Open test packages"
+              visitor="Send tests to candidates"
+              {...org}
+            />
+            <Link to="/aptitude" className={TEXT_LINK}>
+              Try a practice test
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+            </Link>
+          </div>
+        </div>
+        <div className="lg:order-1 lg:col-span-7">
+          <TestPackagePreview />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /* ---------- Org chart and pay ---------- */
 
 const ORG_POINTS = [
@@ -359,9 +428,9 @@ const ORG_POINTS = [
 
 function OrgChartSection(org: Org) {
   return (
-    <section id="org-chart" className={`${ANCHORED} ${TINT}`} aria-labelledby="org-heading">
+    <section id="org-chart" className={ANCHORED} aria-labelledby="org-heading">
       <div className={`${SECTION} grid gap-12 lg:grid-cols-12 lg:items-center`}>
-        <div className="lg:order-2 lg:col-span-5 lg:col-start-8">
+        <div className="lg:col-span-5">
           <p className={LABEL}>Org chart and pay</p>
           <h2 id="org-heading" className={`mt-4 ${H2}`}>
             Plan the next organisation, and see what it costs
@@ -381,7 +450,7 @@ function OrgChartSection(org: Org) {
             />
           </div>
         </div>
-        <div className="lg:order-1 lg:col-span-7">
+        <div className="lg:col-span-7">
           <OrgChartPreview />
         </div>
       </div>
@@ -408,9 +477,13 @@ const ACCESS_POINTS = [
 
 function AccessSection() {
   return (
-    <section id="people-and-access" className={ANCHORED} aria-labelledby="access-heading">
+    <section
+      id="people-and-access"
+      className={`${ANCHORED} ${TINT}`}
+      aria-labelledby="access-heading"
+    >
       <div className={`${SECTION} grid gap-12 lg:grid-cols-12 lg:items-center`}>
-        <div className="lg:col-span-5">
+        <div className="lg:order-2 lg:col-span-5 lg:col-start-8">
           <p className={LABEL}>People and access rights</p>
           <h2 id="access-heading" className={`mt-4 ${H2}`}>
             Access that follows your org chart
@@ -428,7 +501,7 @@ function AccessSection() {
             </Link>
           </div>
         </div>
-        <div className="lg:col-span-7">
+        <div className="lg:order-1 lg:col-span-7">
           <AccessTable />
         </div>
       </div>
@@ -455,13 +528,9 @@ const WORK_POINTS = [
 
 function WorkSection(org: Org) {
   return (
-    <section
-      id="work-and-vacations"
-      className={`${ANCHORED} ${TINT}`}
-      aria-labelledby="work-heading"
-    >
+    <section id="work-and-vacations" className={ANCHORED} aria-labelledby="work-heading">
       <div className={`${SECTION} grid gap-12 lg:grid-cols-12 lg:items-center`}>
-        <div className="lg:order-2 lg:col-span-5 lg:col-start-8">
+        <div className="lg:col-span-5">
           <p className={LABEL}>Work and vacations</p>
           <h2 id="work-heading" className={`mt-4 ${H2}`}>
             Holidays, absences and vacation days in one calendar
@@ -481,7 +550,7 @@ function WorkSection(org: Org) {
             />
           </div>
         </div>
-        <div className="lg:order-1 lg:col-span-7">
+        <div className="lg:col-span-7">
           <CalendarPreview />
         </div>
       </div>
@@ -592,7 +661,7 @@ const FAQ = [
   },
   {
     q: "What does Talentloom cover?",
-    a: "Skills and multilearning, surveys, hiring, org charts and pay, people and access rights, and work and vacations. Each part works on its own, and they share one list of people and one org chart.",
+    a: "Skills and multilearning, surveys, hiring with aptitude tests, org charts and pay, people and access rights, and work and vacations. Each part works on its own, and they share one list of people and one org chart.",
   },
   {
     q: "Does Talentloom run payroll?",
@@ -600,7 +669,7 @@ const FAQ = [
   },
   {
     q: "Can I try it before inviting my people?",
-    a: "Yes. When you create an organisation you can start with sample candidates and positions. An Admin can clear them later without touching your own data.",
+    a: "Yes. Every part works with just you in the organisation. If you start from hiring, you can also begin with sample candidates and positions; an Admin can clear them later without touching your own data.",
   },
   {
     q: "Who can see salaries?",
@@ -615,8 +684,16 @@ const FAQ = [
     a: "No. Each organisation sees only its own people, and the database keeps every organisation's data apart. Admins can connect organisations to share one skill list, and even then each sees only its own people.",
   },
   {
-    q: "Do people need an account to answer a survey or apply?",
-    a: "No. Anyone can answer a survey link or apply for a position without an account. Candidates who sign in can follow the stage of each application.",
+    q: "Do people need an account to answer a survey, apply or take a test?",
+    a: "No. Anyone can answer a survey link, apply for a position or take the tests sent to them by personal link without an account, and the practice tests are open to everyone. Candidates who sign in can follow the stage of each application.",
+  },
+  {
+    q: "Are webcam pictures saved during aptitude tests?",
+    a: "No. The webcam and microphone checks run in the candidate's browser, and no picture or sound is saved or sent. Only what the checks found is kept with the results.",
+  },
+  {
+    q: "Are the aptitude tests official?",
+    a: "No. They are Talentloom's own tests, in the formats employers and admission tests use. They aren't affiliated with any test maker and don't give an official IQ score.",
   },
   {
     q: "What sign-in methods are supported?",
