@@ -16,10 +16,14 @@ export interface LocalCameraAnalysisResult {
   personCount: number;
   faceCount: number;
   phoneOrCameraDetected: boolean;
+  /** The best phone detection, or null when none counted. */
+  phoneScore: number | null;
   multiplePeopleDetected: boolean;
   cameraBlockedOrDark: boolean;
   candidateAbsent: boolean;
   lookingAwayDetected: boolean;
+  /** Which way the head is turned, when it is. */
+  lookingDirection: "sideways" | "down" | null;
   confidence: "low" | "medium" | "high";
   reason: string;
 }
@@ -132,10 +136,12 @@ export function buildLocalCameraResult(
       personCount: 0,
       faceCount: 0,
       phoneOrCameraDetected: false,
+      phoneScore: null,
       multiplePeopleDetected: false,
       cameraBlockedOrDark: true,
       candidateAbsent: false,
       lookingAwayDetected: false,
+      lookingDirection: null,
       confidence: "high",
       reason: t.lensCovered,
     };
@@ -186,10 +192,12 @@ export function buildLocalCameraResult(
     personCount,
     faceCount,
     phoneOrCameraDetected,
+    phoneScore: phoneOrCameraDetected ? Math.max(...phoneObjects.map((p) => p.score)) : null,
     multiplePeopleDetected,
     cameraBlockedOrDark: false,
     candidateAbsent,
     lookingAwayDetected,
+    lookingDirection: turnDirection,
     confidence,
     reason: suspicious ? `${reasons.join("; ")}.` : t.allClear,
   };
@@ -248,37 +256,6 @@ function extractSimpleObjects(detections: readonly Detection[]): SimpleObjectDet
     out.push({ category: name, score: top.score ?? 0 });
   }
   return out;
-}
-
-export interface PhoneUseScanResult {
-  /** The best phone detection in the frame, or null when none. */
-  phoneScore: number | null;
-  faceCount: number;
-  /** One face, pitched sharply down. */
-  headDown: boolean;
-}
-
-/**
- * The quick scan the phone watch runs every couple of seconds: only whether a
- * phone is in view and whether the head is bent down. Runs in the browser like
- * the full check; nothing leaves the device.
- */
-export async function scanCanvasForPhoneUse(
-  canvas: HTMLCanvasElement,
-): Promise<PhoneUseScanResult> {
-  const { faceDetector, objectDetector } = await loadLocalVisionModels();
-  const phones = extractSimpleObjects(objectDetector.detect(canvas).detections ?? [])
-    .filter((o) => o.category === "cell phone")
-    .map((o) => o.score);
-  const faces = faceDetector.detect(canvas).detections ?? [];
-  const headDown =
-    faces.length === 1 &&
-    detectHeadTurn(faces[0].keypoints?.map((kp) => ({ x: kp.x, y: kp.y }))).direction === "down";
-  return {
-    phoneScore: phones.length > 0 ? Math.max(...phones) : null,
-    faceCount: faces.length,
-    headDown,
-  };
 }
 
 /**

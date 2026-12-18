@@ -28,8 +28,7 @@ import {
 import type { IntegrityMonitor } from "@/components/aptitude/useIntegrityMonitor";
 import { INTEGRITY_EN, type IntegrityText } from "@/lib/integrityText";
 import { BTN_PRIMARY, BTN_SECONDARY, LABEL, MUTED } from "@/components/aptitude/PuzzleParts";
-
-const CAMERA_INTERVAL_OPTIONS = [20, 30, 45] as const;
+import { SCAN_MS } from "@/lib/cameraWatch";
 
 /** Renders a mirrored live video element bound to an active MediaStream. */
 function LiveVideoPreview({
@@ -198,7 +197,7 @@ export function AntiCheatSetting({
               <span>
                 <span className="inline-flex items-center gap-1.5 font-medium">
                   <Camera className="h-3.5 w-3.5 text-[#e86fa6]" aria-hidden />
-                  {t.camera(settings.cameraIntervalSec)}
+                  {t.camera(SCAN_MS / 1000)}
                 </span>
                 <span className={`block text-xs ${MUTED}`}>{t.cameraHelp}</span>
               </span>
@@ -207,26 +206,10 @@ export function AntiCheatSetting({
             {settings.cameraMonitoring && (
               <div className="space-y-2.5 pl-6">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className={MUTED}>{t.checkInterval}</span>
-                  {CAMERA_INTERVAL_OPTIONS.map((sec) => (
-                    <button
-                      key={sec}
-                      type="button"
-                      onClick={() => setSettings({ ...settings, cameraIntervalSec: sec })}
-                      aria-pressed={settings.cameraIntervalSec === sec}
-                      className={`rounded-[7px] border px-2 py-0.5 font-mono font-semibold transition-colors ${
-                        settings.cameraIntervalSec === sec
-                          ? "border-[#e86fa6] bg-primary/20 text-foreground"
-                          : "border-border bg-background text-foreground/75 hover:border-foreground/50"
-                      }`}
-                    >
-                      ~{sec}s
-                    </button>
-                  ))}
                   <button
                     type="button"
                     onClick={() => setTestingCam((v) => !v)}
-                    className="ml-auto inline-flex items-center gap-1 rounded-[7px] border border-foreground/25 bg-background px-2.5 py-0.5 font-semibold text-foreground hover:border-foreground/50"
+                    className="inline-flex items-center gap-1 rounded-[7px] border border-foreground/25 bg-background px-2.5 py-0.5 font-semibold text-foreground hover:border-foreground/50"
                   >
                     <Camera className="h-3.5 w-3.5" aria-hidden />
                     {testingCam ? t.stopPreview : t.testCamera}
@@ -313,9 +296,7 @@ export function IntegrityStatusBar({ monitor }: { monitor: IntegrityMonitor }) {
                 : cam.status === "active"
                   ? cam.modelsLoading
                     ? t.loadingModels
-                    : cam.checking
-                      ? t.checkingNow
-                      : t.cameraOn(cam.checksCompleted, cam.flaggedChecks)
+                    : t.cameraOn(cam.checksCompleted, cam.flaggedChecks)
                   : cam.status === "denied"
                     ? t.cameraDenied
                     : cam.status === "stopped"

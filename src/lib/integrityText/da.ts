@@ -16,7 +16,6 @@ export const da: IntegrityText = {
   camera: (sec) => `Lokalt kameratjek (i browseren, cirka hvert ${sec}. sekund)`,
   cameraHelp:
     "Kører lokalt i din browser med MediaPipe (kun billede, ingen lyd). Tjekker antallet af ansigter (0 eller mindst 2), om en telefon kan ses, om hovedet er vendt væk, og om linsen er dækket. Billederne forlader aldrig din enhed: billeder uden fund kasseres med det samme, og kun markerede billeder vises kortvarigt i rapporten.",
-  checkInterval: "Tjekinterval:",
   testCamera: "Afprøv kameraet",
   stopPreview: "Luk forhåndsvisningen",
   noWebcamApi: "Browseren understøtter ikke webkamera.",
@@ -31,7 +30,6 @@ export const da: IntegrityText = {
   mouseOnlyBadge: "Kun mus eller berøring",
   startingCamera: "Starter kameraet …",
   loadingModels: "Indlæser lokale billedgenkendelsesmodeller …",
-  checkingNow: "Tjekker …",
   cameraOn: (n, flagged) =>
     `Kamera tændt · ${n} ${s(n, "tjek", "tjek")}${flagged > 0 ? ` (${flagged} markeret)` : ""}`,
   cameraDenied: "Kameraet blev afvist",
@@ -90,6 +88,7 @@ export const da: IntegrityText = {
   phoneInView: (s) => `Telefon synlig i cirka ${s} s`,
   lookedDown: (s) => `Kiggede ned i cirka ${s} s, måske på en telefon eller noter`,
   tagLookingDown: "Kigger ned",
+  lasted: (f, s) => `${f} (ca. ${s} s)`,
   headSideways: "Hovedet er vendt til siden, væk fra skærmen",
   allClear: "Én person ser mod skærmen (tjekket i browseren).",
 
@@ -166,6 +165,9 @@ export const da: IntegrityText = {
     "Ansigtsgenkendelsen så, at hovedet var vendt til siden eller bøjet ned. Et enkelt blik er normalt; gentagne drejninger kan tyde på en ekstra skærm eller en telefon.",
   cameraStoppedTitle: "Kamerabilledet stoppede midt i testen",
   cameraStoppedDetail: "Adgangen til kameraet ophørte, før testen var færdig.",
+  slowedTitle: (s) => `Kameratjekket blev sjældnere: op til ${s} s mellem tjek`,
+  slowedDetail: (d) =>
+    `Computeren var belastet, så kameraet blev tjekket sjældnere end hvert andet sekund i ${d} af testen. Korte øjeblikke kan være gået ubemærket hen.`,
   cameraNotAllowedTitle: "Kameraet fik ikke tilladelse",
   cameraNotAllowedDetail:
     "Kameratjek var slået til, men browseren fik ikke lov at bruge webkameraet, så der kunne ikke laves tjek.",

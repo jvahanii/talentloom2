@@ -2209,10 +2209,8 @@ function Docs() {
                     icon: Camera,
                     text: (
                       <>
-                        Inside anti-cheat mode, tick <strong>Local webcam check</strong> to turn on
-                        periodic video-only checks (no audio). Choose an interval of{" "}
-                        <strong>~20s</strong>, <strong>~30s</strong> or <strong>~45s</strong>{" "}
-                        (randomised slightly so checks aren't predictable), and use{" "}
+                        Inside anti-cheat mode, tick <strong>Local webcam check</strong> to have a
+                        camera frame checked about every 2 seconds (video only, no audio). Use{" "}
                         <strong>Test camera</strong> before starting to check framing and lighting.
                       </>
                     ),
@@ -2222,10 +2220,9 @@ function Docs() {
                     text: (
                       <>
                         Detection runs 100% locally in your browser using MediaPipe — no images are
-                        ever uploaded to a server or sent to an external API. Each check looks for
-                        zero faces (left the frame), two or more faces (another person), a visible
-                        phone, a head turned sharply sideways or down, or a covered / very dark
-                        lens.
+                        ever uploaded to a server or sent to an external API. Each check looks for a
+                        phone, another person, nobody in front of the camera, a head turned sideways
+                        or down, and a covered or very dark lens.
                       </>
                     ),
                   },
@@ -2233,13 +2230,23 @@ function Docs() {
                     icon: Smartphone,
                     text: (
                       <>
-                        Between the checks, a quick scan every 2 seconds watches for phone use. On a
-                        slow or busy computer it scans less often, every 6 seconds at most, so the
-                        test stays smooth. A phone seen in two of three scans in a row is logged
-                        with how long it stayed in view. A phone in the lap is usually out of the
-                        camera's view, so a head kept bent down for about 8 seconds or more is
-                        logged too, as possible phone use (it can also be notes). Each moment is
-                        reported once, with one snapshot, and the candidate sees a notice.
+                        A finding is logged once it lasts: a phone or another person seen in two of
+                        three checks, nobody in front of the camera or a head turned sideways for
+                        about 4 seconds, a covered lens in two checks in a row. A phone in the lap
+                        is usually out of the camera's view, so a head kept bent down for about 8
+                        seconds or more is logged as possible phone use (it can also be notes). Each
+                        is reported once, with a snapshot and how long it lasted, and the candidate
+                        sees a notice.
+                      </>
+                    ),
+                  },
+                  {
+                    icon: Clock3,
+                    text: (
+                      <>
+                        On a slow or busy computer the checks run less often, every 6 seconds at
+                        most, so the test stays smooth. The integrity report then says so: how far
+                        apart the checks were at the slowest, and for how long.
                       </>
                     ),
                   },

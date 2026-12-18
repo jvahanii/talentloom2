@@ -17,7 +17,6 @@ export const is: IntegrityText = {
   camera: (sec) => `Staðbundin myndavélarskoðun (í vafranum, á um ${sec} sekúndna fresti)`,
   cameraHelp:
     "Keyrir staðbundið í vafranum þínum með MediaPipe (aðeins mynd, ekkert hljóð). Athugar fjölda andlita (0 eða 2+), hvort sími sést, hvort höfði er snúið frá og hvort linsan er hulin. Myndir fara aldrei úr tækinu þínu: myndum án athugasemda er hent strax og aðeins merktar myndir birtast tímabundið í skýrslunni.",
-  checkInterval: "Tími milli skoðana:",
   testCamera: "Prófa myndavélina",
   stopPreview: "Loka forskoðun",
   noWebcamApi: "Þessi vafri styður ekki vefmyndavél.",
@@ -32,7 +31,6 @@ export const is: IntegrityText = {
   mouseOnlyBadge: "Aðeins mús eða snerting",
   startingCamera: "Ræsir myndavélina…",
   loadingModels: "Hleður staðbundnum myndgreiningarlíkönum…",
-  checkingNow: "Skoðar…",
   cameraOn: (n, flagged) =>
     `Myndavél á · ${n} ${s(n, "skoðun", "skoðanir")}${flagged > 0 ? ` (${flagged} merktar)` : ""}`,
   cameraDenied: "Aðgangi að myndavél hafnað",
@@ -90,6 +88,7 @@ export const is: IntegrityText = {
   phoneInView: (s) => `Sími sýnilegur í um ${s} s`,
   lookedDown: (s) => `Horfði niður í um ${s} s, mögulega á síma eða minnispunkta`,
   tagLookingDown: "Horfir niður",
+  lasted: (f, s) => `${f} (um ${s} s)`,
   headSideways: "Höfðinu er snúið til hliðar, frá skjánum",
   allClear: "Einn einstaklingur horfir á skjáinn (skoðað í vafranum).",
 
@@ -167,6 +166,9 @@ export const is: IntegrityText = {
     "Andlitsgreiningin tók eftir að höfðinu var snúið til hliðar eða það hallaði niður. Stöku augnagotur eru eðlilegar; endurteknar hreyfingar geta bent til annars skjás eða síma.",
   cameraStoppedTitle: "Myndstraumur rofnaði í miðju prófi",
   cameraStoppedDetail: "Aðgangur að myndavélinni rofnaði áður en prófinu lauk.",
+  slowedTitle: (s) => `Myndavélarskoðun varð strjálli: allt að ${s} s á milli skoðana`,
+  slowedDetail: (d) =>
+    `Tölvan var undir álagi, svo myndavélin var skoðuð sjaldnar en á 2 s fresti í ${d} af prófinu. Stutt augnablik gætu hafa farið fram hjá.`,
   cameraNotAllowedTitle: "Myndavélin fékk ekki leyfi",
   cameraNotAllowedDetail:
     "Kveikt var á myndavélarskoðun en vafrinn fékk ekki aðgang að vefmyndavélinni svo engar skoðanir fóru fram.",

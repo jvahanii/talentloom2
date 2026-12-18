@@ -16,7 +16,6 @@ export const de: IntegrityText = {
   camera: (sec) => `Lokale Kameraprüfung (im Browser, etwa alle ${sec} s)`,
   cameraHelp:
     "Läuft lokal in deinem Browser mit MediaPipe (nur Bild, kein Ton). Prüft die Zahl der Gesichter (0 oder mindestens 2), ob ein Handy zu sehen ist, ob der Kopf abgewandt ist und ob die Linse verdeckt ist. Bilder verlassen nie dein Gerät: unauffällige Bilder werden sofort verworfen, und nur markierte Aufnahmen erscheinen vorübergehend im Bericht.",
-  checkInterval: "Prüfabstand:",
   testCamera: "Kamera testen",
   stopPreview: "Vorschau schließen",
   noWebcamApi: "Dieser Browser unterstützt keine Webcam.",
@@ -32,7 +31,6 @@ export const de: IntegrityText = {
   mouseOnlyBadge: "Nur Maus oder Touch",
   startingCamera: "Kamera wird gestartet …",
   loadingModels: "Lokale Bilderkennungsmodelle werden geladen …",
-  checkingNow: "Prüfung läuft …",
   cameraOn: (n, flagged) =>
     `Kamera an · ${n} ${s(n, "Prüfung", "Prüfungen")}${flagged > 0 ? ` (${flagged} markiert)` : ""}`,
   cameraDenied: "Kamerazugriff verweigert",
@@ -91,6 +89,7 @@ export const de: IntegrityText = {
   phoneInView: (s) => `Handy etwa ${s} s lang im Bild`,
   lookedDown: (s) => `Etwa ${s} s lang nach unten geschaut, vielleicht auf ein Handy oder Notizen`,
   tagLookingDown: "Blick nach unten",
+  lasted: (f, s) => `${f} (etwa ${s} s)`,
   headSideways: "Kopf zur Seite gedreht, weg vom Bildschirm",
   allClear: "Eine Person blickt auf den Bildschirm (im Browser geprüft).",
 
@@ -169,6 +168,9 @@ export const de: IntegrityText = {
     "Die Gesichtserkennung hat bemerkt, dass der Kopf zur Seite gedreht oder nach unten geneigt war. Gelegentliche Blicke sind normal; wiederholtes Wegdrehen kann auf einen zweiten Bildschirm oder ein Handy hindeuten.",
   cameraStoppedTitle: "Kamerabild mitten im Test abgebrochen",
   cameraStoppedDetail: "Der Kamerazugriff endete, bevor der Test fertig war.",
+  slowedTitle: (s) => `Kameraprüfung seltener: bis zu ${s} s zwischen den Prüfungen`,
+  slowedDetail: (d) =>
+    `Der Computer war ausgelastet, daher wurde die Kamera ${d} lang seltener als alle 2 s geprüft. Kurze Momente können unbemerkt geblieben sein.`,
   cameraNotAllowedTitle: "Kamerazugriff wurde nicht erlaubt",
   cameraNotAllowedDetail:
     "Die Kameraprüfung war eingeschaltet, aber der Browser durfte die Webcam nicht nutzen, daher fanden keine Prüfungen statt.",

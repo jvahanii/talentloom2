@@ -2,16 +2,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   analyzeCanvasLocally,
   loadLocalVisionModels,
-  scanCanvasForPhoneUse,
+  type LocalCameraAnalysisResult,
 } from "@/lib/localCameraAnalyzer";
 import {
-  PHONE_SCAN_MS,
-  endPhoneWatch,
-  newPhoneWatch,
+  SCAN_MS,
+  addToPace,
+  endWatch,
+  newWatch,
   nextScanInterval,
-  stepPhoneWatch,
-  type PhoneWatchEvent,
-} from "@/lib/phoneWatch";
+  stepWatch,
+  type ScanPace,
+  type WatchEvent,
+  type WatchKind,
+  type WatchScan,
+} from "@/lib/cameraWatch";
 import type { CameraCheckRecord, CameraSummary, IntegrityEventType } from "@/lib/aptitudeIntegrity";
 import type { IntegrityText } from "@/lib/integrityText";
 
@@ -25,7 +29,6 @@ export interface CameraMonitorState {
   checksCompleted: number;
   checksFailed: number;
   flaggedChecks: number;
-  checking: boolean;
   lastFinding: string | null;
   lastError: string | null;
   retryCamera: () => void;
@@ -40,11 +43,79 @@ const MAX_CAPTURE_WIDTH = 480;
 const MAX_THUMBNAIL_WIDTH = 360;
 const THUMBNAIL_JPEG_QUALITY = 0.68;
 const MAX_FLAGGED_THUMBNAILS = 12;
-const FIRST_CHECK_DELAY_MS = 5_000;
-/** The phone watch scans a smaller frame: it runs every couple of seconds. */
-const PHONE_SCAN_WIDTH = 320;
-/** A phone or looking-down finding within this long of the last one is the same moment. */
-const SAME_MOMENT_MS = 15_000;
+/** Failed checks kept in the report: with a check every 2 s they could fill it. */
+const MAX_ERROR_RECORDS = 3;
+/** After failed checks, wait longer each time, up to this long (a model that won't load). */
+const MAX_ERROR_DELAY_MS = 30_000;
+/** The check count on screen is brought up to date every this many checks. */
+const COUNT_EVERY = 5;
+
+/** The event each finding is reported as. */
+const EVENT_OF: Record<WatchKind, IntegrityEventType> = {
+  phone: "camera_phone_detected",
+  people: "camera_multiple_people",
+  covered: "camera_blocked",
+  nobody: "camera_no_person",
+  sideways: "camera_looking_away",
+  down: "camera_looking_away",
+};
+
+const CONFIDENCE_OF: Record<WatchKind, "low" | "medium" | "high"> = {
+  phone: "medium",
+  people: "medium",
+  covered: "high",
+  nobody: "medium",
+  sideways: "low",
+  down: "low",
+};
+
+/** What one check found, in the watch's terms. */
+function toWatchScan(r: LocalCameraAnalysisResult): Pick<WatchScan, "seen" | "maybe"> {
+  const seen: WatchScan["seen"] = {};
+  if (r.phoneOrCameraDetected) seen.phone = r.phoneScore ?? true;
+  if (r.multiplePeopleDetected) seen.people = r.personCount;
+  if (r.cameraBlockedOrDark) seen.covered = true;
+  if (r.candidateAbsent) seen.nobody = true;
+  if (r.lookingDirection === "sideways") seen.sideways = true;
+  if (r.lookingDirection === "down") seen.down = true;
+  // Someone there but no face found: the head may be bent too far down to see.
+  return { seen, maybe: { down: r.faceCount === 0 && r.personCount > 0 } };
+}
+
+/** What an episode is called when it starts (value: phone score or number of people). */
+function findingText(t: IntegrityText, e: Extract<WatchEvent, { kind: "start" }>): string {
+  switch (e.what) {
+    case "phone":
+      return t.phoneSeen(Math.round((e.value ?? 1) * 100));
+    case "people":
+      return t.peopleSeen(e.value ?? 2);
+    case "covered":
+      return t.lensCovered;
+    case "nobody":
+      return t.nobodySeen;
+    case "sideways":
+      return t.headSideways;
+    case "down":
+      return t.lookedDown(Math.round(e.durationMs / 1000));
+  }
+}
+
+function tagText(t: IntegrityText, what: WatchKind, value?: number): string {
+  switch (what) {
+    case "phone":
+      return t.tagPhone;
+    case "people":
+      return t.tagPeople(value ?? 2);
+    case "covered":
+      return t.tagCovered;
+    case "nobody":
+      return t.tagNobody;
+    case "sideways":
+      return t.tagLookingAway;
+    case "down":
+      return t.tagLookingDown;
+  }
+}
 
 function makeThumbnailDataUrl(source: HTMLCanvasElement): string | undefined {
   try {
@@ -63,16 +134,18 @@ function makeThumbnailDataUrl(source: HTMLCanvasElement): string | undefined {
   }
 }
 
+type CheckOutcome = { kind: "done"; tookMs: number } | { kind: "skipped" } | { kind: "error" };
+
 /**
- * Manages webcam access and 100% local, in-browser MediaPipe Vision analysis: a full
- * check about every 30 s (±5 s), and between them a quick scan every 2 s that watches
- * for phone use (a phone in view, or the head bent down for a while). The quick scan
- * slows down, to every 6 s at most, when the computer is slow or busy.
+ * Manages webcam access and 100% local, in-browser MediaPipe Vision analysis. A
+ * frame is checked about every 2 s; on a slow or busy computer the checks slow
+ * down (to every 6 s at most), and the report says so. What the checks find is
+ * reported as episodes: one entry, one snapshot and one notice each, with how long
+ * it lasted (src/lib/cameraWatch.ts has the rules).
  * Zero frames ever leave the browser — only short text observations are kept for the report.
  */
 export function useCameraProctor({
   enabled,
-  intervalSec,
   startedAtRef,
   currentQuestionRef,
   onFlagEvent,
@@ -81,7 +154,6 @@ export function useCameraProctor({
   /** What the findings and messages say; they are kept in the report as written. */
   text: IntegrityText;
   enabled: boolean;
-  intervalSec: number;
   startedAtRef: React.MutableRefObject<number>;
   currentQuestionRef: React.MutableRefObject<CurrentQuestionRef>;
   onFlagEvent: (type: IntegrityEventType, opts?: { detail?: string; notice?: string }) => void;
@@ -95,7 +167,6 @@ export function useCameraProctor({
   const [checksCompleted, setChecksCompleted] = useState(0);
   const [checksFailed, setChecksFailed] = useState(0);
   const [flaggedChecks, setFlaggedChecks] = useState(0);
-  const [checking, setChecking] = useState(false);
   const [lastFinding, setLastFinding] = useState<string | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
   const [attemptKey, setAttemptKey] = useState(0);
@@ -108,44 +179,23 @@ export function useCameraProctor({
   const stoppedRef = useRef(false);
   const permissionGrantedRef = useRef(false);
   const checksRef = useRef<CameraCheckRecord[]>([]);
+  const completedCountRef = useRef(0);
   const failedCountRef = useRef(0);
   const flaggedCountRef = useRef(0);
   // Read when a check runs, so a new text object doesn't restart the camera.
   const textRef = useRef(text);
   textRef.current = text;
-  // The phone watch: its scan timer and canvas, its state, the report entry of
-  // each episode in progress, and when each kind of finding was last flagged.
-  const scanTimerRef = useRef<number | undefined>(undefined);
-  const scanCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  // The interval in use, and how long a scan takes (averaged; null before the first).
-  const scanIntervalRef = useRef(PHONE_SCAN_MS);
-  const scanCostRef = useRef<number | null>(null);
-  const watchRef = useRef(newPhoneWatch());
-  const episodeCheckRef = useRef<{ phone: string | null; down: string | null }>({
-    phone: null,
-    down: null,
-  });
-  const lastFlagAtRef = useRef<Partial<Record<IntegrityEventType, number>>>({});
-
-  /**
-   * Flags a phone or looking-down finding once per moment: the quick scan and the
-   * full check often see the same thing, and an episode is flagged when it starts.
-   */
-  const flagOnce = useCallback(
-    (type: IntegrityEventType, atMs: number, opts: { detail: string; notice: string }) => {
-      const last = lastFlagAtRef.current[type];
-      lastFlagAtRef.current[type] = atMs;
-      if (last !== undefined && atMs - last < SAME_MOMENT_MS) return;
-      onFlagEvent(type, opts);
-    },
-    [onFlagEvent],
-  );
+  // The watch: its state, the report entry of each episode in progress, the
+  // interval in use, how long a check takes (averaged), and how much it slowed.
+  const watchRef = useRef(newWatch());
+  const episodeRecordRef = useRef<Partial<Record<WatchKind, string>>>({});
+  const intervalRef = useRef(SCAN_MS);
+  const costRef = useRef<number | null>(null);
+  const paceRef = useRef<ScanPace>({ longestMs: 0, slowedMs: 0 });
 
   const stopTracks = useCallback(() => {
     window.clearTimeout(timerRef.current);
     timerRef.current = undefined;
-    window.clearTimeout(scanTimerRef.current);
-    scanTimerRef.current = undefined;
     const s = streamRef.current;
     if (s) {
       for (const track of s.getTracks()) {
@@ -161,20 +211,66 @@ export function useCameraProctor({
     setStream(null);
   }, []);
 
-  const captureAndAnalyze = useCallback(async () => {
-    if (stoppedRef.current || inFlightRef.current) return;
-    if (typeof document !== "undefined" && document.hidden) return;
+  /** Puts an episode in the report: flagged when it starts, its length added when it ends. */
+  const recordWatchEvent = useCallback(
+    (e: WatchEvent, frame: HTMLCanvasElement | null) => {
+      const t = textRef.current;
+      if (e.kind === "start") {
+        const reason = findingText(t, e);
+        onFlagEvent(EVENT_OF[e.what], { detail: reason, notice: t.cameraNotice(reason) });
+        const cur = currentQuestionRef.current;
+        const record: CameraCheckRecord = {
+          id: `cam-${e.what}-${e.atMs}`,
+          atMs: e.atMs,
+          questionIndex: cur.index,
+          questionLabel: cur.label,
+          status: "flagged",
+          ...(e.what === "people" && e.value !== undefined ? { personCount: e.value } : {}),
+          flags: [tagText(t, e.what, e.value)],
+          reason,
+          confidence: CONFIDENCE_OF[e.what],
+          thumbnailDataUrl:
+            frame && flaggedCountRef.current < MAX_FLAGGED_THUMBNAILS
+              ? makeThumbnailDataUrl(frame)
+              : undefined,
+        };
+        checksRef.current = [...checksRef.current, record];
+        episodeRecordRef.current[e.what] = record.id;
+        flaggedCountRef.current += 1;
+        setFlaggedChecks(flaggedCountRef.current);
+        setChecksCompleted(completedCountRef.current);
+        setLastFinding(reason);
+        return;
+      }
+      // An episode ended: its entry now says how long it lasted.
+      const id = episodeRecordRef.current[e.what];
+      delete episodeRecordRef.current[e.what];
+      const seconds = Math.max(1, Math.round(e.durationMs / 1000));
+      checksRef.current = checksRef.current.map((c) => {
+        if (c.id !== id) return c;
+        const reason =
+          e.what === "phone"
+            ? t.phoneInView(seconds)
+            : e.what === "down"
+              ? t.lookedDown(seconds)
+              : t.lasted(c.reason, seconds);
+        return { ...c, reason };
+      });
+      if (Object.keys(episodeRecordRef.current).length === 0) setLastFinding(null);
+    },
+    [currentQuestionRef, onFlagEvent],
+  );
+
+  /** Takes a frame and checks it. */
+  const checkFrame = useCallback(async (): Promise<CheckOutcome> => {
+    if (stoppedRef.current || inFlightRef.current) return { kind: "skipped" };
+    if (typeof document !== "undefined" && document.hidden) return { kind: "skipped" };
     const video = videoRef.current;
     if (!video || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
-      return;
+      return { kind: "skipped" };
     }
-
     inFlightRef.current = true;
-    setChecking(true);
-
     const atMs = Math.max(0, Date.now() - startedAtRef.current);
-    const cur = currentQuestionRef.current;
-
     try {
       const scale = Math.min(1, MAX_CAPTURE_WIDTH / video.videoWidth);
       const width = Math.max(160, Math.round(video.videoWidth * scale));
@@ -184,198 +280,55 @@ export function useCameraProctor({
       if (canvas.width !== width) canvas.width = width;
       if (canvas.height !== height) canvas.height = height;
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
-      if (!ctx) return;
+      if (!ctx) return { kind: "skipped" };
+
+      const began = performance.now();
       ctx.drawImage(video, 0, 0, width, height);
+      const result = await analyzeCanvasLocally(canvas, textRef.current);
+      const tookMs = performance.now() - began;
+      if (stoppedRef.current) return { kind: "skipped" };
 
-      const t = textRef.current;
-      const result = await analyzeCanvasLocally(canvas, t);
-
-      if (stoppedRef.current) return;
-
-      const labels: string[] = [];
-      if (result.phoneOrCameraDetected) {
-        labels.push(t.tagPhone);
-        if (watchRef.current.phoneSince === null) {
-          flagOnce("camera_phone_detected", atMs, {
-            detail: result.reason,
-            notice: t.cameraNotice(result.reason),
-          });
-        }
+      completedCountRef.current += 1;
+      if (completedCountRef.current % COUNT_EVERY === 1) {
+        setChecksCompleted(completedCountRef.current);
       }
-      if (result.multiplePeopleDetected) {
-        labels.push(t.tagPeople(result.personCount));
-        onFlagEvent("camera_multiple_people", {
-          detail: result.reason,
-          notice: t.cameraNotice(result.reason),
-        });
-      }
-      if (result.cameraBlockedOrDark) {
-        labels.push(t.tagCovered);
-        onFlagEvent("camera_blocked", {
-          detail: result.reason,
-          notice: t.cameraNotice(result.reason),
-        });
-      }
-      if (result.candidateAbsent) {
-        labels.push(t.tagNobody);
-        onFlagEvent("camera_no_person", {
-          detail: result.reason,
-          notice: t.cameraNotice(result.reason),
-        });
-      }
-      if (result.lookingAwayDetected) {
-        labels.push(t.tagLookingAway);
-        if (watchRef.current.downSince === null) {
-          flagOnce("camera_looking_away", atMs, {
-            detail: result.reason,
-            notice: t.cameraNotice(result.reason),
-          });
-        }
-      }
-
-      const flagged = labels.length > 0;
-      const thumbnailDataUrl =
-        flagged && flaggedCountRef.current < MAX_FLAGGED_THUMBNAILS
-          ? makeThumbnailDataUrl(canvas)
-          : undefined;
-      const record: CameraCheckRecord = {
-        id: `cam-${Date.now()}-${checksRef.current.length}`,
+      const step = stepWatch(watchRef.current, {
         atMs,
-        questionIndex: cur.index,
-        questionLabel: cur.label,
-        status: flagged ? "flagged" : "ok",
-        personCount: result.personCount,
-        flags: labels,
-        reason: result.reason,
-        confidence: result.confidence,
-        thumbnailDataUrl,
-      };
-      checksRef.current = [...checksRef.current, record];
-      setChecksCompleted(checksRef.current.filter((c) => c.status !== "error").length);
-      if (flagged) {
-        flaggedCountRef.current += 1;
-        setFlaggedChecks(flaggedCountRef.current);
-        setLastFinding(result.reason);
-      } else {
-        setLastFinding(null);
-      }
+        intervalMs: intervalRef.current,
+        ...toWatchScan(result),
+      });
+      watchRef.current = step.state;
+      for (const e of step.events) recordWatchEvent(e, canvas);
       setLastError(null);
+      return { kind: "done", tookMs };
     } catch (err) {
-      if (stoppedRef.current) return;
+      if (stoppedRef.current) return { kind: "skipped" };
       // The library's own error text is English and technical; the visitor gets ours.
       console.warn("Local camera check failed", err);
       const message = textRef.current.cameraCheckFailed;
       failedCountRef.current += 1;
       setChecksFailed(failedCountRef.current);
       setLastError(message);
-      checksRef.current = [
-        ...checksRef.current,
-        {
-          id: `cam-err-${Date.now()}-${checksRef.current.length}`,
-          atMs,
-          questionIndex: cur.index,
-          questionLabel: cur.label,
-          status: "error",
-          flags: [],
-          reason: message,
-        },
-      ];
-    } finally {
-      inFlightRef.current = false;
-      setChecking(false);
-    }
-  }, [startedAtRef, currentQuestionRef, onFlagEvent, flagOnce]);
-
-  /** Puts an episode of the phone watch in the report: flagged when it starts, its length when it ends. */
-  const recordWatchEvent = useCallback(
-    (e: PhoneWatchEvent, frame: HTMLCanvasElement | null) => {
-      const t = textRef.current;
-      if (e.kind === "phone-start" || e.kind === "down-start") {
-        const phone = e.kind === "phone-start";
-        const reason = phone
-          ? t.phoneSeen(Math.round(e.score * 100))
-          : t.lookedDown(Math.round(e.durationMs / 1000));
-        flagOnce(phone ? "camera_phone_detected" : "camera_looking_away", e.atMs, {
-          detail: reason,
-          notice: t.cameraNotice(reason),
-        });
+      if (failedCountRef.current <= MAX_ERROR_RECORDS) {
         const cur = currentQuestionRef.current;
-        const record: CameraCheckRecord = {
-          id: `cam-${phone ? "phone" : "down"}-${e.atMs}`,
-          atMs: e.atMs,
-          questionIndex: cur.index,
-          questionLabel: cur.label,
-          status: "flagged",
-          flags: [phone ? t.tagPhone : t.tagLookingDown],
-          reason,
-          confidence: phone ? "medium" : "low",
-          thumbnailDataUrl:
-            frame && flaggedCountRef.current < MAX_FLAGGED_THUMBNAILS
-              ? makeThumbnailDataUrl(frame)
-              : undefined,
-        };
-        checksRef.current = [...checksRef.current, record];
-        episodeCheckRef.current[phone ? "phone" : "down"] = record.id;
-        flaggedCountRef.current += 1;
-        setFlaggedChecks(flaggedCountRef.current);
-        setLastFinding(reason);
-        return;
+        checksRef.current = [
+          ...checksRef.current,
+          {
+            id: `cam-err-${Date.now()}-${checksRef.current.length}`,
+            atMs,
+            questionIndex: cur.index,
+            questionLabel: cur.label,
+            status: "error",
+            flags: [],
+            reason: message,
+          },
+        ];
       }
-      // An episode ended: its entry now says how long it lasted.
-      const phone = e.kind === "phone-end";
-      const id = episodeCheckRef.current[phone ? "phone" : "down"];
-      episodeCheckRef.current[phone ? "phone" : "down"] = null;
-      const seconds = Math.max(1, Math.round(e.durationMs / 1000));
-      const reason = phone ? t.phoneInView(seconds) : t.lookedDown(seconds);
-      checksRef.current = checksRef.current.map((c) => (c.id === id ? { ...c, reason } : c));
-    },
-    [currentQuestionRef, flagOnce],
-  );
-
-  /**
-   * The quick scan of the phone watch. Returns how long the detection took (ms),
-   * or null when no scan was made (hidden tab, a full check running, an error).
-   */
-  const scanForPhoneUse = useCallback(async (): Promise<number | null> => {
-    if (stoppedRef.current || inFlightRef.current) return null;
-    if (typeof document !== "undefined" && document.hidden) return null;
-    const video = videoRef.current;
-    if (!video || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
-      return null;
-    }
-    inFlightRef.current = true;
-    try {
-      const scale = Math.min(1, PHONE_SCAN_WIDTH / video.videoWidth);
-      const width = Math.max(160, Math.round(video.videoWidth * scale));
-      const height = Math.max(120, Math.round(video.videoHeight * scale));
-      const canvas = scanCanvasRef.current ?? document.createElement("canvas");
-      scanCanvasRef.current = canvas;
-      if (canvas.width !== width) canvas.width = width;
-      if (canvas.height !== height) canvas.height = height;
-      const ctx = canvas.getContext("2d", { willReadFrequently: true });
-      if (!ctx) return null;
-      const began = performance.now();
-      ctx.drawImage(video, 0, 0, width, height);
-      const scan = await scanCanvasForPhoneUse(canvas);
-      const took = performance.now() - began;
-      if (stoppedRef.current) return null;
-      const atMs = Math.max(0, Date.now() - startedAtRef.current);
-      const step = stepPhoneWatch(watchRef.current, {
-        atMs,
-        ...scan,
-        intervalMs: scanIntervalRef.current,
-      });
-      watchRef.current = step.state;
-      for (const e of step.events) recordWatchEvent(e, canvas);
-      return took;
-    } catch (err) {
-      // A missed scan only leaves a gap; the full checks report failures.
-      console.warn("Phone scan failed", err);
-      return null;
+      return { kind: "error" };
     } finally {
       inFlightRef.current = false;
     }
-  }, [startedAtRef, recordWatchEvent]);
+  }, [startedAtRef, currentQuestionRef, recordWatchEvent]);
 
   useEffect(() => {
     if (!enabled) {
@@ -387,48 +340,46 @@ export function useCameraProctor({
 
     stoppedRef.current = false;
     let cancelled = false;
-    watchRef.current = newPhoneWatch();
-    episodeCheckRef.current = { phone: null, down: null };
-    scanIntervalRef.current = PHONE_SCAN_MS;
-    scanCostRef.current = null;
+    watchRef.current = newWatch();
+    episodeRecordRef.current = {};
+    intervalRef.current = SCAN_MS;
+    costRef.current = null;
 
-    // The phone watch's scans, one after another. Each measures how long it took
-    // and how late its timer fired, and sets the interval before the next one.
+    // The checks, one after another. Each measures how long it took and how late
+    // its timer fired, and sets the interval before the next one; the intervals
+    // used go into the pace, for the report.
     let warmedUp = false;
-    const scanLoop = () => {
+    let errorStreak = 0;
+    const loop = (delay: number) => {
       if (cancelled || stoppedRef.current) return;
-      const interval = scanIntervalRef.current;
-      const dueAt = performance.now() + interval;
-      scanTimerRef.current = window.setTimeout(() => {
-        const lateMs = performance.now() - dueAt;
-        void scanForPhoneUse().then((took) => {
-          if (took !== null && !warmedUp) {
-            // The first scan warms the detector up and is slow: it doesn't count.
-            warmedUp = true;
-          } else if (took !== null) {
-            const avg = scanCostRef.current;
-            scanCostRef.current = avg === null ? took : avg * 0.7 + took * 0.3;
-            scanIntervalRef.current = nextScanInterval({
-              current: interval,
-              avgScanMs: scanCostRef.current,
-              lateMs,
-            });
-          }
-          scanLoop();
-        });
-      }, interval);
-    };
-
-    const scheduleNext = (isFirst: boolean) => {
-      if (cancelled || stoppedRef.current) return;
-      const baseMs = Math.max(15, intervalSec) * 1000;
-      const jitterMs = Math.random() * 10_000 - 5_000;
-      const delay = isFirst
-        ? FIRST_CHECK_DELAY_MS
-        : Math.max(12_000, Math.round(baseMs + jitterMs));
+      const dueAt = performance.now() + delay;
       timerRef.current = window.setTimeout(() => {
-        void captureAndAnalyze().finally(() => {
-          scheduleNext(false);
+        const lateMs = Math.max(0, performance.now() - dueAt);
+        void checkFrame().then((outcome) => {
+          if (cancelled || stoppedRef.current) return;
+          if (outcome.kind === "error") {
+            errorStreak += 1;
+            loop(Math.min(MAX_ERROR_DELAY_MS, SCAN_MS * 2 ** errorStreak));
+            return;
+          }
+          const afterError = errorStreak > 0;
+          errorStreak = 0;
+          if (outcome.kind === "done") {
+            if (!warmedUp) {
+              // The first check warms the detector up and is slow: it doesn't count.
+              warmedUp = true;
+            } else {
+              if (!afterError) paceRef.current = addToPace(paceRef.current, delay + lateMs);
+              const avg = costRef.current;
+              costRef.current = avg === null ? outcome.tookMs : avg * 0.7 + outcome.tookMs * 0.3;
+              intervalRef.current = nextScanInterval({
+                current: intervalRef.current,
+                avgScanMs: costRef.current,
+                lateMs,
+              });
+            }
+          }
+          loop(intervalRef.current);
         });
       }, delay);
     };
@@ -499,9 +450,8 @@ export function useCameraProctor({
           .finally(() => {
             if (!cancelled && !stoppedRef.current) {
               setModelsLoading(false);
-              scheduleNext(true);
-              window.clearTimeout(scanTimerRef.current);
-              scanLoop();
+              window.clearTimeout(timerRef.current);
+              loop(SCAN_MS);
             }
           });
       } catch (err) {
@@ -524,15 +474,7 @@ export function useCameraProctor({
       stoppedRef.current = true;
       stopTracks();
     };
-  }, [
-    enabled,
-    intervalSec,
-    attemptKey,
-    captureAndAnalyze,
-    scanForPhoneUse,
-    onFlagEvent,
-    stopTracks,
-  ]);
+  }, [enabled, attemptKey, checkFrame, onFlagEvent, stopTracks]);
 
   const retryCamera = useCallback(() => {
     stopTracks();
@@ -543,17 +485,19 @@ export function useCameraProctor({
     stoppedRef.current = true;
     stopTracks();
     // Episodes still in progress end with the test.
-    for (const e of endPhoneWatch(watchRef.current)) recordWatchEvent(e, null);
-    watchRef.current = newPhoneWatch();
-    const checks = [...checksRef.current];
+    for (const e of endWatch(watchRef.current)) recordWatchEvent(e, null);
+    watchRef.current = newWatch();
+    const pace = paceRef.current;
     const summary: CameraSummary = {
       enabled,
       permissionGranted: permissionGrantedRef.current,
-      checksCompleted: checks.filter((c) => c.status !== "error").length,
+      checksCompleted: completedCountRef.current,
       checksFailed: failedCountRef.current,
       flaggedChecks: flaggedCountRef.current,
+      longestIntervalMs: pace.longestMs,
+      slowedMs: pace.slowedMs,
     };
-    return { checks, summary };
+    return { checks: [...checksRef.current], summary };
   }, [enabled, stopTracks, recordWatchEvent]);
 
   return {
@@ -565,7 +509,6 @@ export function useCameraProctor({
       checksCompleted,
       checksFailed,
       flaggedChecks,
-      checking,
       lastFinding,
       lastError,
       retryCamera,

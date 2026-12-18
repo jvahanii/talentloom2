@@ -14,7 +14,6 @@ export const fi: IntegrityText = {
   camera: (sec) => `Paikallinen kameratarkistus (selaimessa, noin ${sec} s välein)`,
   cameraHelp:
     "Toimii paikallisesti selaimessasi MediaPipen avulla (vain kuva, ei ääntä). Tarkistaa kasvojen määrän (0 tai vähintään 2), näkyykö puhelin, onko pää käännetty pois ja onko linssi peitetty. Kuvat eivät koskaan lähde laitteeltasi: kunnossa olevat kuvat hylätään heti, ja vain merkityt otokset näkyvät hetken raportissa.",
-  checkInterval: "Tarkistusväli:",
   testCamera: "Kokeile kameraa",
   stopPreview: "Lopeta esikatselu",
   noWebcamApi: "Tämä selain ei tue verkkokameraa.",
@@ -29,7 +28,6 @@ export const fi: IntegrityText = {
   mouseOnlyBadge: "Vain hiiri tai kosketus",
   startingCamera: "Käynnistetään kameraa…",
   loadingModels: "Ladataan paikallisia kuvantunnistusmalleja…",
-  checkingNow: "Tarkistetaan…",
   cameraOn: (n, flagged) =>
     `Kamera päällä · ${n} ${n === 1 ? "tarkistus" : "tarkistusta"}${flagged > 0 ? ` (${flagged} merkitty)` : ""}`,
   cameraDenied: "Kameran käyttö estetty",
@@ -88,6 +86,7 @@ export const fi: IntegrityText = {
   phoneInView: (s) => `Puhelin näkyvissä noin ${s} s`,
   lookedDown: (s) => `Katsoi alas noin ${s} s, ehkä puhelinta tai muistiinpanoja`,
   tagLookingDown: "Katse alhaalla",
+  lasted: (f, s) => `${f} (noin ${s} s)`,
   headSideways: "Pää on kääntynyt sivulle, pois näytöltä",
   allClear: "Yksi henkilö katsoo näyttöä (tarkistettu selaimessa).",
 
@@ -166,6 +165,9 @@ export const fi: IntegrityText = {
     "Kasvojen tunnistus havaitsi pään kääntyneen sivulle tai painuneen alas. Satunnaiset vilkaisut ovat normaaleja, mutta toistuvat käännökset voivat viitata toiseen näyttöön tai puhelimeen.",
   cameraStoppedTitle: "Kamerakuva katkesi kesken testin",
   cameraStoppedDetail: "Kameran käyttö päättyi ennen kuin testi oli valmis.",
+  slowedTitle: (s) => `Kameratarkistus harveni: enintään ${s} s tarkistusten välillä`,
+  slowedDetail: (d) =>
+    `Kone oli kuormittunut, joten kameraa tarkistettiin harvemmin kuin 2 s välein yhteensä ${d} testin aikana. Lyhyet hetket ovat voineet jäädä huomaamatta.`,
   cameraNotAllowedTitle: "Kameralle ei annettu lupaa",
   cameraNotAllowedDetail:
     "Kameratarkistus oli valittuna, mutta selain ei saanut käyttää verkkokameraa, joten tarkistuksia ei voitu tehdä.",

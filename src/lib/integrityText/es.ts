@@ -16,7 +16,6 @@ export const es: IntegrityText = {
   camera: (sec) => `Comprobación local con la cámara (en el navegador, cada ~${sec} s)`,
   cameraHelp:
     "Se ejecuta localmente en tu navegador con MediaPipe (solo imagen, sin audio). Comprueba cuántas caras hay (0 o 2 o más), si se ve un móvil, si la cabeza está girada y si la lente está tapada. Las imágenes nunca salen de tu dispositivo: las que no tienen nada se descartan al instante y solo las marcadas aparecen temporalmente en el informe.",
-  checkInterval: "Intervalo:",
   testCamera: "Probar la cámara",
   stopPreview: "Cerrar la vista previa",
   noWebcamApi: "Este navegador no admite cámara web.",
@@ -33,7 +32,6 @@ export const es: IntegrityText = {
   mouseOnlyBadge: "Solo ratón o táctil",
   startingCamera: "Iniciando la cámara…",
   loadingModels: "Cargando los modelos locales de visión…",
-  checkingNow: "Comprobando…",
   cameraOn: (n, flagged) =>
     `Cámara activa · ${n} ${s(n, "comprobación", "comprobaciones")}${flagged > 0 ? ` (${flagged} ${s(flagged, "marcada", "marcadas")})` : ""}`,
   cameraDenied: "Acceso a la cámara denegado",
@@ -93,6 +91,7 @@ export const es: IntegrityText = {
   phoneInView: (s) => `Teléfono visible durante unos ${s} s`,
   lookedDown: (s) => `Miró hacia abajo durante unos ${s} s, quizá un teléfono o apuntes`,
   tagLookingDown: "Mirando hacia abajo",
+  lasted: (f, s) => `${f} (unos ${s} s)`,
   headSideways: "Cabeza girada hacia un lado, fuera de la pantalla",
   allClear: "Una persona mirando a la pantalla (comprobado en el navegador).",
 
@@ -170,6 +169,9 @@ export const es: IntegrityText = {
     "La detección facial notó la cabeza girada hacia un lado o inclinada hacia abajo. Alguna mirada ocasional es normal; los giros repetidos pueden indicar una segunda pantalla o un móvil.",
   cameraStoppedTitle: "La imagen de la cámara se cortó a mitad de la prueba",
   cameraStoppedDetail: "El acceso a la cámara terminó antes de acabar la prueba.",
+  slowedTitle: (s) => `Comprobaciones de cámara más espaciadas: hasta ${s} s entre una y otra`,
+  slowedDetail: (d) =>
+    `El ordenador estaba ocupado, así que la cámara se comprobó con menos frecuencia que cada 2 s durante ${d} de la prueba. Algunos momentos breves pueden haber pasado desapercibidos.`,
   cameraNotAllowedTitle: "No se dio permiso a la cámara",
   cameraNotAllowedDetail:
     "La comprobación con cámara estaba activada, pero el navegador no pudo usar la cámara web, así que no se hizo ninguna comprobación.",

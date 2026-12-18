@@ -15,7 +15,6 @@ export const en: IntegrityText = {
   camera: (sec) => `Local webcam check (in-browser, every ~${sec}s)`,
   cameraHelp:
     "Runs locally in your browser via MediaPipe (video only, no audio). Checks face count (0 or 2+), phone visibility, head turned away, and covered lens. Images never leave your device — clean frames are discarded immediately, and only flagged snapshots are shown temporarily in the report.",
-  checkInterval: "Check interval:",
   testCamera: "Test camera",
   stopPreview: "Stop preview",
   noWebcamApi: "Webcam is not supported in this browser.",
@@ -30,7 +29,6 @@ export const en: IntegrityText = {
   mouseOnlyBadge: "Mouse / touch only",
   startingCamera: "Starting camera…",
   loadingModels: "Loading local vision models…",
-  checkingNow: "Running local check…",
   cameraOn: (n, flagged) =>
     `Local camera on · ${n} ${s(n, "check", "checks")}${flagged > 0 ? ` (${flagged} flagged)` : ""}`,
   cameraDenied: "Camera permission denied",
@@ -88,6 +86,7 @@ export const en: IntegrityText = {
   phoneInView: (s) => `Phone in view for about ${s} s`,
   lookedDown: (s) => `Looked down for about ${s} s, possibly at a phone or notes`,
   tagLookingDown: "Looking down",
+  lasted: (f, s) => `${f} (about ${s} s)`,
   headSideways: "Head turned sideways away from screen",
   allClear: "1 person facing the screen (local browser check).",
 
@@ -162,6 +161,9 @@ export const en: IntegrityText = {
     "Local face-landmark check noticed the head turned sideways or pitched down. Occasional glances are normal; repeated turns can indicate a second screen or phone.",
   cameraStoppedTitle: "Webcam stream disconnected mid-test",
   cameraStoppedDetail: "Camera access ended before the test finished.",
+  slowedTitle: (s) => `Camera checks slowed down: up to ${s} s between checks`,
+  slowedDetail: (d) =>
+    `The computer was busy, so the camera was checked less often than every 2 s for ${d} of the test. Short moments may have gone unseen.`,
   cameraNotAllowedTitle: "Camera permission was not granted",
   cameraNotAllowedDetail:
     "Camera check mode was turned on, but the browser did not receive webcam access so visual checks could not run.",

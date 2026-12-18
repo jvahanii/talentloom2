@@ -154,7 +154,6 @@ describe("evaluateIntegrity", () => {
         ...DEFAULT_INTEGRITY_SETTINGS,
         enabled: true,
         cameraMonitoring: true,
-        cameraIntervalSec: 30,
       },
       events: [
         {
@@ -320,5 +319,38 @@ describe("localCameraAnalyzer", () => {
     strictEqual(res.multiplePeopleDetected, true);
     strictEqual(res.phoneOrCameraDetected, true);
     strictEqual(res.personCount, 2);
+  });
+
+  test("tells when the camera checks slowed down, without lowering the score", () => {
+    const summary = {
+      enabled: true,
+      permissionGranted: true,
+      checksCompleted: 80,
+      checksFailed: 0,
+      flaggedChecks: 0,
+    };
+    const camera = { ...DEFAULT_INTEGRITY_SETTINGS, enabled: true, cameraMonitoring: true };
+    const steady = evaluateIntegrity(
+      baseSnapshot({
+        settings: camera,
+        cameraSummary: { ...summary, longestIntervalMs: 2_300, slowedMs: 0 },
+      }),
+    );
+    strictEqual(
+      steady.flags.some((f) => f.id === "camera-slowed"),
+      false,
+    );
+    const slowed = evaluateIntegrity(
+      baseSnapshot({
+        settings: camera,
+        cameraSummary: { ...summary, longestIntervalMs: 6_000, slowedMs: 95_000 },
+      }),
+    );
+    const flag = slowed.flags.find((f) => f.id === "camera-slowed");
+    strictEqual(flag?.severity, "info");
+    ok(flag?.title.includes("6 s"), flag?.title);
+    strictEqual(slowed.score, steady.score);
+    const text = formatIntegrityReportText(baseSnapshot({ settings: camera }), slowed);
+    ok(text.includes("Camera checks slowed down"), text);
   });
 });

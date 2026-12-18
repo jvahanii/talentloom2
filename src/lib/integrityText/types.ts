@@ -17,7 +17,6 @@ export type IntegrityText = {
   fullscreenHelp: string;
   camera: (seconds: number) => string;
   cameraHelp: string;
-  checkInterval: string;
   testCamera: string;
   stopPreview: string;
   noWebcamApi: string;
@@ -32,7 +31,6 @@ export type IntegrityText = {
   mouseOnlyBadge: string;
   startingCamera: string;
   loadingModels: string;
-  checkingNow: string;
   cameraOn: (checks: number, flagged: number) => string;
   cameraDenied: string;
   cameraDisconnected: string;
@@ -91,6 +89,8 @@ export type IntegrityText = {
   /** The phone watch: the head stayed bent down for about this many seconds. */
   lookedDown: (seconds: number) => string;
   tagLookingDown: string;
+  /** A camera finding and about how long it lasted. */
+  lasted: (finding: string, seconds: number) => string;
   headSideways: string;
   allClear: string;
 
@@ -135,6 +135,9 @@ export type IntegrityText = {
   lookingAwayDetail: string;
   cameraStoppedTitle: string;
   cameraStoppedDetail: string;
+  /** The camera checks slowed down on a busy computer: the longest gap, and for how long. */
+  slowedTitle: (seconds: number) => string;
+  slowedDetail: (duration: string) => string;
   cameraNotAllowedTitle: string;
   cameraNotAllowedDetail: string;
 

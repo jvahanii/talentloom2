@@ -16,7 +16,6 @@ export const sv: IntegrityText = {
   camera: (sec) => `Lokal kamerakontroll (i webbläsaren, ungefär var ${sec}:e sekund)`,
   cameraHelp:
     "Körs lokalt i din webbläsare med MediaPipe (bara bild, inget ljud). Kontrollerar antalet ansikten (0 eller minst 2), om en telefon syns, om huvudet är vänt bort och om linsen är täckt. Bilderna lämnar aldrig din enhet: bilder utan anmärkning kastas direkt, och bara flaggade bilder visas tillfälligt i rapporten.",
-  checkInterval: "Kontrollintervall:",
   testCamera: "Testa kameran",
   stopPreview: "Stäng förhandsvisningen",
   noWebcamApi: "Webbkamera stöds inte i den här webbläsaren.",
@@ -31,7 +30,6 @@ export const sv: IntegrityText = {
   mouseOnlyBadge: "Endast mus eller pekskärm",
   startingCamera: "Startar kameran…",
   loadingModels: "Laddar lokala bildigenkänningsmodeller…",
-  checkingNow: "Kontrollerar…",
   cameraOn: (n, flagged) =>
     `Kameran på · ${n} ${s(n, "kontroll", "kontroller")}${flagged > 0 ? ` (${flagged} flaggade)` : ""}`,
   cameraDenied: "Kameran nekades",
@@ -90,6 +88,7 @@ export const sv: IntegrityText = {
   phoneInView: (s) => `Telefon synlig i cirka ${s} s`,
   lookedDown: (s) => `Tittade ner i cirka ${s} s, kanske på en telefon eller anteckningar`,
   tagLookingDown: "Tittar ner",
+  lasted: (f, s) => `${f} (cirka ${s} s)`,
   headSideways: "Huvudet är vänt åt sidan, bort från skärmen",
   allClear: "En person tittar mot skärmen (kontrollerat i webbläsaren).",
 
@@ -166,6 +165,9 @@ export const sv: IntegrityText = {
     "Ansiktsigenkänningen märkte att huvudet var vänt åt sidan eller böjt nedåt. Enstaka blickar är normala; upprepade vändningar kan tyda på en andra skärm eller en telefon.",
   cameraStoppedTitle: "Kamerabilden bröts mitt i testet",
   cameraStoppedDetail: "Tillgången till kameran upphörde innan testet var klart.",
+  slowedTitle: (s) => `Kamerakontrollen glesades ut: upp till ${s} s mellan kontrollerna`,
+  slowedDetail: (d) =>
+    `Datorn var belastad, så kameran kontrollerades mer sällan än varannan sekund under ${d} av testet. Korta ögonblick kan ha gått obemärkta förbi.`,
   cameraNotAllowedTitle: "Kameran fick inte tillstånd",
   cameraNotAllowedDetail:
     "Kamerakontrollen var påslagen, men webbläsaren fick inte använda webbkameran, så inga kontroller kunde göras.",

@@ -167,7 +167,6 @@ export function useIntegrityMonitor({
 
   const cameraProctor = useCameraProctor({
     enabled: enabled && settings.cameraMonitoring,
-    intervalSec: settings.cameraIntervalSec || 30,
     startedAtRef,
     currentQuestionRef: currentRef,
     onFlagEvent: pushEvent,

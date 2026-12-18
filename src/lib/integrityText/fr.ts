@@ -17,7 +17,6 @@ export const fr: IntegrityText = {
   camera: (sec) => `Vérification locale par webcam (dans le navigateur, toutes les ~${sec} s)`,
   cameraHelp:
     "Fonctionne localement dans votre navigateur avec MediaPipe (image seule, pas de son). Vérifie le nombre de visages (0 ou 2 et plus), la présence d'un téléphone, une tête détournée et un objectif masqué. Les images ne quittent jamais votre appareil : celles sans anomalie sont supprimées aussitôt, et seules les images signalées apparaissent temporairement dans le rapport.",
-  checkInterval: "Intervalle :",
   testCamera: "Tester la caméra",
   stopPreview: "Fermer l'aperçu",
   noWebcamApi: "Ce navigateur ne prend pas en charge la webcam.",
@@ -34,7 +33,6 @@ export const fr: IntegrityText = {
   mouseOnlyBadge: "Souris ou tactile uniquement",
   startingCamera: "Démarrage de la caméra…",
   loadingModels: "Chargement des modèles de vision locaux…",
-  checkingNow: "Vérification en cours…",
   cameraOn: (n, flagged) =>
     `Caméra active · ${n} ${s(n, "vérification", "vérifications")}${flagged > 0 ? ` (${flagged} ${s(flagged, "signalée", "signalées")})` : ""}`,
   cameraDenied: "Accès à la caméra refusé",
@@ -98,6 +96,7 @@ export const fr: IntegrityText = {
   lookedDown: (s) =>
     `A regardé vers le bas pendant environ ${s} s, peut-être un téléphone ou des notes`,
   tagLookingDown: "Regard vers le bas",
+  lasted: (f, s) => `${f} (environ ${s} s)`,
   headSideways: "Tête tournée sur le côté, hors de l'écran",
   allClear: "Une personne face à l'écran (vérifié dans le navigateur).",
 
@@ -176,6 +175,10 @@ export const fr: IntegrityText = {
     "La détection du visage a remarqué la tête tournée sur le côté ou penchée vers le bas. Un coup d'œil occasionnel est normal ; des mouvements répétés peuvent indiquer un second écran ou un téléphone.",
   cameraStoppedTitle: "Flux de la webcam interrompu en cours de test",
   cameraStoppedDetail: "L'accès à la caméra a pris fin avant la fin du test.",
+  slowedTitle: (s) =>
+    `Vérifications de la caméra espacées : jusqu'à ${s} s entre deux vérifications`,
+  slowedDetail: (d) =>
+    `L'ordinateur était chargé : la caméra a été vérifiée moins souvent que toutes les 2 s pendant ${d} du test. De brefs moments ont pu passer inaperçus.`,
   cameraNotAllowedTitle: "L'accès à la caméra n'a pas été accordé",
   cameraNotAllowedDetail:
     "La vérification par caméra était activée, mais le navigateur n'a pas eu accès à la webcam, si bien qu'aucune vérification n'a pu être faite.",

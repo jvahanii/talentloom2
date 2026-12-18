@@ -1,6 +1,7 @@
 /* Anti-cheat & integrity evaluation engine for aptitude tests.
  * Collects browser focus, shortcut, and per-question behavioral signals
  * and computes a transparent integrity report for recruiters. */
+import { SCAN_MS, SLOWED_FROM_MS } from "./cameraWatch";
 import { en as INTEGRITY_EN } from "./integrityText/en";
 import type { IntegrityText } from "./integrityText/types";
 
@@ -77,6 +78,10 @@ export interface CameraSummary {
   checksCompleted: number;
   checksFailed: number;
   flaggedChecks: number;
+  /** The longest interval between two checks (ms): checks slow down on a busy computer. */
+  longestIntervalMs?: number;
+  /** Time the checks ran slower than every 2 s (ms). */
+  slowedMs?: number;
 }
 
 export interface IntegritySettings {
@@ -85,10 +90,11 @@ export interface IntegritySettings {
   mouseOnly: boolean;
   /** Request fullscreen at start and warn if exited. */
   requireFullscreen: boolean;
-  /** Periodically analyze webcam snapshots (~30s) for phones, second person, or leaving frame. */
+  /**
+   * Check a webcam frame about every 2 s (less often on a busy computer) for a phone,
+   * a second person, leaving the frame, looking away or a covered lens.
+   */
   cameraMonitoring: boolean;
-  /** Nominal interval in seconds between camera snapshots (randomized ±5s). */
-  cameraIntervalSec: number;
 }
 
 export const DEFAULT_INTEGRITY_SETTINGS: IntegritySettings = {
@@ -96,7 +102,6 @@ export const DEFAULT_INTEGRITY_SETTINGS: IntegritySettings = {
   mouseOnly: true,
   requireFullscreen: true,
   cameraMonitoring: false,
-  cameraIntervalSec: 30,
 };
 
 export interface IntegritySnapshot {
@@ -419,6 +424,18 @@ export function evaluateIntegrity(
     });
   }
 
+  // The checks slowed down on a busy computer: the reviewer should know the
+  // camera was watched less closely. Not the candidate's doing, so no penalty.
+  const longest = snapshot.cameraSummary?.longestIntervalMs ?? 0;
+  if (snapshot.cameraSummary?.enabled && longest >= SLOWED_FROM_MS) {
+    flags.push({
+      id: "camera-slowed",
+      severity: "info",
+      title: t.slowedTitle(Math.round(longest / 1000)),
+      detail: t.slowedDetail(formatShortDuration(snapshot.cameraSummary.slowedMs ?? 0)),
+    });
+  }
+
   const score = Math.max(0, Math.min(100, Math.round(100 - penalty)));
   const verdict: IntegrityVerdict = score >= 80 ? "high" : score >= 50 ? "medium" : "low";
   const verdictLabel = t.verdicts[verdict];
@@ -476,7 +493,7 @@ export function formatIntegrityReportText(
     t.textBlocked(report.blockedActionCount, report.shortcutCount, report.fullscreenExitCount),
     t.textMode(
       snapshot.settings.mouseOnly,
-      snapshot.settings.cameraMonitoring ? snapshot.settings.cameraIntervalSec : null,
+      snapshot.settings.cameraMonitoring ? SCAN_MS / 1000 : null,
     ),
   ];
 
