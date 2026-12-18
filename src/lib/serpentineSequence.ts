@@ -23,7 +23,7 @@ export const BEAD_SHAPES = [
   "rosette",
 ] as const;
 export type BeadShape = (typeof BEAD_SHAPES)[number];
-export const BEAD_COLORS = ["blue", "yellow", "black", "white", "grey"] as const;
+export const BEAD_COLORS = ["pink", "turquoise", "black", "white", "grey"] as const;
 export type BeadColor = (typeof BEAD_COLORS)[number];
 export type BeadSize = 0 | 1 | 2;
 const BEAD_SIZES: BeadSize[] = [0, 1, 2];

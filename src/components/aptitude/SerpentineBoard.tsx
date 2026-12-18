@@ -16,16 +16,16 @@ type Op =
 const INK = "#1c1c1c";
 const PINK = "#e86fa6";
 const PAINT: Record<BeadColor, string> = {
-  blue: "#1846e0",
-  yellow: "#ffe11a",
+  pink: "#e0167f",
+  turquoise: "#1ec8bd",
   black: "#151515",
   white: "#ffffff",
   grey: "#8f8f8f",
 };
 /** The dot shows white on dark figures and black on light ones. */
 const DOT: Record<BeadColor, string> = {
-  blue: "#ffffff",
-  yellow: INK,
+  pink: "#ffffff",
+  turquoise: INK,
   black: "#ffffff",
   white: INK,
   grey: INK,
