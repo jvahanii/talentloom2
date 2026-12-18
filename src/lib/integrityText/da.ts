@@ -104,6 +104,8 @@ export const da: IntegrityText = {
   microphoneDisconnected: "Mikrofonen blev afbrudt",
   microphoneUnavailable: "Mikrofonen er ikke tilgængelig",
   retryMicrophone: "Prøv mikrofonen igen",
+  askingMicrophone: "Beder om adgang til mikrofonen …",
+  microphoneReady: "Mikrofonen er tilladt. Der lyttes kun til den under testen.",
   voicesNotice: "Der blev hørt mere end én stemme – registreret i rapporten.",
   microphoneEnded: "Mikrofonen holdt op med at virke, før testen var færdig",
   microphoneEndedNotice: "Mikrofonen blev afbrudt – registreret i rapporten.",

@@ -102,6 +102,8 @@ export const fi: IntegrityText = {
   microphoneDisconnected: "Mikrofoni irrotettu",
   microphoneUnavailable: "Mikrofoni ei ole käytettävissä",
   retryMicrophone: "Yritä mikrofonia uudelleen",
+  askingMicrophone: "Pyydetään lupaa mikrofoniin…",
+  microphoneReady: "Mikrofoni on sallittu. Sitä kuunnellaan vain testin aikana.",
   voicesNotice: "Kuului useampi kuin yksi ääni – kirjattu luotettavuusraporttiin.",
   microphoneEnded: "Mikrofoni lakkasi toimimasta ennen testin loppua",
   microphoneEndedNotice: "Mikrofoni irtosi – kirjattu luotettavuusraporttiin.",

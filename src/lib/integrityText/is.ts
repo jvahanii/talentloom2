@@ -104,6 +104,8 @@ export const is: IntegrityText = {
   microphoneDisconnected: "Hljóðneminn aftengdist",
   microphoneUnavailable: "Hljóðnemi ekki tiltækur",
   retryMicrophone: "Reyna hljóðnemann aftur",
+  askingMicrophone: "Biður um aðgang að hljóðnema…",
+  microphoneReady: "Hljóðneminn er leyfður. Aðeins er hlustað á hann á meðan prófinu stendur.",
   voicesNotice: "Fleiri en ein rödd heyrðist – skráð í áreiðanleikaskýrsluna.",
   microphoneEnded: "Hljóðneminn hætti að virka áður en prófinu lauk",
   microphoneEndedNotice: "Hljóðneminn aftengdist – skráð í áreiðanleikaskýrsluna.",

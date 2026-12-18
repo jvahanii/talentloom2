@@ -107,6 +107,8 @@ export const es: IntegrityText = {
   microphoneDisconnected: "Micrófono desconectado",
   microphoneUnavailable: "Micrófono no disponible",
   retryMicrophone: "Reintentar micrófono",
+  askingMicrophone: "Pidiendo acceso al micrófono…",
+  microphoneReady: "Micrófono permitido. Solo se escucha durante la prueba.",
   voicesNotice: "Se oyó más de una voz: queda en el informe de integridad.",
   microphoneEnded: "El micrófono dejó de funcionar antes de acabar la prueba",
   microphoneEndedNotice: "Micrófono desconectado: queda en el informe de integridad.",

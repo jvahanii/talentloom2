@@ -109,6 +109,9 @@ export type IntegrityText = {
   microphoneDisconnected: string;
   microphoneUnavailable: string;
   retryMicrophone: string;
+  /** Before the test: the permission is being asked for, or was given. */
+  askingMicrophone: string;
+  microphoneReady: string;
   voicesNotice: string;
   microphoneEnded: string;
   microphoneEndedNotice: string;

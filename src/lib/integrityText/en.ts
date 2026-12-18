@@ -102,6 +102,8 @@ export const en: IntegrityText = {
   microphoneDisconnected: "Microphone disconnected",
   microphoneUnavailable: "Microphone unavailable",
   retryMicrophone: "Retry microphone",
+  askingMicrophone: "Requesting microphone permission…",
+  microphoneReady: "Microphone allowed. It is listened to only during the test.",
   voicesNotice: "More than one voice was heard — recorded in integrity report.",
   microphoneEnded: "Microphone stopped before test finished",
   microphoneEndedNotice: "Microphone disconnected — recorded in integrity report.",

@@ -112,6 +112,8 @@ export const fr: IntegrityText = {
   microphoneDisconnected: "Micro déconnecté",
   microphoneUnavailable: "Micro indisponible",
   retryMicrophone: "Réessayer le micro",
+  askingMicrophone: "Demande d'accès au micro…",
+  microphoneReady: "Micro autorisé. Il n'est écouté que pendant le test.",
   voicesNotice: "Plus d'une voix a été entendue : consigné dans le rapport d'intégrité.",
   microphoneEnded: "Le micro s'est arrêté avant la fin du test",
   microphoneEndedNotice: "Micro déconnecté : consigné dans le rapport d'intégrité.",

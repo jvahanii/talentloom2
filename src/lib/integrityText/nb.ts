@@ -104,6 +104,8 @@ export const nb: IntegrityText = {
   microphoneDisconnected: "Mikrofonen ble koblet fra",
   microphoneUnavailable: "Mikrofonen er ikke tilgjengelig",
   retryMicrophone: "Prøv mikrofonen igjen",
+  askingMicrophone: "Ber om tilgang til mikrofonen …",
+  microphoneReady: "Mikrofonen er tillatt. Det lyttes til den bare under testen.",
   voicesNotice: "Mer enn én stemme ble hørt – registrert i rapporten.",
   microphoneEnded: "Mikrofonen sluttet å virke før testen var ferdig",
   microphoneEndedNotice: "Mikrofonen ble koblet fra – registrert i rapporten.",

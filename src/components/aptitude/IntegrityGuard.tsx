@@ -29,6 +29,7 @@ import {
   type IntegritySnapshot,
 } from "@/lib/aptitudeIntegrity";
 import type { IntegrityMonitor } from "@/components/aptitude/useIntegrityMonitor";
+import { useDeviceAccess } from "@/components/aptitude/deviceAccess";
 import { INTEGRITY_EN, type IntegrityText } from "@/lib/integrityText";
 import { BTN_PRIMARY, BTN_SECONDARY, LABEL, MUTED } from "@/components/aptitude/PuzzleParts";
 import { SCAN_MS } from "@/lib/cameraWatch";
@@ -87,6 +88,17 @@ export function AntiCheatSetting({
   const [testingCam, setTestingCam] = useState(false);
   const [testStream, setTestStream] = useState<MediaStream | null>(null);
   const [testCamError, setTestCamError] = useState<string | null>(null);
+  // The browser's permission prompt takes the focus from the page, which during
+  // the test would count as leaving it: ask here, as soon as a device is ticked.
+  // The camera's preview asks for the camera; the microphone is asked for on its own.
+  const cameraWanted = settings.enabled && settings.cameraMonitoring;
+  useEffect(() => {
+    if (cameraWanted) setTestingCam(true);
+  }, [cameraWanted]);
+  const mic = useDeviceAccess(
+    "microphone",
+    settings.enabled && settings.microphoneMonitoring === true,
+  );
 
   useEffect(() => {
     if (!testingCam || !settings.enabled || !settings.cameraMonitoring) {
@@ -256,6 +268,35 @@ export function AntiCheatSetting({
               <span className={`block text-xs ${MUTED}`}>{t.microphoneHelp}</span>
             </span>
           </label>
+          {mic.access !== "idle" && (
+            <div className="pl-6 text-xs" role="status" aria-live="polite">
+              {mic.access === "asking" ? (
+                <p className={MUTED}>{t.askingMicrophone}</p>
+              ) : mic.access === "granted" ? (
+                <p className="inline-flex items-center gap-1.5 text-foreground/85">
+                  <Check
+                    className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400"
+                    aria-hidden
+                  />
+                  {t.microphoneReady}
+                </p>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-[#c2185b] dark:text-[#ff8bbb]">
+                    {mic.access === "denied" ? t.microphoneDeniedRetry : t.noMicrophone}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={mic.retry}
+                    className="inline-flex items-center gap-1 rounded-[7px] border border-foreground/25 bg-background px-2.5 py-0.5 font-semibold text-foreground hover:border-foreground/50"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+                    {t.retryMicrophone}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </fieldset>

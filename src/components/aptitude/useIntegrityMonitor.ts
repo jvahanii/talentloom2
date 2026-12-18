@@ -10,6 +10,9 @@ import {
   type QuestionBehavior,
 } from "@/lib/aptitudeIntegrity";
 
+/** How long a permission prompt may keep the focus without it counting as leaving the test. */
+const PERMISSION_GRACE_MS = 30_000;
+
 export interface QuestionOutcome {
   index: number;
   label: string;
@@ -183,6 +186,16 @@ export function useIntegrityMonitor({
     text,
   });
 
+  // While the browser asks for the camera or the microphone, its prompt has the
+  // focus: that is not leaving the test. (The setting asks before the test, so
+  // this matters only when the permission was not given then.) Only for a
+  // while: a device that never gets going must not switch the watch off.
+  const askingSinceRef = useRef<number | null>(null);
+  const asking =
+    cameraProctor.state.status === "requesting" || voiceProctor.state.status === "requesting";
+  if (!asking) askingSinceRef.current = null;
+  else if (askingSinceRef.current === null) askingSinceRef.current = Date.now();
+
   // Flush time into the previous question whenever the active question changes.
   useEffect(() => {
     const now = Date.now();
@@ -253,6 +266,8 @@ export function useIntegrityMonitor({
     };
 
     const onBlur = () => {
+      const since = askingSinceRef.current;
+      if (since !== null && Date.now() - since < PERMISSION_GRACE_MS && !document.hidden) return;
       startAwayPeriod(document.hidden ? "tab_switch" : "window_blur");
     };
 

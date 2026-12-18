@@ -104,6 +104,8 @@ export const sv: IntegrityText = {
   microphoneDisconnected: "Mikrofonen kopplades från",
   microphoneUnavailable: "Mikrofonen är inte tillgänglig",
   retryMicrophone: "Försök med mikrofonen igen",
+  askingMicrophone: "Ber om tillgång till mikrofonen…",
+  microphoneReady: "Mikrofonen är tillåten. Den lyssnas på bara under testet.",
   voicesNotice: "Mer än en röst hördes – registrerat i rapporten.",
   microphoneEnded: "Mikrofonen slutade fungera innan testet var klart",
   microphoneEndedNotice: "Mikrofonen kopplades från – registrerat i rapporten.",

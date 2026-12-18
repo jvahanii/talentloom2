@@ -105,6 +105,8 @@ export const de: IntegrityText = {
   microphoneDisconnected: "Mikrofon getrennt",
   microphoneUnavailable: "Mikrofon nicht verfügbar",
   retryMicrophone: "Mikrofon erneut versuchen",
+  askingMicrophone: "Mikrofonzugriff wird angefragt …",
+  microphoneReady: "Das Mikrofon ist erlaubt. Es wird nur während des Tests abgehört.",
   voicesNotice: "Mehr als eine Stimme war zu hören – im Integritätsbericht vermerkt.",
   microphoneEnded: "Mikrofon vor Ende des Tests ausgefallen",
   microphoneEndedNotice: "Mikrofon getrennt – im Integritätsbericht vermerkt.",
