@@ -11,8 +11,10 @@ const loadAppMenu = () => import("@/components/AppMenuDrawer");
 const AppMenuDrawer = lazy(loadAppMenu);
 
 /**
- * For a signed-in person: a button that opens the app's side menu as a drawer,
- * closed until they open it, so they can get back to their work.
+ * For a signed-in person: a tab on the page's left edge that opens the app's
+ * side menu as a drawer, closed until they open it, so they can get back to
+ * their work. Below the header on wide screens; at the bottom on phones, where
+ * the edge under the header holds the page's own links.
  */
 function AppMenuButton() {
   const { user, loading } = useSession();
@@ -31,12 +33,12 @@ function AppMenuButton() {
           setMounted(true);
           setOpen(true);
         }}
-        className="-ml-1 shrink-0 rounded-[8px] p-1.5 text-foreground/70 transition-colors hover:bg-secondary hover:text-foreground"
-        title="Talentloom menu"
-        aria-label="Open the Talentloom menu"
+        className="fixed bottom-6 left-0 z-30 inline-flex items-center gap-2 rounded-r-[10px] border border-l-0 border-border bg-card py-2 pl-3 pr-3.5 text-sm font-medium text-foreground/80 shadow-md transition-colors hover:bg-secondary hover:text-foreground md:bottom-auto md:top-24"
+        title="Open the Talentloom menu"
         aria-expanded={open}
       >
-        <PanelLeftOpen className="h-5 w-5" />
+        <PanelLeftOpen className="h-4 w-4" />
+        Open menu
       </button>
       {mounted && (
         <Suspense fallback={null}>
@@ -130,7 +132,6 @@ export function MarketingShell({
       <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-sm">
         <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
-            {appMenu && <AppMenuButton />}
             <Link to="/" className="flex items-center gap-2 rounded-[8px]">
               <img src={loomLogo} alt="" width={512} height={512} className="h-8 w-8 shrink-0" />
               <span className="text-lg font-semibold tracking-tight">Talentloom</span>
@@ -154,6 +155,7 @@ export function MarketingShell({
           </div>
         </nav>
       </header>
+      {appMenu && <AppMenuButton />}
       <main className="flex-1">{children}</main>
       <footer className="border-t border-border">
         <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6">
