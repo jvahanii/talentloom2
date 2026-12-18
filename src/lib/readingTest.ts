@@ -287,10 +287,10 @@ function shuffle<T>(rng: Rng, xs: readonly T[]): T[] {
   return out;
 }
 
-/** A test: four texts picked at random, each with its statements in a random order. */
-export function makeReadingTest(seed: number): Passage[] {
+/** A test: four texts (or `count`) picked at random, each with its statements in a random order. */
+export function makeReadingTest(seed: number, count: number = READING_PASSAGES): Passage[] {
   const rng = makeRng(seed);
   return shuffle(rng, PASSAGES)
-    .slice(0, READING_PASSAGES)
+    .slice(0, Math.max(1, Math.min(PASSAGES.length, count)))
     .map((p) => ({ ...p, statements: shuffle(rng, p.statements) }));
 }

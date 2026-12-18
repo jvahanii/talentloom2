@@ -2,6 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { MarketingShell } from "@/components/MarketingShell";
 import { ChoiceTest, type ChoiceItem } from "@/components/aptitude/ChoiceTest";
+import {
+  AssignedDone,
+  AssignedIntro,
+  choiceOutcome,
+  useAssignment,
+} from "@/components/aptitude/Assignment";
+import { parseAssignmentSearch, pickSpread } from "@/lib/assessments";
 import { BackLink, Facts, StartRow } from "@/components/aptitude/IntroParts";
 import { LABEL, MUTED } from "@/components/aptitude/PuzzleParts";
 import { TimerSetting } from "@/components/aptitude/TimerSetting";
@@ -35,6 +42,7 @@ export const Route = createFileRoute("/aptitude/number-series")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  validateSearch: parseAssignmentSearch,
   component: NumberSeriesTest,
 });
 
@@ -89,22 +97,63 @@ function NumberSeriesTest() {
     integrity: IntegritySettings;
   } | null>(null);
 
-  const start = () => {
-    const minutes = timer.on ? parseMinutes(timer.minutes) : null;
-    if (timer.on && minutes === null) return;
-    if (integrity.enabled && integrity.requireFullscreen) {
+  const assignment = useAssignment("number-series", Route.useSearch());
+
+  const begin = (
+    minutes: number | null,
+    settings: IntegritySettings,
+    count: number,
+    nextCount: Next,
+  ) => {
+    if (settings.enabled && settings.requireFullscreen) {
       void requestTestFullscreen();
     }
     const seed = Math.floor(Math.random() * 2 ** 31);
     setRun({
       key: seed,
-      next,
-      items: makeSeriesTest(seed, next).map(toItem),
+      next: nextCount,
+      items: pickSpread(makeSeriesTest(seed, nextCount), count).map(toItem),
       minutes,
-      integrity: { ...integrity },
+      integrity: { ...settings },
     });
     window.scrollTo({ top: 0 });
   };
+  const start = () => {
+    const minutes = timer.on ? parseMinutes(timer.minutes) : null;
+    if (timer.on && minutes === null) return;
+    begin(minutes, integrity, SERIES_LENGTH, next);
+  };
+
+  if (assignment.active) {
+    return (
+      <MarketingShell plain>
+        {run ? (
+          <ChoiceTest
+            key={run.key}
+            testName="Number series"
+            integrity={run.integrity}
+            items={run.items}
+            minutes={run.minutes}
+            groups={SERIES_LEVELS.map((l) => SERIES_LEVEL_NAMES[l])}
+            groupHeading="By level"
+            showGroup
+            layout="grid"
+            question="Which number comes next?"
+            onRestart={() => undefined}
+            onChangeTimer={() => undefined}
+            assignedDone={(r) => (
+              <AssignedDone assignment={assignment} outcome={choiceOutcome(r)} />
+            )}
+          />
+        ) : (
+          <AssignedIntro
+            assignment={assignment}
+            onStart={(c) => begin(c.minutes, c.integrity, c.count, 1)}
+          />
+        )}
+      </MarketingShell>
+    );
+  }
 
   return (
     <MarketingShell plain appMenu>

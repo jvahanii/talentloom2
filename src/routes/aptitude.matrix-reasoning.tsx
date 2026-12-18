@@ -1,6 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Clock3, RotateCcw } from "lucide-react";
+import {
+  AssignedDone,
+  AssignedIntro,
+  outcomeIntegrity,
+  useAssignment,
+} from "@/components/aptitude/Assignment";
+import { parseAssignmentSearch, pickSpread, type TestOutcome } from "@/lib/assessments";
 import { MarketingShell } from "@/components/MarketingShell";
 import {
   BTN_NAV,
@@ -66,6 +73,7 @@ export const Route = createFileRoute("/aptitude/matrix-reasoning")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  validateSearch: parseAssignmentSearch,
   component: PracticeTest,
 });
 
@@ -82,7 +90,37 @@ type Run = {
   finishedAt: number | null;
   integrity: IntegritySettings;
   integritySnapshot: IntegritySnapshot | null;
+  /** From a test package: answers can't be shown, and the results are saved, not shown. */
+  assigned: boolean;
 };
+
+const rightAnswers = (run: Run) =>
+  run.puzzles.map((p, i) => !run.shown[i] && run.answers[i] === p.answer);
+
+/** A finished test as a test package keeps it. */
+function outcomeOf(run: Run): TestOutcome {
+  const rightAt = rightAnswers(run);
+  const finishedAt = run.finishedAt ?? Date.now();
+  return {
+    score: rightAt.filter(Boolean).length,
+    total: run.puzzles.length,
+    answered: run.answers.filter((a) => a !== null).length,
+    usedMs:
+      (run.deadline === null ? finishedAt : Math.min(finishedAt, run.deadline)) - run.startedAt,
+    outOfTime: run.deadline !== null && finishedAt >= run.deadline,
+    details: {
+      byGroup: LEVELS.map((level) => {
+        const mine = run.puzzles.map((p, i) => ({ p, i })).filter(({ p }) => p.level === level);
+        return {
+          group: LEVEL_NAMES[level],
+          right: mine.filter(({ i }) => rightAt[i]).length,
+          total: mine.length,
+        };
+      }).filter((g) => g.total > 0),
+    },
+    integrity: outcomeIntegrity(run.integritySnapshot),
+  };
+}
 
 /** The timer the visitor chose before the test: off, or a whole number of minutes. */
 type TimerChoice = { on: boolean; minutes: string };
@@ -100,26 +138,55 @@ function PracticeTest() {
   const [timer, setTimer] = useState<TimerChoice>({ on: false, minutes: String(TEST_MINUTES) });
   const [integrity, setIntegrity] = useState<IntegritySettings>(DEFAULT_INTEGRITY_SETTINGS);
 
-  const start = () => {
+  const assignment = useAssignment("matrix-reasoning", Route.useSearch());
+
+  const begin = (
+    minutes: number | null,
+    settings: IntegritySettings,
+    count: number,
+    assigned: boolean,
+  ) => {
     const now = Date.now();
-    const minutes = timer.on ? parseMinutes(timer.minutes) : null;
-    if (timer.on && minutes === null) return;
-    if (integrity.enabled && integrity.requireFullscreen) {
+    if (settings.enabled && settings.requireFullscreen) {
       void requestTestFullscreen();
     }
+    const puzzles = pickSpread(makeTest(Math.floor(Math.random() * 2 ** 31)), count);
     setRun({
-      puzzles: makeTest(Math.floor(Math.random() * 2 ** 31)),
-      answers: Array(TEST_LENGTH).fill(null),
-      shown: Array(TEST_LENGTH).fill(false),
+      puzzles,
+      answers: Array(puzzles.length).fill(null),
+      shown: Array(puzzles.length).fill(false),
       startedAt: now,
       minutes,
       deadline: minutes === null ? null : now + minutes * 60_000,
       finishedAt: null,
-      integrity,
+      integrity: settings,
       integritySnapshot: null,
+      assigned,
     });
     window.scrollTo({ top: 0 });
   };
+  const start = () => {
+    const minutes = timer.on ? parseMinutes(timer.minutes) : null;
+    if (timer.on && minutes === null) return;
+    begin(minutes, integrity, TEST_LENGTH, false);
+  };
+
+  if (assignment.active) {
+    return (
+      <MarketingShell plain>
+        {!run ? (
+          <AssignedIntro
+            assignment={assignment}
+            onStart={(c) => begin(c.minutes, c.integrity, c.count, true)}
+          />
+        ) : run.finishedAt === null ? (
+          <Test run={run} setRun={setRun} />
+        ) : (
+          <AssignedDone assignment={assignment} outcome={outcomeOf(run)} />
+        )}
+      </MarketingShell>
+    );
+  }
 
   return (
     <MarketingShell plain appMenu>
@@ -341,6 +408,9 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
   const puzzle = run.puzzles[index];
   const chosen = run.answers[index];
   const unanswered = run.answers.filter((a) => a === null).length;
+  const total = run.puzzles.length;
+  /** No Show answer: anti-cheat is on, or the test is from a package. */
+  const noHints = run.integrity.enabled || run.assigned;
 
   const monitor = useIntegrityMonitor({
     testName: "Matrix reasoning",
@@ -387,10 +457,13 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
     }
   }, [index]);
 
-  const go = useCallback((i: number) => {
-    window.clearTimeout(advance.current);
-    setIndex(Math.min(TEST_LENGTH - 1, Math.max(0, i)));
-  }, []);
+  const go = useCallback(
+    (i: number) => {
+      window.clearTimeout(advance.current);
+      setIndex(Math.min(total - 1, Math.max(0, i)));
+    },
+    [total],
+  );
 
   const choose = useCallback(
     (option: number) => {
@@ -399,17 +472,17 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
       setRun({ ...run, answers });
       window.clearTimeout(advance.current);
       // With the answer on screen, stay to read the explanation.
-      if (index < TEST_LENGTH - 1 && !(run.shown[index] && !hidden.has(index)))
+      if (index < total - 1 && !(run.shown[index] && !hidden.has(index)))
         advance.current = window.setTimeout(() => setIndex(index + 1), 250);
     },
-    [run, setRun, index, hidden],
+    [run, setRun, index, hidden, total],
   );
 
   /* Showing an answer marks the puzzle as looked at for good (run.shown);
      hiding it again only takes it off the screen. */
-  const revealed = !run.integrity.enabled && run.shown[index] && !hidden.has(index);
+  const revealed = !noHints && run.shown[index] && !hidden.has(index);
   const toggleAnswer = () => {
-    if (run.integrity.enabled) return;
+    if (noHints) return;
     window.clearTimeout(advance.current);
     const rest = new Set(hidden);
     if (revealed) rest.add(index);
@@ -445,7 +518,7 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="font-mono text-sm font-bold">
-          Puzzle {index + 1} <span className="text-foreground/50">of {TEST_LENGTH}</span>
+          Puzzle {index + 1} <span className="text-foreground/50">of {total}</span>
           <span className="ml-3 font-sans font-normal text-foreground/60">
             {LEVEL_NAMES[puzzle.level]}
           </span>
@@ -499,7 +572,7 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
                 <ArrowLeft className="h-4 w-4" aria-hidden />
                 Previous
               </button>
-              {!run.integrity.enabled && (
+              {!noHints && (
                 <button
                   type="button"
                   className={BTN_NAV}
@@ -510,7 +583,7 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
                   {revealed ? "Hide answer" : "Show answer"}
                 </button>
               )}
-              {index < TEST_LENGTH - 1 ? (
+              {index < total - 1 ? (
                 <button type="button" className={BTN_NAV} onClick={() => go(index + 1)}>
                   {chosen === null ? "Skip" : "Next"}
                   <ArrowRight className="h-4 w-4" aria-hidden />
@@ -543,7 +616,7 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
                   <span className="hidden sm:inline">
                     Keys: 1–6 or A–F to choose, ← → to move.{" "}
                   </span>
-                  A puzzle whose answer you look at doesn't count in the score.
+                  {!noHints && "A puzzle whose answer you look at doesn't count in the score."}
                 </>
               )}
             </p>
@@ -583,7 +656,7 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
             <AlertDialogDescription>
               {unanswered === 0
                 ? "You have answered every puzzle. You can't change your answers after this."
-                : `${unanswered} of ${TEST_LENGTH} puzzles have no answer yet${
+                : `${unanswered} of ${total} puzzles have no answer yet${
                     left === null ? "" : `, and ${clock(left)} is left`
                   }. You can't change your answers after this.`}
             </AlertDialogDescription>
@@ -611,7 +684,7 @@ function Results({
 }) {
   const [onlyMistakes, setOnlyMistakes] = useState(true);
   // A puzzle whose answer was looked at doesn't count, whatever was chosen.
-  const rightAt = run.puzzles.map((p, i) => !run.shown[i] && run.answers[i] === p.answer);
+  const rightAt = rightAnswers(run);
   const shownCount = run.shown.filter(Boolean).length;
   const score = rightAt.filter(Boolean).length;
   const finishedAt = run.finishedAt ?? Date.now();
@@ -630,7 +703,7 @@ function Results({
     <section className="mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-16">
       <p className={LABEL}>{outOfTime ? "Time is up" : "Test finished"}</p>
       <h1 className="mt-4 font-sans text-4xl font-semibold tracking-tight sm:text-5xl">
-        {score} of {TEST_LENGTH} right
+        {score} of {run.puzzles.length} right
       </h1>
       <p className={`mt-3 text-lg ${MUTED}`}>
         In {clock(used)}
@@ -654,7 +727,7 @@ function Results({
       {run.integritySnapshot && (
         <IntegrityReportCard
           snapshot={run.integritySnapshot}
-          scoreSummary={`${score} of ${TEST_LENGTH} right (${clock(used)})`}
+          scoreSummary={`${score} of ${run.puzzles.length} right (${clock(used)})`}
         />
       )}
 

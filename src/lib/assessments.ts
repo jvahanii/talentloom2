@@ -1,0 +1,289 @@
+/* Test packages: aptitude tests an organisation picks for a position, with the
+ * length, time limit and anti-cheat of each, sent to people as personal links
+ * (/a/<token>). Shared by the app (making packages, reading results), the
+ * server functions and the test pages, which run a test from a package with
+ * its settings locked. */
+import { z } from "zod";
+import { TEST_LENGTH, TEST_MINUTES } from "@/lib/reasoningTest";
+import { SERIES_LENGTH, SERIES_MINUTES } from "@/lib/numberSeries";
+import { PASSAGES, READING_MINUTES, READING_PASSAGES } from "@/lib/readingTest";
+import { COGNITIVE_LENGTH, COGNITIVE_MINUTES } from "@/lib/cognitiveTest";
+import { MAX_COUNT as PERSONALITY_MAX } from "@/lib/personalityTest";
+import {
+  SERPENTINE_DEFAULT_LENGTH,
+  SERPENTINE_MAX,
+  SERPENTINE_MIN,
+} from "@/lib/serpentineSequence";
+import type { IntegrityReport, IntegritySettings } from "@/lib/aptitudeIntegrity";
+
+export const TEST_KEYS = [
+  "matrix-reasoning",
+  "matrigma",
+  "number-series",
+  "reading",
+  "cognitive",
+  "serpentine-sequence",
+  "personality",
+] as const;
+export type TestKey = (typeof TEST_KEYS)[number];
+
+export interface TestInfo {
+  name: string;
+  /** What one counts: puzzles, series, texts… (plural, lower case). */
+  unit: string;
+  /** How many there may be, and how many unless chosen otherwise. */
+  min: number;
+  max: number;
+  defaultCount: number;
+  /** A time limit can be set (the personality questionnaire has none). */
+  timed: boolean;
+  /** The suggested time limit for a given length, in minutes. */
+  minutesFor: (count: number) => number;
+  /** Right and wrong answers, so a score (a questionnaire has a profile instead). */
+  scored: boolean;
+}
+
+const per = (minutes: number, length: number) => (count: number) =>
+  Math.max(1, Math.round((minutes * count) / length));
+
+export const TESTS: Record<TestKey, TestInfo> = {
+  "matrix-reasoning": {
+    name: "Matrix reasoning",
+    unit: "puzzles",
+    min: 5,
+    max: TEST_LENGTH,
+    defaultCount: TEST_LENGTH,
+    timed: true,
+    minutesFor: per(TEST_MINUTES, TEST_LENGTH),
+    scored: true,
+  },
+  matrigma: {
+    name: "Matrigma",
+    unit: "puzzles",
+    min: 5,
+    max: 30,
+    defaultCount: 15,
+    timed: true,
+    minutesFor: per(12, 15),
+    scored: true,
+  },
+  "number-series": {
+    name: "Number series",
+    unit: "series",
+    min: 5,
+    max: SERIES_LENGTH,
+    defaultCount: SERIES_LENGTH,
+    timed: true,
+    minutesFor: per(SERIES_MINUTES, SERIES_LENGTH),
+    scored: true,
+  },
+  reading: {
+    name: "Reading comprehension",
+    unit: "texts",
+    min: 1,
+    max: PASSAGES.length,
+    defaultCount: READING_PASSAGES,
+    timed: true,
+    minutesFor: per(READING_MINUTES, READING_PASSAGES),
+    scored: true,
+  },
+  cognitive: {
+    name: "Cognitive assessment",
+    unit: "questions",
+    min: 10,
+    max: COGNITIVE_LENGTH,
+    defaultCount: COGNITIVE_LENGTH,
+    timed: true,
+    minutesFor: per(COGNITIVE_MINUTES, COGNITIVE_LENGTH),
+    scored: true,
+  },
+  "serpentine-sequence": {
+    name: "Serpentine sequence puzzle",
+    unit: "puzzles",
+    min: SERPENTINE_MIN,
+    max: SERPENTINE_MAX,
+    defaultCount: SERPENTINE_DEFAULT_LENGTH,
+    timed: true,
+    minutesFor: (count) => count,
+    scored: true,
+  },
+  personality: {
+    name: "Personality",
+    unit: "statements",
+    min: 10,
+    max: PERSONALITY_MAX,
+    defaultCount: 60,
+    timed: false,
+    minutesFor: (count) => Math.max(1, Math.round(count / 6)),
+    scored: false,
+  },
+};
+
+/** One test of a package, as it is to be taken. */
+export interface PackageTest {
+  test: TestKey;
+  count: number;
+  /** The time limit in minutes, or null for none. */
+  minutes: number | null;
+  integrity: IntegritySettings;
+}
+
+const IntegritySchema = z.object({
+  enabled: z.boolean(),
+  mouseOnly: z.boolean(),
+  requireFullscreen: z.boolean(),
+  cameraMonitoring: z.boolean(),
+  microphoneMonitoring: z.boolean().optional(),
+});
+
+export const PackageTestSchema = z
+  .object({
+    test: z.enum(TEST_KEYS),
+    count: z.number().int(),
+    minutes: z.number().int().min(1).max(240).nullable(),
+    integrity: IntegritySchema,
+  })
+  .refine((t) => t.count >= TESTS[t.test].min && t.count <= TESTS[t.test].max, {
+    message: "The number of questions is out of range for this test",
+  })
+  .refine((t) => TESTS[t.test].timed || t.minutes === null, {
+    message: "This test has no time limit",
+  });
+
+export const PackageTestsSchema = z.array(PackageTestSchema).min(1).max(TEST_KEYS.length);
+
+/** A test of a package with its usual settings: full length, suggested time, anti-cheat on. */
+export function defaultPackageTest(test: TestKey): PackageTest {
+  const info = TESTS[test];
+  return {
+    test,
+    count: info.defaultCount,
+    minutes: info.timed ? info.minutesFor(info.defaultCount) : null,
+    integrity: {
+      enabled: true,
+      mouseOnly: true,
+      requireFullscreen: true,
+      cameraMonitoring: false,
+      microphoneMonitoring: false,
+    },
+  };
+}
+
+/**
+ * `n` of `items`, spread evenly from first to last: the tests list their
+ * questions from easy to hard, so a shorter test keeps the same range.
+ */
+export function pickSpread<T>(items: readonly T[], n: number): T[] {
+  if (n >= items.length) return [...items];
+  if (n <= 0) return [];
+  if (n === 1) return [items[Math.floor((items.length - 1) / 2)]];
+  return Array.from({ length: n }, (_, k) => items[Math.round((k * (items.length - 1)) / (n - 1))]);
+}
+
+/** What a finished test sends back. */
+export interface TestOutcome {
+  /** Right answers, or null for a questionnaire. */
+  score: number | null;
+  /** Questions in the test. */
+  total: number;
+  answered: number;
+  usedMs: number;
+  outOfTime: boolean;
+  /** What else the results show: a profile's trait scores, results by level… */
+  details: Record<string, unknown>;
+  /** The anti-cheat report, text only (no camera snapshots: they never leave the device). */
+  integrity: StoredIntegrity | null;
+}
+
+export interface StoredIntegrity {
+  score: number;
+  verdict: IntegrityReport["verdict"];
+  verdictLabel: string;
+  summary: string;
+  flags: IntegrityReport["flags"];
+  totalAwayMs: number;
+  focusLossCount: number;
+  cameraFlagCount: number;
+  /** The camera's findings, each with its time and question, without pictures. */
+  cameraFindings: { atMs: number; question: string; reason: string }[];
+}
+
+/** The report as kept on the server: what it says, without the camera's snapshots. */
+export function storedIntegrity(r: IntegrityReport): StoredIntegrity {
+  return {
+    score: r.score,
+    verdict: r.verdict,
+    verdictLabel: r.verdictLabel,
+    summary: r.summary,
+    flags: r.flags,
+    totalAwayMs: r.totalAwayMs,
+    focusLossCount: r.focusLossCount,
+    cameraFlagCount: r.cameraFlagCount,
+    cameraFindings: r.cameraChecks
+      .filter((c) => c.status === "flagged")
+      .slice(0, 50)
+      .map((c) => ({ atMs: c.atMs, question: c.questionLabel, reason: c.reason })),
+  };
+}
+
+export const TestOutcomeSchema = z.object({
+  score: z.number().int().min(0).nullable(),
+  total: z.number().int().min(0).max(1000),
+  answered: z.number().int().min(0).max(1000),
+  usedMs: z
+    .number()
+    .int()
+    .min(0)
+    .max(24 * 3600_000),
+  outOfTime: z.boolean(),
+  details: z.record(z.string(), z.unknown()),
+  integrity: z
+    .object({
+      score: z.number(),
+      verdict: z.enum(["high", "medium", "low"]),
+      verdictLabel: z.string().max(200),
+      summary: z.string().max(2000),
+      flags: z
+        .array(
+          z.object({
+            id: z.string().max(100),
+            severity: z.enum(["info", "warning", "critical"]),
+            title: z.string().max(500),
+            detail: z.string().max(2000),
+          }),
+        )
+        .max(60),
+      totalAwayMs: z.number().min(0),
+      focusLossCount: z.number().int().min(0),
+      cameraFlagCount: z.number().int().min(0),
+      cameraFindings: z
+        .array(
+          z.object({
+            atMs: z.number().min(0),
+            question: z.string().max(200),
+            reason: z.string().max(500),
+          }),
+        )
+        .max(50),
+    })
+    .nullable(),
+});
+
+/** The search params of a test page opened from a package: the link's token and the test's place. */
+export interface AssignmentSearch {
+  a?: string;
+  i?: number;
+}
+
+export function parseAssignmentSearch(search: Record<string, unknown>): AssignmentSearch {
+  const a = search["a"];
+  const i = Number(search["i"]);
+  return typeof a === "string" && /^[A-Za-z0-9_-]{16,80}$/.test(a) && Number.isInteger(i) && i >= 0
+    ? { a, i }
+    : {};
+}
+
+/** Minutes as "25 min", or "No time limit". */
+export function minutesLabel(minutes: number | null): string {
+  return minutes === null ? "No time limit" : `${minutes} min`;
+}

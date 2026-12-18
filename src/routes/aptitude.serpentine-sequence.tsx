@@ -1,6 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Clock3, RotateCcw } from "lucide-react";
+import {
+  AssignedDone,
+  AssignedIntro,
+  outcomeIntegrity,
+  useAssignment,
+} from "@/components/aptitude/Assignment";
+import { parseAssignmentSearch, type TestOutcome } from "@/lib/assessments";
 import { MarketingShell } from "@/components/MarketingShell";
 import {
   BTN_NAV,
@@ -74,6 +81,7 @@ export const Route = createFileRoute("/aptitude/serpentine-sequence")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  validateSearch: parseAssignmentSearch,
   component: SerpentineTest,
 });
 
@@ -85,6 +93,8 @@ type Run = {
   puzzles: SerpentinePuzzle[];
   minutes: number | null;
   integrity: IntegritySettings;
+  /** From a test package: answers can't be shown, and the results are saved, not shown. */
+  assigned: boolean;
 };
 
 const isRight = (p: SerpentinePuzzle, picked: (number | null)[]) =>
@@ -113,19 +123,51 @@ function SerpentineTest() {
   const [integrity, setIntegrity] = useState<IntegritySettings>(DEFAULT_INTEGRITY_SETTINGS);
   const [run, setRun] = useState<Run | null>(null);
 
-  const start = () => {
-    const minutes = timer.on ? parseMinutes(timer.minutes) : null;
-    if ((timer.on && minutes === null) || count === null) return;
-    if (integrity.enabled && integrity.requireFullscreen) void requestTestFullscreen();
+  const assignment = useAssignment("serpentine-sequence", Route.useSearch());
+
+  const begin = (
+    minutes: number | null,
+    settings: IntegritySettings,
+    length: number,
+    assigned: boolean,
+  ) => {
+    if (settings.enabled && settings.requireFullscreen) void requestTestFullscreen();
     const seed = Math.floor(Math.random() * 2 ** 31);
     setRun({
       key: seed,
-      puzzles: makeSerpentineTest(seed, count),
+      puzzles: makeSerpentineTest(seed, length),
       minutes,
-      integrity: { ...integrity },
+      integrity: { ...settings },
+      assigned,
     });
     window.scrollTo({ top: 0 });
   };
+  const start = () => {
+    const minutes = timer.on ? parseMinutes(timer.minutes) : null;
+    if ((timer.on && minutes === null) || count === null) return;
+    begin(minutes, integrity, count, false);
+  };
+
+  if (assignment.active) {
+    return (
+      <MarketingShell plain>
+        {run ? (
+          <Session
+            key={run.key}
+            run={run}
+            onRestart={() => undefined}
+            onChangeTimer={() => undefined}
+            assignedDone={(outcome) => <AssignedDone assignment={assignment} outcome={outcome} />}
+          />
+        ) : (
+          <AssignedIntro
+            assignment={assignment}
+            onStart={(c) => begin(c.minutes, c.integrity, c.count, true)}
+          />
+        )}
+      </MarketingShell>
+    );
+  }
 
   return (
     <MarketingShell plain appMenu>
@@ -344,10 +386,13 @@ function Session({
   run,
   onRestart,
   onChangeTimer,
+  assignedDone,
 }: {
   run: Run;
   onRestart: () => void;
   onChangeTimer: () => void;
+  /** A test from a package: what to show instead of the results (they are being saved). */
+  assignedDone?: (outcome: TestOutcome) => React.ReactNode;
 }) {
   const [startedAt] = useState(() => Date.now());
   const deadline = run.minutes === null ? null : startedAt + run.minutes * 60_000;
@@ -377,6 +422,28 @@ function Session({
         }}
       />
     );
+  }
+  const used = (deadline === null ? finishedAt : Math.min(finishedAt, deadline)) - startedAt;
+  if (assignedDone) {
+    const rightAt = run.puzzles.map((p, i) => !shown[i] && isRight(p, answers[i]));
+    return assignedDone({
+      score: rightAt.filter(Boolean).length,
+      total: run.puzzles.length,
+      answered: answers.filter((a) => !isEmpty(a)).length,
+      usedMs: used,
+      outOfTime: deadline !== null && finishedAt >= deadline,
+      details: {
+        byGroup: SERPENTINE_LEVELS.map((level) => {
+          const mine = run.puzzles.map((p, i) => ({ p, i })).filter(({ p }) => p.level === level);
+          return {
+            group: SERPENTINE_LEVEL_NAMES[level],
+            right: mine.filter(({ i }) => rightAt[i]).length,
+            total: mine.length,
+          };
+        }).filter((g) => g.total > 0),
+      },
+      integrity: outcomeIntegrity(snapshot),
+    });
   }
   return (
     <Results
@@ -424,7 +491,9 @@ function Test({
   const puzzle = puzzles[index];
   const picked = answers[index];
   const two = puzzle.missing.length > 1;
-  const revealed = !integrity.enabled && shown[index] && !hidden.has(index);
+  /** No Show answer: anti-cheat is on, or the test is from a package. */
+  const noHints = integrity.enabled || run.assigned;
+  const revealed = !noHints && shown[index] && !hidden.has(index);
   const unanswered = answers.filter((a) => a.some((o) => o === null)).length;
 
   const monitor = useIntegrityMonitor({
@@ -514,7 +583,7 @@ function Test({
   /* Showing an answer marks the puzzle as looked at for good; hiding it again
      only takes it off the screen. */
   const toggleAnswer = () => {
-    if (integrity.enabled) return;
+    if (noHints) return;
     window.clearTimeout(advance.current);
     const rest = new Set(hidden);
     if (revealed) rest.add(index);
@@ -646,7 +715,7 @@ function Test({
               <ArrowLeft className="h-4 w-4" aria-hidden />
               Previous
             </button>
-            {!integrity.enabled && (
+            {!noHints && (
               <button
                 type="button"
                 className={BTN_NAV}

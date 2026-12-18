@@ -1,6 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Clock3, RotateCcw } from "lucide-react";
+import {
+  AssignedDone,
+  AssignedIntro,
+  outcomeIntegrity,
+  useAssignment,
+} from "@/components/aptitude/Assignment";
+import { parseAssignmentSearch, type TestOutcome } from "@/lib/assessments";
 import { MarketingShell } from "@/components/MarketingShell";
 import {
   BTN_NAV,
@@ -65,6 +72,7 @@ export const Route = createFileRoute("/aptitude/matrigma")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  validateSearch: parseAssignmentSearch,
   component: MatrigmaTest,
 });
 
@@ -94,6 +102,10 @@ type Run = {
   finishedAt: number | null;
   integrity: IntegritySettings;
   integritySnapshot: IntegritySnapshot | null;
+  /** How many puzzles the test has. */
+  count: number;
+  /** From a test package: answers can't be shown, and the results are saved, not shown. */
+  assigned: boolean;
 };
 
 const isRight = (item: Item) => !item.shown && item.chosen === item.puzzle.answer;
@@ -107,29 +119,77 @@ function nextItem(seed: number, items: Item[], now: number): Item {
   return { puzzle, chosen: null, shown: false, startedAt: now, timedOut: false };
 }
 
+/** A finished test as a test package keeps it. */
+function outcomeOf(run: Run): TestOutcome {
+  const finishedAt = run.finishedAt ?? Date.now();
+  const levels = run.items.map((i) => i.puzzle.level);
+  return {
+    score: run.items.filter(isRight).length,
+    total: run.count,
+    answered: run.items.filter((i) => i.chosen !== null).length,
+    usedMs:
+      (run.deadline === null ? finishedAt : Math.min(finishedAt, run.deadline)) - run.startedAt,
+    outOfTime: run.deadline !== null && finishedAt >= run.deadline,
+    details: {
+      seen: run.items.length,
+      highestLevel: Math.max(...levels),
+      levels: run.items.map((i) => ({ level: i.puzzle.level, right: isRight(i) })),
+    },
+    integrity: outcomeIntegrity(run.integritySnapshot),
+  };
+}
+
 function MatrigmaTest() {
   const [run, setRun] = useState<Run | null>(null);
   const [timed, setTimed] = useState(false);
   const [integrity, setIntegrity] = useState<IntegritySettings>(DEFAULT_INTEGRITY_SETTINGS);
 
-  const start = () => {
+  const assignment = useAssignment("matrigma", Route.useSearch());
+
+  /** A test; `minutes` is the whole test's limit (a minute a puzzle as well), or null. */
+  const begin = (
+    minutes: number | null,
+    settings: IntegritySettings,
+    count: number,
+    assigned: boolean,
+  ) => {
     const now = Date.now();
     const seed = Math.floor(Math.random() * 2 ** 31);
-    if (integrity.enabled && integrity.requireFullscreen) {
+    if (settings.enabled && settings.requireFullscreen) {
       void requestTestFullscreen();
     }
     setRun({
       seed,
-      timed,
+      timed: minutes !== null,
       items: [nextItem(seed, [], now)],
       startedAt: now,
-      deadline: timed ? now + TOTAL_MINUTES * 60_000 : null,
+      deadline: minutes === null ? null : now + minutes * 60_000,
       finishedAt: null,
-      integrity,
+      integrity: settings,
       integritySnapshot: null,
+      count,
+      assigned,
     });
     window.scrollTo({ top: 0 });
   };
+  const start = () => begin(timed ? TOTAL_MINUTES : null, integrity, ITEMS, false);
+
+  if (assignment.active) {
+    return (
+      <MarketingShell plain>
+        {!run ? (
+          <AssignedIntro
+            assignment={assignment}
+            onStart={(c) => begin(c.minutes, c.integrity, c.count, true)}
+          />
+        ) : run.finishedAt === null ? (
+          <Test run={run} setRun={setRun} />
+        ) : (
+          <AssignedDone assignment={assignment} outcome={outcomeOf(run)} />
+        )}
+      </MarketingShell>
+    );
+  }
 
   return (
     <MarketingShell plain appMenu>
@@ -292,7 +352,9 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
   const now = useNow(run.timed);
   const index = run.items.length - 1;
   const item = run.items[index];
-  const last = index === ITEMS - 1;
+  const last = index === run.count - 1;
+  /** No Show answer: anti-cheat is on, or the test is from a package. */
+  const noHints = run.integrity.enabled || run.assigned;
 
   const monitor = useIntegrityMonitor({
     testName: "Matrigma",
@@ -314,7 +376,7 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
       const items = [...run.items];
       items[index] = { ...item, timedOut: timedOut && item.chosen === null };
       setAnswerVisible(false);
-      if (end || items.length >= ITEMS) {
+      if (end || items.length >= run.count) {
         if (finishedRef.current) return;
         finishedRef.current = true;
         const outcomes = items.map((it, i) => ({
@@ -365,7 +427,7 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
   );
 
   const toggleAnswer = () => {
-    if (run.integrity.enabled) return;
+    if (noHints) return;
     if (!item.shown) {
       const items = [...run.items];
       items[index] = { ...item, shown: true };
@@ -401,7 +463,7 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="font-mono text-sm font-bold">
-          Puzzle {index + 1} <span className="text-foreground/50">of {ITEMS}</span>
+          Puzzle {index + 1} <span className="text-foreground/50">of {run.count}</span>
         </p>
         <div className="flex items-center gap-3">
           {shownLeft !== null && totalLeft !== null && (
@@ -436,7 +498,7 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
         <div className="mt-6 grid gap-8 md:grid-cols-2 md:items-start">
           <Matrix
             puzzle={item.puzzle}
-            filled={answerVisible && !run.integrity.enabled ? item.puzzle.answer : item.chosen}
+            filled={answerVisible && !noHints ? item.puzzle.answer : item.chosen}
             protectedCanvas={run.integrity.enabled}
             className={`mx-auto ${TEST_WIDTH}`}
             label={`Puzzle ${index + 1}: three rows of three pictures, the last picture missing`}
@@ -447,11 +509,11 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
               puzzle={item.puzzle}
               chosen={item.chosen}
               onChoose={choose}
-              reveal={answerVisible && !run.integrity.enabled}
+              reveal={answerVisible && !noHints}
               protectedCanvas={run.integrity.enabled}
             />
             <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
-              {!run.integrity.enabled ? (
+              {!noHints ? (
                 <button
                   type="button"
                   className={BTN_NAV}
@@ -474,7 +536,7 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
                 <ArrowRight className="h-4 w-4" aria-hidden />
               </button>
             </div>
-            {answerVisible && !run.integrity.enabled && (
+            {answerVisible && !noHints && (
               <Explanation
                 puzzle={item.puzzle}
                 className="mt-5 rounded-[12px] border border-emerald-600/40 bg-card px-4 py-3"
@@ -505,7 +567,7 @@ function Test({ run, setRun }: { run: Run; setRun: (r: Run) => void }) {
           <AlertDialogHeader>
             <AlertDialogTitle>End the test now?</AlertDialogTitle>
             <AlertDialogDescription>
-              {`You are on puzzle ${index + 1} of ${ITEMS}. The results will cover the puzzles you have seen so far.`}
+              {`You are on puzzle ${index + 1} of ${run.count}. The results will cover the puzzles you have seen so far.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -561,7 +623,7 @@ function Results({
       <p className={`mt-3 text-lg ${MUTED}`}>
         In {clock(used)}
         {run.timed ? ` of ${TOTAL_MINUTES}:00` : " with no time limits"}.
-        {items.length < ITEMS && ` You saw ${items.length} of ${ITEMS} puzzles.`}
+        {items.length < run.count && ` You saw ${items.length} of ${run.count} puzzles.`}
         {shownCount > 0 &&
           ` You looked at the answer of ${shownCount} ${shownCount === 1 ? "puzzle" : "puzzles"}, which ${shownCount === 1 ? "counts" : "count"} as wrong.`}
       </p>

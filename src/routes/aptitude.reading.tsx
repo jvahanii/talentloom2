@@ -7,6 +7,13 @@ import { LABEL, MUTED } from "@/components/aptitude/PuzzleParts";
 import { TimerSetting } from "@/components/aptitude/TimerSetting";
 import { parseMinutes, type TimerChoice } from "@/components/aptitude/timing";
 import { AntiCheatSetting } from "@/components/aptitude/IntegrityGuard";
+import {
+  AssignedDone,
+  AssignedIntro,
+  choiceOutcome,
+  useAssignment,
+} from "@/components/aptitude/Assignment";
+import { parseAssignmentSearch } from "@/lib/assessments";
 import { LanguagePicker } from "@/components/aptitude/LanguagePicker";
 import { UI_TEXT } from "@/components/aptitude/uiText";
 import { requestTestFullscreen } from "@/components/aptitude/useIntegrityMonitor";
@@ -37,6 +44,7 @@ export const Route = createFileRoute("/aptitude/reading")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  validateSearch: parseAssignmentSearch,
   component: ReadingTest,
 });
 
@@ -71,48 +79,84 @@ function ReadingTest() {
     integrity: IntegritySettings;
   } | null>(null);
 
-  const start = () => {
-    const minutes = timer.on ? parseMinutes(timer.minutes) : null;
-    if (timer.on && minutes === null) return;
-    if (integrity.enabled && integrity.requireFullscreen) {
+  const assignment = useAssignment("reading", Route.useSearch());
+
+  const begin = (minutes: number | null, settings: IntegritySettings, count: number) => {
+    if (settings.enabled && settings.requireFullscreen) {
       void requestTestFullscreen();
     }
     const seed = Math.floor(Math.random() * 2 ** 31);
-    const passages = makeReadingTest(seed).map((p) => translatePassage(lang, p));
+    const passages = makeReadingTest(seed, count).map((p) => translatePassage(lang, p));
     setRun({
       key: seed,
       lang,
       passages,
       items: toItems(passages, READING_TEXT[lang]),
       minutes,
-      integrity: { ...integrity },
+      integrity: { ...settings },
     });
     window.scrollTo({ top: 0 });
   };
+  const start = () => {
+    const minutes = timer.on ? parseMinutes(timer.minutes) : null;
+    if (timer.on && minutes === null) return;
+    begin(minutes, integrity, READING_PASSAGES);
+  };
+
+  const test = (r: NonNullable<typeof run>) => (
+    <div lang={r.lang}>
+      <ChoiceTest
+        key={r.key}
+        testName={READING_TEXT[r.lang].title}
+        integrity={r.integrity}
+        items={r.items}
+        minutes={r.minutes}
+        groups={r.passages.map((p) => p.title)}
+        groupHeading={READING_TEXT[r.lang].byText}
+        layout="list"
+        question={READING_TEXT[r.lang].question}
+        text={UI_TEXT[r.lang]}
+        integrityText={INTEGRITY_TEXT[r.lang]}
+        onRestart={start}
+        onChangeTimer={() => {
+          setRun(null);
+          window.scrollTo({ top: 0 });
+        }}
+        assignedDone={
+          assignment.active
+            ? (res) => (
+                <div lang="en">
+                  <AssignedDone
+                    assignment={assignment}
+                    outcome={choiceOutcome(res, { lang: r.lang })}
+                  />
+                </div>
+              )
+            : undefined
+        }
+      />
+    </div>
+  );
+
+  if (assignment.active) {
+    return (
+      <MarketingShell plain>
+        {run ? (
+          test(run)
+        ) : (
+          <AssignedIntro
+            assignment={assignment}
+            onStart={(c) => begin(c.minutes, c.integrity, c.count)}
+          />
+        )}
+      </MarketingShell>
+    );
+  }
 
   return (
     <MarketingShell plain appMenu>
       {run ? (
-        <div lang={run.lang}>
-          <ChoiceTest
-            key={run.key}
-            testName={READING_TEXT[run.lang].title}
-            integrity={run.integrity}
-            items={run.items}
-            minutes={run.minutes}
-            groups={run.passages.map((p) => p.title)}
-            groupHeading={READING_TEXT[run.lang].byText}
-            layout="list"
-            question={READING_TEXT[run.lang].question}
-            text={UI_TEXT[run.lang]}
-            integrityText={INTEGRITY_TEXT[run.lang]}
-            onRestart={start}
-            onChangeTimer={() => {
-              setRun(null);
-              window.scrollTo({ top: 0 });
-            }}
-          />
-        </div>
+        test(run)
       ) : (
         <Intro
           lang={lang}

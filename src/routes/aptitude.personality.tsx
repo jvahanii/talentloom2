@@ -1,6 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, RotateCcw } from "lucide-react";
+import {
+  AssignedDone,
+  AssignedIntro,
+  outcomeIntegrity,
+  useAssignment,
+} from "@/components/aptitude/Assignment";
+import { parseAssignmentSearch } from "@/lib/assessments";
 import { MarketingShell } from "@/components/MarketingShell";
 import { Facts } from "@/components/aptitude/IntroParts";
 import {
@@ -50,6 +57,7 @@ export const Route = createFileRoute("/aptitude/personality")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  validateSearch: parseAssignmentSearch,
   component: PersonalityTest,
 });
 
@@ -68,15 +76,64 @@ function PersonalityTest() {
   const [countText, setCountText] = useState(String(DEFAULT_COUNT));
   const [integrity, setIntegrity] = useState<IntegritySettings>(DEFAULT_INTEGRITY_SETTINGS);
   const count = parseCount(countText);
-  const start = () => {
-    if (count === null) return;
-    if (integrity.enabled && integrity.requireFullscreen) {
+  const assignment = useAssignment("personality", Route.useSearch());
+  const begin = (length: number, settings: IntegritySettings) => {
+    if (settings.enabled && settings.requireFullscreen) {
       void requestTestFullscreen();
     }
     const seed = Math.floor(Math.random() * 2 ** 31);
-    setRun({ key: seed, items: makePersonalityTest(seed, count), integrity });
+    setRun({ key: seed, items: makePersonalityTest(seed, length), integrity: settings });
     window.scrollTo({ top: 0 });
   };
+  const start = () => {
+    if (count === null) return;
+    begin(count, integrity);
+  };
+
+  if (assignment.active) {
+    return (
+      <MarketingShell plain>
+        {run ? (
+          <Questionnaire
+            key={run.key}
+            items={run.items}
+            integrity={run.integrity}
+            lang={lang}
+            t={t}
+            onRestart={() => undefined}
+            assignedDone={(items, answers, snapshot, usedMs) => (
+              <div lang="en">
+                <AssignedDone
+                  assignment={assignment}
+                  outcome={{
+                    score: null,
+                    total: items.length,
+                    answered: answers.filter((a) => a !== null).length,
+                    usedMs,
+                    outOfTime: false,
+                    details: {
+                      lang,
+                      traits: scoreTraits(items, answers as number[]).map((s) => ({
+                        trait: s.trait,
+                        name: TRAITS.find((x) => x.id === s.trait)?.name ?? s.trait,
+                        score: s.score,
+                        count: s.count,
+                        inconsistent: s.inconsistent,
+                      })),
+                    },
+                    integrity: outcomeIntegrity(snapshot),
+                  }}
+                />
+              </div>
+            )}
+          />
+        ) : (
+          <AssignedIntro assignment={assignment} onStart={(c) => begin(c.count, c.integrity)} />
+        )}
+      </MarketingShell>
+    );
+  }
+
   return (
     <MarketingShell plain appMenu>
       {run ? (
@@ -274,13 +331,23 @@ function Questionnaire({
   lang,
   t,
   onRestart,
+  assignedDone,
 }: {
   items: Item[];
   integrity: IntegritySettings;
   lang: Lang;
   t: PersonalityText;
   onRestart: () => void;
+  /** A questionnaire from a test package: what to show instead of the profile. */
+  assignedDone?: (
+    items: Item[],
+    answers: (number | null)[],
+    snapshot: IntegritySnapshot | null,
+    usedMs: number,
+  ) => React.ReactNode;
 }) {
+  const [startedAt] = useState(() => Date.now());
+  const [finishedAt, setFinishedAt] = useState<number | null>(null);
   const [answers, setAnswers] = useState<(number | null)[]>(() => items.map(() => null));
   const [page, setPage] = useState(0);
   const [done, setDone] = useState(false);
@@ -321,9 +388,13 @@ function Questionnaire({
       }));
       setIntegritySnapshot(monitor.finalize(outcomes));
     }
+    setFinishedAt(Date.now());
     setDone(true);
   };
 
+  if (done && assignedDone) {
+    return assignedDone(items, answers, integritySnapshot, (finishedAt ?? Date.now()) - startedAt);
+  }
   if (done) {
     return (
       <Profile

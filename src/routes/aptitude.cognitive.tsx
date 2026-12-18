@@ -7,6 +7,13 @@ import { LABEL, MUTED } from "@/components/aptitude/PuzzleParts";
 import { TimerSetting } from "@/components/aptitude/TimerSetting";
 import { parseMinutes, type TimerChoice } from "@/components/aptitude/timing";
 import { AntiCheatSetting } from "@/components/aptitude/IntegrityGuard";
+import {
+  AssignedDone,
+  AssignedIntro,
+  choiceOutcome,
+  useAssignment,
+} from "@/components/aptitude/Assignment";
+import { parseAssignmentSearch, pickSpread } from "@/lib/assessments";
 import { requestTestFullscreen } from "@/components/aptitude/useIntegrityMonitor";
 import { DEFAULT_INTEGRITY_SETTINGS, type IntegritySettings } from "@/lib/aptitudeIntegrity";
 import {
@@ -33,6 +40,7 @@ export const Route = createFileRoute("/aptitude/cognitive")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  validateSearch: parseAssignmentSearch,
   component: CognitiveTest,
 });
 
@@ -91,42 +99,71 @@ function CognitiveTest() {
     integrity: IntegritySettings;
   } | null>(null);
 
-  const start = () => {
-    const minutes = timer.on ? parseMinutes(timer.minutes) : null;
-    if (timer.on && minutes === null) return;
-    if (integrity.enabled && integrity.requireFullscreen) {
+  const assignment = useAssignment("cognitive", Route.useSearch());
+
+  const begin = (minutes: number | null, settings: IntegritySettings, count: number) => {
+    if (settings.enabled && settings.requireFullscreen) {
       void requestTestFullscreen();
     }
     const seed = Math.floor(Math.random() * 2 ** 31);
     setRun({
       key: seed,
-      items: makeCognitiveTest(seed).map(toItem),
+      items: pickSpread(makeCognitiveTest(seed), count).map(toItem),
       minutes,
-      integrity: { ...integrity },
+      integrity: { ...settings },
     });
     window.scrollTo({ top: 0 });
   };
+  const start = () => {
+    const minutes = timer.on ? parseMinutes(timer.minutes) : null;
+    if (timer.on && minutes === null) return;
+    begin(minutes, integrity, COGNITIVE_LENGTH);
+  };
+
+  const test = (r: NonNullable<typeof run>) => (
+    <ChoiceTest
+      key={r.key}
+      testName="Cognitive assessment"
+      integrity={r.integrity}
+      items={r.items}
+      minutes={r.minutes}
+      groups={AREAS.map((a) => AREA_NAMES[a])}
+      groupHeading="By area"
+      showGroup
+      layout="grid"
+      question="Choose one answer."
+      onRestart={start}
+      onChangeTimer={() => {
+        setRun(null);
+        window.scrollTo({ top: 0 });
+      }}
+      assignedDone={
+        assignment.active
+          ? (res) => <AssignedDone assignment={assignment} outcome={choiceOutcome(res)} />
+          : undefined
+      }
+    />
+  );
+
+  if (assignment.active) {
+    return (
+      <MarketingShell plain>
+        {run ? (
+          test(run)
+        ) : (
+          <AssignedIntro
+            assignment={assignment}
+            onStart={(c) => begin(c.minutes, c.integrity, c.count)}
+          />
+        )}
+      </MarketingShell>
+    );
+  }
 
   return (
     <MarketingShell plain appMenu>
       {run ? (
-        <ChoiceTest
-          key={run.key}
-          testName="Cognitive assessment"
-          integrity={run.integrity}
-          items={run.items}
-          minutes={run.minutes}
-          groups={AREAS.map((a) => AREA_NAMES[a])}
-          groupHeading="By area"
-          showGroup
-          layout="grid"
-          question="Choose one answer."
-          onRestart={start}
-          onChangeTimer={() => {
-            setRun(null);
-            window.scrollTo({ top: 0 });
-          }}
-        />
+        test(run)
       ) : (
         <Intro
           timer={timer}

@@ -35,6 +35,7 @@ import { Route as AuthenticatedSkillsRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedTeamsRouteImport } from './routes/_authenticated/teams'
 import { Route as AuthenticatedWorkAndVacationsRouteImport } from './routes/_authenticated/work-and-vacations'
 import { Route as AuthenticatedWorkspaceRouteImport } from './routes/_authenticated/workspace'
+import { Route as ATokenRouteImport } from './routes/a.$token'
 import { Route as ApiImportJobAdsRouteImport } from './routes/api/import-job-ads'
 import { Route as ApplyIndexRouteImport } from './routes/apply.index'
 import { Route as ApplyOrgIdRouteImport } from './routes/apply.$orgId'
@@ -56,6 +57,8 @@ import { Route as AuthenticatedCandidatesIndexRouteImport } from './routes/_auth
 import { Route as AuthenticatedCandidatesIdRouteImport } from './routes/_authenticated/candidates.$id'
 import { Route as AuthenticatedSurveysIndexRouteImport } from './routes/_authenticated/surveys.index'
 import { Route as AuthenticatedSurveysIdRouteImport } from './routes/_authenticated/surveys.$id'
+import { Route as AuthenticatedTestPackagesIndexRouteImport } from './routes/_authenticated/test-packages.index'
+import { Route as AuthenticatedTestPackagesIdRouteImport } from './routes/_authenticated/test-packages.$id'
 import { Route as ApplyPositionIdRouteImport } from './routes/apply.position.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -192,6 +195,11 @@ const AuthenticatedWorkspaceRoute = AuthenticatedWorkspaceRouteImport.update({
   path: '/workspace',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ATokenRoute = ATokenRouteImport.update({
+  id: '/a/$token',
+  path: '/a/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiImportJobAdsRoute = ApiImportJobAdsRouteImport.update({
   id: '/api/import-job-ads',
   path: '/api/import-job-ads',
@@ -301,6 +309,18 @@ const AuthenticatedSurveysIdRoute = AuthenticatedSurveysIdRouteImport.update({
   path: '/surveys/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedTestPackagesIndexRoute =
+  AuthenticatedTestPackagesIndexRouteImport.update({
+    id: '/test-packages/',
+    path: '/test-packages/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedTestPackagesIdRoute =
+  AuthenticatedTestPackagesIdRouteImport.update({
+    id: '/test-packages/$id',
+    path: '/test-packages/$id',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const ApplyPositionIdRoute = ApplyPositionIdRouteImport.update({
   id: '/position/$id',
   path: '/position/$id',
@@ -333,6 +353,7 @@ export interface FileRoutesByFullPath {
   '/teams': typeof AuthenticatedTeamsRoute
   '/work-and-vacations': typeof AuthenticatedWorkAndVacationsRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
+  '/a/$token': typeof ATokenRoute
   '/api/import-job-ads': typeof ApiImportJobAdsRoute
   '/apply/$orgId': typeof ApplyOrgIdRoute
   '/aptitude/cognitive': typeof AptitudeCognitiveRoute
@@ -352,9 +373,11 @@ export interface FileRoutesByFullPath {
   '/aptitude/': typeof AptitudeIndexRoute
   '/candidates/$id': typeof AuthenticatedCandidatesIdRoute
   '/surveys/$id': typeof AuthenticatedSurveysIdRoute
+  '/test-packages/$id': typeof AuthenticatedTestPackagesIdRoute
   '/apply/position/$id': typeof ApplyPositionIdRoute
   '/candidates/': typeof AuthenticatedCandidatesIndexRoute
   '/surveys/': typeof AuthenticatedSurveysIndexRoute
+  '/test-packages/': typeof AuthenticatedTestPackagesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -381,6 +404,7 @@ export interface FileRoutesByTo {
   '/teams': typeof AuthenticatedTeamsRoute
   '/work-and-vacations': typeof AuthenticatedWorkAndVacationsRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
+  '/a/$token': typeof ATokenRoute
   '/api/import-job-ads': typeof ApiImportJobAdsRoute
   '/apply/$orgId': typeof ApplyOrgIdRoute
   '/aptitude/cognitive': typeof AptitudeCognitiveRoute
@@ -400,9 +424,11 @@ export interface FileRoutesByTo {
   '/aptitude': typeof AptitudeIndexRoute
   '/candidates/$id': typeof AuthenticatedCandidatesIdRoute
   '/surveys/$id': typeof AuthenticatedSurveysIdRoute
+  '/test-packages/$id': typeof AuthenticatedTestPackagesIdRoute
   '/apply/position/$id': typeof ApplyPositionIdRoute
   '/candidates': typeof AuthenticatedCandidatesIndexRoute
   '/surveys': typeof AuthenticatedSurveysIndexRoute
+  '/test-packages': typeof AuthenticatedTestPackagesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -432,6 +458,7 @@ export interface FileRoutesById {
   '/_authenticated/teams': typeof AuthenticatedTeamsRoute
   '/_authenticated/work-and-vacations': typeof AuthenticatedWorkAndVacationsRoute
   '/_authenticated/workspace': typeof AuthenticatedWorkspaceRoute
+  '/a/$token': typeof ATokenRoute
   '/api/import-job-ads': typeof ApiImportJobAdsRoute
   '/apply/$orgId': typeof ApplyOrgIdRoute
   '/aptitude/cognitive': typeof AptitudeCognitiveRoute
@@ -451,9 +478,11 @@ export interface FileRoutesById {
   '/aptitude/': typeof AptitudeIndexRoute
   '/_authenticated/candidates/$id': typeof AuthenticatedCandidatesIdRoute
   '/_authenticated/surveys/$id': typeof AuthenticatedSurveysIdRoute
+  '/_authenticated/test-packages/$id': typeof AuthenticatedTestPackagesIdRoute
   '/apply/position/$id': typeof ApplyPositionIdRoute
   '/_authenticated/candidates/': typeof AuthenticatedCandidatesIndexRoute
   '/_authenticated/surveys/': typeof AuthenticatedSurveysIndexRoute
+  '/_authenticated/test-packages/': typeof AuthenticatedTestPackagesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -483,6 +512,7 @@ export interface FileRouteTypes {
     | '/teams'
     | '/work-and-vacations'
     | '/workspace'
+    | '/a/$token'
     | '/api/import-job-ads'
     | '/apply/$orgId'
     | '/aptitude/cognitive'
@@ -502,9 +532,11 @@ export interface FileRouteTypes {
     | '/aptitude/'
     | '/candidates/$id'
     | '/surveys/$id'
+    | '/test-packages/$id'
     | '/apply/position/$id'
     | '/candidates/'
     | '/surveys/'
+    | '/test-packages/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -531,6 +563,7 @@ export interface FileRouteTypes {
     | '/teams'
     | '/work-and-vacations'
     | '/workspace'
+    | '/a/$token'
     | '/api/import-job-ads'
     | '/apply/$orgId'
     | '/aptitude/cognitive'
@@ -550,9 +583,11 @@ export interface FileRouteTypes {
     | '/aptitude'
     | '/candidates/$id'
     | '/surveys/$id'
+    | '/test-packages/$id'
     | '/apply/position/$id'
     | '/candidates'
     | '/surveys'
+    | '/test-packages'
   id:
     | '__root__'
     | '/'
@@ -581,6 +616,7 @@ export interface FileRouteTypes {
     | '/_authenticated/teams'
     | '/_authenticated/work-and-vacations'
     | '/_authenticated/workspace'
+    | '/a/$token'
     | '/api/import-job-ads'
     | '/apply/$orgId'
     | '/aptitude/cognitive'
@@ -600,9 +636,11 @@ export interface FileRouteTypes {
     | '/aptitude/'
     | '/_authenticated/candidates/$id'
     | '/_authenticated/surveys/$id'
+    | '/_authenticated/test-packages/$id'
     | '/apply/position/$id'
     | '/_authenticated/candidates/'
     | '/_authenticated/surveys/'
+    | '/_authenticated/test-packages/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -616,6 +654,7 @@ export interface RootRouteChildren {
   PulseRoute: typeof PulseRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   VersionDotjsonRoute: typeof VersionDotjsonRoute
+  ATokenRoute: typeof ATokenRoute
   ApiImportJobAdsRoute: typeof ApiImportJobAdsRoute
   AptitudeCognitiveRoute: typeof AptitudeCognitiveRoute
   AptitudeKiemurajonoRoute: typeof AptitudeKiemurajonoRoute
@@ -817,6 +856,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWorkspaceRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/a/$token': {
+      id: '/a/$token'
+      path: '/a/$token'
+      fullPath: '/a/$token'
+      preLoaderRoute: typeof ATokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/import-job-ads': {
       id: '/api/import-job-ads'
       path: '/api/import-job-ads'
@@ -964,6 +1010,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSurveysIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/test-packages/': {
+      id: '/_authenticated/test-packages/'
+      path: '/test-packages'
+      fullPath: '/test-packages/'
+      preLoaderRoute: typeof AuthenticatedTestPackagesIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/test-packages/$id': {
+      id: '/_authenticated/test-packages/$id'
+      path: '/test-packages/$id'
+      fullPath: '/test-packages/$id'
+      preLoaderRoute: typeof AuthenticatedTestPackagesIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/apply/position/$id': {
       id: '/apply/position/$id'
       path: '/position/$id'
@@ -993,8 +1053,10 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedWorkspaceRoute: typeof AuthenticatedWorkspaceRoute
   AuthenticatedCandidatesIdRoute: typeof AuthenticatedCandidatesIdRoute
   AuthenticatedSurveysIdRoute: typeof AuthenticatedSurveysIdRoute
+  AuthenticatedTestPackagesIdRoute: typeof AuthenticatedTestPackagesIdRoute
   AuthenticatedCandidatesIndexRoute: typeof AuthenticatedCandidatesIndexRoute
   AuthenticatedSurveysIndexRoute: typeof AuthenticatedSurveysIndexRoute
+  AuthenticatedTestPackagesIndexRoute: typeof AuthenticatedTestPackagesIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -1016,8 +1078,10 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedWorkspaceRoute: AuthenticatedWorkspaceRoute,
   AuthenticatedCandidatesIdRoute: AuthenticatedCandidatesIdRoute,
   AuthenticatedSurveysIdRoute: AuthenticatedSurveysIdRoute,
+  AuthenticatedTestPackagesIdRoute: AuthenticatedTestPackagesIdRoute,
   AuthenticatedCandidatesIndexRoute: AuthenticatedCandidatesIndexRoute,
   AuthenticatedSurveysIndexRoute: AuthenticatedSurveysIndexRoute,
+  AuthenticatedTestPackagesIndexRoute: AuthenticatedTestPackagesIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -1050,6 +1114,7 @@ const rootRouteChildren: RootRouteChildren = {
   PulseRoute: PulseRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   VersionDotjsonRoute: VersionDotjsonRoute,
+  ATokenRoute: ATokenRoute,
   ApiImportJobAdsRoute: ApiImportJobAdsRoute,
   AptitudeCognitiveRoute: AptitudeCognitiveRoute,
   AptitudeKiemurajonoRoute: AptitudeKiemurajonoRoute,

@@ -70,11 +70,29 @@ type Props = {
   text?: UiText;
   /** What the anti-cheat parts say, in the same language; English by default. */
   integrityText?: IntegrityText;
+  /**
+   * A test from a test package: answers can't be shown, and what this returns
+   * (the results being saved) is shown instead of the results.
+   */
+  assignedDone?: (result: ChoiceResult) => ReactNode;
+};
+
+/** A finished test, for a test package. */
+export type ChoiceResult = {
+  right: number;
+  total: number;
+  answered: number;
+  usedMs: number;
+  outOfTime: boolean;
+  /** Right answers by group (level or text), in the groups' order. */
+  byGroup: { group: string; right: number; total: number }[];
+  integritySnapshot: IntegritySnapshot | null;
 };
 
 /** Runs one test from start to results. Give it a new `key` for a new test. */
 export function ChoiceTest(props: Props) {
   const { items, minutes } = props;
+  const integrity = props.integrity ?? DEFAULT_INTEGRITY_SETTINGS;
   const t = props.text ?? UI_EN;
   const [startedAt] = useState(() => Date.now());
   const deadline = minutes === null ? null : startedAt + minutes * 60_000;
@@ -90,6 +108,7 @@ export function ChoiceTest(props: Props) {
   if (finishedAt === null) {
     return (
       <Running
+        noHints={integrity.enabled || !!props.assignedDone}
         {...props}
         t={t}
         deadline={deadline}
@@ -103,6 +122,23 @@ export function ChoiceTest(props: Props) {
         }}
       />
     );
+  }
+  const used = (deadline === null ? finishedAt : Math.min(finishedAt, deadline)) - startedAt;
+  const outOfTime = deadline !== null && finishedAt >= deadline;
+  if (props.assignedDone) {
+    const right = (i: number) => !shown[i] && answers[i] === items[i].answer;
+    return props.assignedDone({
+      right: items.filter((_, i) => right(i)).length,
+      total: items.length,
+      answered: answers.filter((a) => a !== null).length,
+      usedMs: used,
+      outOfTime,
+      byGroup: props.groups.map((group) => {
+        const mine = items.map((it, i) => ({ it, i })).filter(({ it }) => it.group === group);
+        return { group, right: mine.filter(({ i }) => right(i)).length, total: mine.length };
+      }),
+      integritySnapshot,
+    });
   }
   return (
     <Results
@@ -134,7 +170,10 @@ function Running({
   onFinish,
   integrityText,
   t,
+  noHints,
 }: Props & {
+  /** No Show answer: anti-cheat is on, or the test is from a package. */
+  noHints: boolean;
   t: UiText;
   deadline: number | null;
   answers: (number | null)[];
@@ -154,7 +193,7 @@ function Running({
   const left = deadline === null ? null : deadline - now;
   const item = items[index];
   const chosen = answers[index];
-  const revealed = !integrity.enabled && shown[index] && !hidden.has(index);
+  const revealed = !noHints && shown[index] && !hidden.has(index);
   const unanswered = answers.filter((a) => a === null).length;
 
   const monitor = useIntegrityMonitor({
@@ -283,7 +322,7 @@ function Running({
           <ArrowLeft className="h-4 w-4" aria-hidden />
           {t.previous}
         </button>
-        {!integrity.enabled && (
+        {!noHints && (
           <button
             type="button"
             className={BTN_NAV}
