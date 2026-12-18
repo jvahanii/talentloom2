@@ -2388,14 +2388,14 @@ function Docs() {
                     ),
                   },
                   {
-                    icon: Mail,
+                    icon: Link2,
                     text: (
                       <>
                         On the package's page, under <strong>Invite people</strong>, tick the
                         position's candidates or type names and emails. The package's deadline holds
-                        for them all. Each person gets a personal link by email, with your note if
-                        you write one; you can also copy a link from the list and send it yourself.
-                        They need no account.
+                        for them all. Each person gets a personal link: copy it from the list with
+                        the copy icon and send it to them yourself. Talentloom doesn't email the
+                        links. They need no account.
                       </>
                     ),
                   },
@@ -2433,9 +2433,9 @@ function Docs() {
                       <>
                         Admins see every package. Others see the packages they made and those for
                         positions they see. Admins and supervisors may make packages; others may
-                        make them for positions they see. Use the mail icon to send a reminder,
-                        select a person's deadline to give them one of their own, and delete a
-                        person or a whole package when it is no longer needed.
+                        make them for positions they see. Select a person's deadline to give them
+                        one of their own, and delete a person or a whole package when it is no
+                        longer needed.
                       </>
                     ),
                   },

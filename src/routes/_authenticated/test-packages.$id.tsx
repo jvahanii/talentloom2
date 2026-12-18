@@ -9,7 +9,6 @@ import {
   ChevronDown,
   ChevronRight,
   Copy,
-  Mail,
   Pencil,
   Plus,
   Trash2,
@@ -44,7 +43,7 @@ import {
   type PackageInvite,
   type PackageResult,
 } from "@/lib/assessmentsData";
-import { sendAssessmentEmails, settleAssessmentPackage } from "@/lib/assessments.functions";
+import { settleAssessmentPackage } from "@/lib/assessments.functions";
 import { PackageEditor } from "@/components/assessments/PackageEditor";
 import {
   formatDeadline,
@@ -68,14 +67,6 @@ export const Route = createFileRoute("/_authenticated/test-packages/$id")({
 });
 
 const INPUT = "rounded-xl border border-input bg-white/70 px-3 py-2 text-sm dark:bg-background";
-
-const timeZone = () => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone;
-  } catch {
-    return undefined;
-  }
-};
 
 const formatTime = (iso: string) =>
   new Intl.DateTimeFormat(undefined, {
@@ -293,8 +284,6 @@ function InviteForm({
 }) {
   const [rows, setRows] = useState<Row[]>([{ name: "", email: "" }]);
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
-  const [message, setMessage] = useState("");
-  const [email, setEmail] = useState(true);
   const [sending, setSending] = useState(false);
 
   const candidates = useQuery({
@@ -343,24 +332,9 @@ function InviteForm({
     setSending(true);
     try {
       const made = await addInvites(pkg, people);
-      const withEmail = made.filter((i) => i.email);
-      if (email && withEmail.length) {
-        const res = await sendAssessmentEmails({
-          data: {
-            inviteIds: withEmail.map((i) => i.id),
-            kind: "invite",
-            timeZone: timeZone(),
-            message: message.trim() || undefined,
-          },
-        });
-        if (res.failed) toast.error(`${res.failed} emails weren't sent: ${res.error ?? ""}`);
-        else toast.success(`${made.length} invited, ${res.sent} emails sent`);
-      } else {
-        toast.success(`${made.length} invited. Copy their links from the list below.`);
-      }
+      toast.success(`${made.length} invited. Copy their links from the list below.`);
       setRows([{ name: "", email: "" }]);
       setPicked(new Set());
-      setMessage("");
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
@@ -452,7 +426,7 @@ function InviteForm({
                   onChange={(e) =>
                     setRows(rows.map((x, j) => (j === i ? { ...x, email: e.target.value } : x)))
                   }
-                  placeholder="Email"
+                  placeholder="Email (for their results)"
                   aria-label={`Person ${i + 1}: email`}
                   className={`min-w-0 flex-[1.3] ${INPUT}`}
                 />
@@ -478,7 +452,7 @@ function InviteForm({
           </div>
         </fieldset>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div>
           <div>
             <span className="mb-1 block text-xs font-medium text-muted-foreground">Deadline</span>
             <p className="text-sm">{pkg.deadline ? formatDeadline(pkg.deadline) : "No deadline"}</p>
@@ -487,22 +461,6 @@ function InviteForm({
               person's deadline in the list below to give them one of their own.
             </span>
           </div>
-          <div>
-            <label className="flex items-center gap-2 text-sm font-medium">
-              <input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} />
-              Send the links by email
-            </label>
-            {email && (
-              <textarea
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                placeholder="A note in the email (optional)"
-                rows={3}
-                maxLength={2000}
-                className={`mt-2 w-full ${INPUT}`}
-              />
-            )}
-          </div>
         </div>
         <div className="flex justify-end">
           <button
@@ -510,7 +468,7 @@ function InviteForm({
             disabled={sending}
             className="btn-teal rounded-xl px-4 py-2 text-sm font-semibold"
           >
-            {sending ? "Inviting…" : email ? "Invite and email" : "Invite"}
+            {sending ? "Inviting…" : "Invite"}
           </button>
         </div>
       </form>
@@ -616,23 +574,6 @@ function People({
       toast.error("The link couldn't be copied");
     }
   };
-  const remind = async (inv: PackageInvite) => {
-    try {
-      const res = await sendAssessmentEmails({
-        data: {
-          inviteIds: [inv.id],
-          kind: inv.emailed_at ? "reminder" : "invite",
-          timeZone: timeZone(),
-        },
-      });
-      if (res.sent) toast.success(`Email sent to ${inv.email}`);
-      else toast.error(res.error ?? "No email was sent");
-      onChange();
-    } catch (e) {
-      toast.error((e as Error).message);
-    }
-  };
-
   return (
     <section className="glass rounded-2xl p-5">
       <h2 className="font-display text-lg font-semibold">People ({invites.length})</h2>
@@ -740,17 +681,6 @@ function People({
                           >
                             <Copy className="h-4 w-4" />
                           </button>
-                          {inv.email && !inv.completed_at && (
-                            <button
-                              type="button"
-                              onClick={() => void remind(inv)}
-                              className="rounded-lg p-1.5 hover:bg-muted"
-                              aria-label={`Email ${inv.name}`}
-                              title={inv.emailed_at ? "Send a reminder" : "Send the link by email"}
-                            >
-                              <Mail className="h-4 w-4" />
-                            </button>
-                          )}
                           <button
                             type="button"
                             onClick={() => setRemoving(inv)}
