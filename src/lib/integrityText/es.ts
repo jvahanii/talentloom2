@@ -43,7 +43,7 @@ export const es: IntegrityText = {
   showCamera: "Mostrar cámara",
   retryCamera: "Reintentar cámara",
   enterFullscreen: "Pantalla completa",
-  monitoringOn: "Supervisión local con cámara activa (solo en el navegador, sin audio)",
+  monitoringOn: "Supervisión local con cámara activa (solo en el navegador)",
   monitoringOnHelp:
     "Las imágenes se comprueban en tu dispositivo y nunca se suben. Solo las marcadas aparecen temporalmente en el informe final.",
   noteMouseOnly:
@@ -98,6 +98,40 @@ export const es: IntegrityText = {
   headSideways: "Cabeza girada hacia un lado, fuera de la pantalla",
   allClear: "Una persona mirando a la pantalla (comprobado en el navegador).",
 
+  microphone: "Escuchar otras voces (micrófono, en este dispositivo)",
+  microphoneHelp:
+    "El navegador escucha el micrófono para detectar si se habla y si hay más de una voz. No se graba, guarda ni envía ningún sonido: al informe solo llega cuándo se oyeron voces. Las voces de un vídeo o de la radio le suenan igual, y dos voces de tono muy parecido pueden contar como una.",
+  startingMicrophone: "Iniciando el micrófono…",
+  microphoneOn: (f) => `Micrófono activo${f > 0 ? ` · varias voces oídas ${f}×` : ""}`,
+  microphoneDenied: "Acceso al micrófono denegado",
+  microphoneDisconnected: "Micrófono desconectado",
+  microphoneUnavailable: "Micrófono no disponible",
+  retryMicrophone: "Reintentar micrófono",
+  voicesNotice: "Se oyó más de una voz: queda en el informe de integridad.",
+  microphoneEnded: "El micrófono dejó de funcionar antes de acabar la prueba",
+  microphoneEndedNotice: "Micrófono desconectado: queda en el informe de integridad.",
+  microphoneDeniedRetry: "Se denegó el acceso al micrófono. Permítelo o vuelve a intentarlo.",
+  noMicrophone: "No se encontró ningún micrófono, o lo está usando otra aplicación.",
+  voicesHeard: (n) => `Se oyeron ${n} voces distintas`,
+  voiceEpisode: (v, sec) => `${v} voces distintas durante unos ${sec} s`,
+  voicesTitle: (n) => `Se oyó más de una voz (${n}×)`,
+  voicesDetail:
+    "El micrófono captó habla con voces claramente distintas durante la prueba. Puede ser alguien ayudando, una llamada o un vídeo o la radio sonando: pregúntalo antes de sacar conclusiones.",
+  talkingTitle: (d) => `Se oyó hablar unos ${d} en total`,
+  talkingDetail:
+    "Hablar no prueba nada por sí solo: mucha gente lee o piensa en voz alta. No resta puntuación.",
+  microphoneStoppedTitle: "El micrófono se cortó a mitad de la prueba",
+  microphoneStoppedDetail:
+    "El micrófono dejó de funcionar durante la prueba, así que después no se escucharon voces.",
+  microphoneNotAllowedTitle: "No se dio permiso al micrófono",
+  microphoneNotAllowedDetail:
+    "La escucha con micrófono estaba activada, pero el navegador no pudo usar el micrófono, así que no se escucharon voces.",
+  talkingHeard: "Habla oída",
+  voiceLog: (n) => `Voces oídas (${n})`,
+  textMicrophone: (talk, eps) =>
+    `Micrófono: habla durante ${talk}, más de una voz ${eps}× (escuchado localmente en el navegador, ningún sonido grabado ni enviado)`,
+  textVoiceLog: "Más de una voz (sin sonido guardado):",
+
   events: {
     tab_switch: "Cambió de pestaña en el navegador",
     window_blur: "El foco salió de la ventana de la prueba",
@@ -116,6 +150,8 @@ export const es: IntegrityText = {
     camera_blocked: "Cámara: lente tapada u oscura",
     camera_looking_away: "Cámara: cabeza girada fuera de la pantalla",
     camera_stream_stopped: "La cámara se desconectó durante la prueba",
+    voice_several: "Micrófono: se oyó más de una voz",
+    microphone_stopped: "El micrófono se desconectó durante la prueba",
   },
   verdicts: {
     high: "Integridad alta",

@@ -99,6 +99,39 @@ export type IntegrityText = {
   headSideways: string;
   allClear: string;
 
+  // The microphone: the setting, the bar, notices and the report.
+  microphone: string;
+  microphoneHelp: string;
+  startingMicrophone: string;
+  /** `flagged`: episodes of several voices so far. */
+  microphoneOn: (flagged: number) => string;
+  microphoneDenied: string;
+  microphoneDisconnected: string;
+  microphoneUnavailable: string;
+  retryMicrophone: string;
+  voicesNotice: string;
+  microphoneEnded: string;
+  microphoneEndedNotice: string;
+  microphoneDeniedRetry: string;
+  noMicrophone: string;
+  /** What the microphone watch found: this many different voices. */
+  voicesHeard: (n: number) => string;
+  /** An episode of several voices: how many, for about how long. */
+  voiceEpisode: (voices: number, seconds: number) => string;
+  voicesTitle: (n: number) => string;
+  voicesDetail: string;
+  /** `duration`: all the talking heard, as a short duration. */
+  talkingTitle: (duration: string) => string;
+  talkingDetail: string;
+  microphoneStoppedTitle: string;
+  microphoneStoppedDetail: string;
+  microphoneNotAllowedTitle: string;
+  microphoneNotAllowedDetail: string;
+  talkingHeard: string;
+  voiceLog: (n: number) => string;
+  textMicrophone: (talking: string, episodes: number) => string;
+  textVoiceLog: string;
+
   // The report.
   events: Record<IntegrityEventType, string>;
   verdicts: Record<IntegrityVerdict, string>;

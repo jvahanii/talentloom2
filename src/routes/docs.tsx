@@ -2271,6 +2271,48 @@ function Docs() {
               />
             </Topic>
 
+            <Topic id="aptitude-microphone" title="Listening for other voices">
+              <StepList
+                steps={[
+                  {
+                    icon: Mic,
+                    text: (
+                      <>
+                        Inside anti-cheat mode, tick <strong>Listen for other voices</strong> to
+                        have the browser listen to the microphone during the test. It can be on with
+                        or without the webcam check.
+                      </>
+                    ),
+                  },
+                  {
+                    icon: Eye,
+                    text: (
+                      <>
+                        The sound is looked at on the device, a fraction of a second at a time, and
+                        never recorded, kept or sent. Talking is found by its pitch; one person's
+                        voice stays within a narrow range, so talking in two clearly different
+                        pitches, each heard for a while within a minute, is logged as more than one
+                        voice. The candidate sees a notice, and the report lists when it happened,
+                        for how long and at what pitches.
+                      </>
+                    ),
+                  },
+                  {
+                    icon: AlertTriangle,
+                    text: (
+                      <>
+                        A voice from a video, a call on speaker or the radio sounds the same as a
+                        person in the room, and two voices very close in pitch may count as one, so
+                        ask about a finding before drawing conclusions. How long there was talking
+                        in all is shown too, but talking alone does not lower the score: many people
+                        read or think aloud.
+                      </>
+                    ),
+                  },
+                ]}
+              />
+            </Topic>
+
             <Topic id="aptitude-report" title="Integrity report and flagged snapshots">
               <StepList
                 steps={[
@@ -2409,7 +2451,8 @@ function Docs() {
                   <>
                     Aptitude webcam checks run entirely on your device in the browser (video only,
                     no audio). Images are never uploaded or saved on a server, and flagged snapshots
-                    clear as soon as you leave the results page.
+                    clear as soon as you leave the results page. The optional microphone check
+                    listens on the device too and records no sound.
                   </>
                 }
               />

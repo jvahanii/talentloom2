@@ -42,7 +42,7 @@ export const de: IntegrityText = {
   showCamera: "Kamera zeigen",
   retryCamera: "Kamera erneut versuchen",
   enterFullscreen: "Vollbild",
-  monitoringOn: "Lokale Kameraüberwachung aktiv (nur im Browser, kein Ton)",
+  monitoringOn: "Lokale Kameraüberwachung aktiv (nur im Browser)",
   monitoringOnHelp:
     "Die Bilder werden auf deinem Gerät geprüft und nie hochgeladen. Nur markierte Aufnahmen erscheinen am Ende vorübergehend im Bericht.",
   noteMouseOnly:
@@ -96,6 +96,41 @@ export const de: IntegrityText = {
   headSideways: "Kopf zur Seite gedreht, weg vom Bildschirm",
   allClear: "Eine Person blickt auf den Bildschirm (im Browser geprüft).",
 
+  microphone: "Auf andere Stimmen hören (Mikrofon, auf diesem Gerät)",
+  microphoneHelp:
+    "Der Browser hört über das Mikrofon auf Sprechen und auf mehr als eine Stimme. Kein Ton wird aufgenommen, gespeichert oder gesendet: Nur wann Stimmen zu hören waren, kommt in den Bericht. Stimmen aus einem Video oder Radio klingen für ihn gleich, und zwei Stimmen mit fast gleicher Tonhöhe können als eine zählen.",
+  startingMicrophone: "Mikrofon wird gestartet…",
+  microphoneOn: (f) => `Mikrofon an${f > 0 ? ` · mehrere Stimmen gehört ${f}×` : ""}`,
+  microphoneDenied: "Mikrofonzugriff verweigert",
+  microphoneDisconnected: "Mikrofon getrennt",
+  microphoneUnavailable: "Mikrofon nicht verfügbar",
+  retryMicrophone: "Mikrofon erneut versuchen",
+  voicesNotice: "Mehr als eine Stimme war zu hören – im Integritätsbericht vermerkt.",
+  microphoneEnded: "Mikrofon vor Ende des Tests ausgefallen",
+  microphoneEndedNotice: "Mikrofon getrennt – im Integritätsbericht vermerkt.",
+  microphoneDeniedRetry:
+    "Mikrofonzugriff verweigert. Erlaube das Mikrofon oder versuche es erneut.",
+  noMicrophone: "Kein Mikrofon gefunden, oder eine andere App benutzt es.",
+  voicesHeard: (n) => `${n} verschiedene Stimmen gehört`,
+  voiceEpisode: (v, sec) => `${v} verschiedene Stimmen etwa ${sec} s lang`,
+  voicesTitle: (n) => `Mehr als eine Stimme gehört (${n}×)`,
+  voicesDetail:
+    "Das Mikrofon hat während des Tests Sprechen mit deutlich verschiedenen Stimmen aufgefangen. Das kann jemand sein, der hilft, ein Anruf oder ein laufendes Video oder Radio: Frag nach, bevor du Schlüsse ziehst.",
+  talkingTitle: (d) => `Sprechen insgesamt etwa ${d} lang gehört`,
+  talkingDetail:
+    "Sprechen allein beweist nichts: Viele lesen oder denken laut. Zählt nicht gegen die Punktzahl.",
+  microphoneStoppedTitle: "Mikrofon mitten im Test abgebrochen",
+  microphoneStoppedDetail:
+    "Das Mikrofon fiel während des Tests aus, danach wurde nicht mehr auf Stimmen gehört.",
+  microphoneNotAllowedTitle: "Mikrofonzugriff wurde nicht erlaubt",
+  microphoneNotAllowedDetail:
+    "Die Mikrofonprüfung war eingeschaltet, aber der Browser durfte das Mikrofon nicht nutzen, daher wurde nicht auf Stimmen gehört.",
+  talkingHeard: "Sprechen gehört",
+  voiceLog: (n) => `Gehörte Stimmen (${n})`,
+  textMicrophone: (talk, eps) =>
+    `Mikrofon: Sprechen ${talk}, mehr als eine Stimme ${eps}× (lokal im Browser gehört, kein Ton aufgenommen oder gesendet)`,
+  textVoiceLog: "Mehr als eine Stimme (kein Ton aufbewahrt):",
+
   events: {
     tab_switch: "Browser-Tab gewechselt",
     window_blur: "Fokus hat das Testfenster verlassen",
@@ -114,6 +149,8 @@ export const de: IntegrityText = {
     camera_blocked: "Kameraprüfung: Linse verdeckt oder dunkel",
     camera_looking_away: "Kameraprüfung: Kopf vom Bildschirm abgewandt",
     camera_stream_stopped: "Kamera während des Tests getrennt",
+    voice_several: "Mikrofon: mehr als eine Stimme gehört",
+    microphone_stopped: "Mikrofon während des Tests getrennt",
   },
   verdicts: {
     high: "Hohe Integrität",

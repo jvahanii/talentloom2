@@ -10,6 +10,8 @@ import {
   Eye,
   EyeOff,
   Maximize2,
+  Mic,
+  MicOff,
   MousePointerClick,
   RefreshCw,
   ShieldAlert,
@@ -22,6 +24,7 @@ import {
   formatElapsed,
   formatIntegrityReportText,
   formatShortDuration,
+  voiceEpisodeText,
   type IntegritySettings,
   type IntegritySnapshot,
 } from "@/lib/aptitudeIntegrity";
@@ -237,6 +240,22 @@ export function AntiCheatSetting({
               </div>
             )}
           </div>
+
+          <label className="flex cursor-pointer items-start gap-2">
+            <input
+              type="checkbox"
+              checked={settings.microphoneMonitoring === true}
+              onChange={(e) => setSettings({ ...settings, microphoneMonitoring: e.target.checked })}
+              className="mt-0.5 h-4 w-4 accent-[#e86fa6]"
+            />
+            <span>
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <Mic className="h-3.5 w-3.5 text-[#e86fa6]" aria-hidden />
+                {t.microphone}
+              </span>
+              <span className={`block text-xs ${MUTED}`}>{t.microphoneHelp}</span>
+            </span>
+          </label>
         </div>
       )}
     </fieldset>
@@ -253,19 +272,24 @@ export function IntegrityStatusBar({ monitor }: { monitor: IntegrityMonitor }) {
   const camProblem =
     cam.enabled &&
     (cam.status === "denied" || cam.status === "unavailable" || cam.status === "stopped");
+  const mic = monitor.voice;
+  const micProblem =
+    mic.enabled &&
+    (mic.status === "denied" || mic.status === "unavailable" || mic.status === "stopped");
+  const allWell = clean && !camProblem && !micProblem;
 
   return (
     <div className="mb-5 space-y-2">
       <div
         className={`flex flex-wrap items-center justify-between gap-2 rounded-[12px] border px-3.5 py-2 text-xs ${
-          clean && !camProblem
+          allWell
             ? "border-emerald-600/35 bg-emerald-50/70 text-foreground dark:bg-emerald-950/25"
             : "border-amber-500/50 bg-amber-50/80 text-foreground dark:bg-amber-950/30"
         }`}
       >
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="inline-flex items-center gap-1.5 font-semibold">
-            {clean && !camProblem ? (
+            {allWell ? (
               <ShieldCheck className="h-4 w-4 text-emerald-700 dark:text-emerald-400" aria-hidden />
             ) : (
               <ShieldAlert className="h-4 w-4 text-amber-700 dark:text-amber-400" aria-hidden />
@@ -304,6 +328,30 @@ export function IntegrityStatusBar({ monitor }: { monitor: IntegrityMonitor }) {
                       : t.cameraUnavailable}
             </span>
           )}
+          {mic.enabled && (
+            <span
+              className={`inline-flex items-center gap-1.5 font-medium ${
+                micProblem || mic.flagged > 0
+                  ? "text-[#c2185b] dark:text-[#ff8bbb]"
+                  : "text-foreground/85"
+              }`}
+            >
+              {micProblem ? (
+                <MicOff className="h-3.5 w-3.5" aria-hidden />
+              ) : (
+                <Mic className="h-3.5 w-3.5" aria-hidden />
+              )}
+              {mic.status === "requesting"
+                ? t.startingMicrophone
+                : mic.status === "active"
+                  ? t.microphoneOn(mic.flagged)
+                  : mic.status === "denied"
+                    ? t.microphoneDenied
+                    : mic.status === "stopped"
+                      ? t.microphoneDisconnected
+                      : t.microphoneUnavailable}
+            </span>
+          )}
           <span className="font-mono font-semibold tabular-nums text-foreground/85">
             {t.eventsLogged(monitor.eventCount)}
           </span>
@@ -337,6 +385,16 @@ export function IntegrityStatusBar({ monitor }: { monitor: IntegrityMonitor }) {
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden />
               {t.retryCamera}
+            </button>
+          )}
+          {micProblem && (
+            <button
+              type="button"
+              onClick={mic.retryMicrophone}
+              className="inline-flex items-center gap-1 rounded-[8px] border border-foreground/25 bg-background px-2.5 py-1 text-xs font-semibold text-foreground hover:border-foreground/50"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+              {t.retryMicrophone}
             </button>
           )}
           {monitor.fullscreenSupported && !monitor.isFullscreen && (
@@ -376,6 +434,17 @@ export function IntegrityStatusBar({ monitor }: { monitor: IntegrityMonitor }) {
         >
           <CameraOff className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
           <span>{cam.lastError}</span>
+        </div>
+      )}
+
+      {mic.enabled && mic.lastError && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center gap-2 rounded-[10px] border border-amber-500/60 bg-amber-50/80 px-3 py-2 text-xs font-medium text-foreground dark:bg-amber-950/30"
+        >
+          <MicOff className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
+          <span>{mic.lastError}</span>
         </div>
       )}
 
@@ -490,7 +559,11 @@ export function IntegrityReportCard({
   const [showCameraLog, setShowCameraLog] = useState(
     report.cameraChecks.some((c) => c.status === "flagged"),
   );
+  const voiceEpisodes = report.voiceSummary?.episodes ?? [];
+  const [showVoiceLog, setShowVoiceLog] = useState(voiceEpisodes.length > 0);
   const [showQuestions, setShowQuestions] = useState(false);
+  const tiles =
+    4 + (report.cameraSummary?.enabled ? 1 : 0) + (report.voiceSummary?.enabled ? 1 : 0);
   const [copied, setCopied] = useState(false);
   const [clearedPhotos, setClearedPhotos] = useState(false);
   const [zoomedPhotoId, setZoomedPhotoId] = useState<string | null>(null);
@@ -573,7 +646,11 @@ export function IntegrityReportCard({
       {/* Key metrics */}
       <dl
         className={`mt-5 grid grid-cols-2 gap-3 ${
-          report.cameraSummary?.enabled ? "sm:grid-cols-5" : "sm:grid-cols-4"
+          tiles === 6
+            ? "sm:grid-cols-3 lg:grid-cols-6"
+            : tiles === 5
+              ? "sm:grid-cols-5"
+              : "sm:grid-cols-4"
         }`}
       >
         <div className="rounded-[10px] border border-border bg-card px-3 py-2.5">
@@ -608,6 +685,19 @@ export function IntegrityReportCard({
               {report.cameraSummary.flaggedChecks > 0 && (
                 <span className="ml-1 text-xs font-semibold text-rose-700 dark:text-rose-400">
                   {t.flaggedCount(report.cameraSummary.flaggedChecks)}
+                </span>
+              )}
+            </dd>
+          </div>
+        )}
+        {report.voiceSummary?.enabled && (
+          <div className="rounded-[10px] border border-border bg-card px-3 py-2.5">
+            <dt className="text-xs text-foreground/70">{t.talkingHeard}</dt>
+            <dd className="mt-0.5 font-mono text-lg font-bold tabular-nums">
+              {formatShortDuration(report.voiceSummary.talkMs)}
+              {voiceEpisodes.length > 0 && (
+                <span className="ml-1 text-xs font-semibold text-rose-700 dark:text-rose-400">
+                  {t.flaggedCount(voiceEpisodes.length)}
                 </span>
               )}
             </dd>
@@ -776,6 +866,20 @@ export function IntegrityReportCard({
             {t.cameraLog(report.cameraChecks.length)}
           </button>
         )}
+        {voiceEpisodes.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowVoiceLog((v) => !v)}
+            className="inline-flex items-center gap-1 text-foreground hover:underline"
+          >
+            {showVoiceLog ? (
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+            ) : (
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+            )}
+            {t.voiceLog(voiceEpisodes.length)}
+          </button>
+        )}
         {report.events.length > 0 && (
           <button
             type="button"
@@ -836,6 +940,20 @@ export function IntegrityReportCard({
             ))}
           </ol>
         </div>
+      )}
+
+      {showVoiceLog && voiceEpisodes.length > 0 && (
+        <ol className="mt-3 max-h-56 space-y-1.5 overflow-y-auto rounded-[10px] border border-border bg-card p-3 text-xs">
+          {voiceEpisodes.map((ep) => (
+            <li key={ep.atMs} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="font-mono font-bold tabular-nums text-foreground/70">
+                {formatElapsed(ep.atMs)}
+              </span>
+              <span className="font-semibold text-foreground">{ep.questionLabel}</span>
+              <span className="text-foreground/85">{voiceEpisodeText(t, ep)}</span>
+            </li>
+          ))}
+        </ol>
       )}
 
       {showTimeline && report.events.length > 0 && (

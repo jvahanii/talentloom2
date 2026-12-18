@@ -39,7 +39,7 @@ export const en: IntegrityText = {
   showCamera: "Show cam",
   retryCamera: "Retry camera",
   enterFullscreen: "Enter fullscreen",
-  monitoringOn: "Local webcam monitoring active (browser-only, no audio)",
+  monitoringOn: "Local webcam monitoring active (browser-only)",
   monitoringOnHelp:
     "Frames are checked on your device and never uploaded. Only flagged snapshots are shown temporarily in the report at the end.",
   noteMouseOnly:
@@ -93,6 +93,40 @@ export const en: IntegrityText = {
   headSideways: "Head turned sideways away from screen",
   allClear: "1 person facing the screen (local browser check).",
 
+  microphone: "Listen for other voices (microphone, on this device)",
+  microphoneHelp:
+    "The browser listens to the microphone for talking and for more than one voice. No sound is recorded, kept or sent: only when voices were heard goes into the report. Voices from a video or the radio sound the same to it, and two voices very close in pitch may count as one.",
+  startingMicrophone: "Starting microphone…",
+  microphoneOn: (f) => `Microphone on${f > 0 ? ` · several voices heard ${f}×` : ""}`,
+  microphoneDenied: "Microphone permission denied",
+  microphoneDisconnected: "Microphone disconnected",
+  microphoneUnavailable: "Microphone unavailable",
+  retryMicrophone: "Retry microphone",
+  voicesNotice: "More than one voice was heard — recorded in integrity report.",
+  microphoneEnded: "Microphone stopped before test finished",
+  microphoneEndedNotice: "Microphone disconnected — recorded in integrity report.",
+  microphoneDeniedRetry: "Microphone permission denied. Allow microphone access or retry.",
+  noMicrophone: "No microphone found, or another app is using it.",
+  voicesHeard: (n) => `${n} different voices heard`,
+  voiceEpisode: (v, sec) => `${v} different voices for about ${sec} s`,
+  voicesTitle: (n) => `More than one voice heard (${n}×)`,
+  voicesDetail:
+    "The microphone picked up talking in clearly different voices during the test. It may be someone helping, a call, or a video or radio playing: ask about it before drawing conclusions.",
+  talkingTitle: (d) => `Talking heard for about ${d} in all`,
+  talkingDetail:
+    "Talking alone proves nothing: many people read aloud or think out loud. Not counted against the score.",
+  microphoneStoppedTitle: "Microphone disconnected mid-test",
+  microphoneStoppedDetail:
+    "The microphone stopped during the test, so voices after that were not listened for.",
+  microphoneNotAllowedTitle: "Microphone permission not granted",
+  microphoneNotAllowedDetail:
+    "The microphone check was turned on, but the browser was not allowed to use the microphone, so no voices were listened for.",
+  talkingHeard: "Talking heard",
+  voiceLog: (n) => `Voices heard (${n})`,
+  textMicrophone: (talk, eps) =>
+    `Microphone: talking heard for ${talk}, more than one voice ${eps}× (listened to locally in browser, no sound recorded or sent)`,
+  textVoiceLog: "More than one voice (no sound retained):",
+
   events: {
     tab_switch: "Switched browser tab",
     window_blur: "Focus left test window",
@@ -111,6 +145,8 @@ export const en: IntegrityText = {
     camera_blocked: "Camera check: lens covered or dark",
     camera_looking_away: "Camera check: head turned away from screen",
     camera_stream_stopped: "Camera disconnected during test",
+    voice_several: "Microphone: more than one voice heard",
+    microphone_stopped: "Microphone disconnected during test",
   },
   verdicts: {
     high: "High integrity",

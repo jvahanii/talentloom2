@@ -41,7 +41,7 @@ export const sv: IntegrityText = {
   showCamera: "Visa kameran",
   retryCamera: "Försök med kameran igen",
   enterFullscreen: "Helskärm",
-  monitoringOn: "Lokal kameraövervakning aktiv (bara i webbläsaren, inget ljud)",
+  monitoringOn: "Lokal kameraövervakning aktiv (bara i webbläsaren)",
   monitoringOnHelp:
     "Bilderna kontrolleras på din enhet och laddas aldrig upp. Bara flaggade bilder visas tillfälligt i rapporten i slutet.",
   noteMouseOnly:
@@ -95,6 +95,40 @@ export const sv: IntegrityText = {
   headSideways: "Huvudet är vänt åt sidan, bort från skärmen",
   allClear: "En person tittar mot skärmen (kontrollerat i webbläsaren).",
 
+  microphone: "Lyssna efter andra röster (mikrofon, på den här enheten)",
+  microphoneHelp:
+    "Webbläsaren lyssnar på mikrofonen efter tal och efter mer än en röst. Inget ljud spelas in, sparas eller skickas: bara när röster hördes går in i rapporten. Röster från en video eller radio låter likadant, och två röster med nästan samma tonhöjd kan räknas som en.",
+  startingMicrophone: "Startar mikrofonen…",
+  microphoneOn: (f) => `Mikrofonen på${f > 0 ? ` · flera röster hörda ${f}×` : ""}`,
+  microphoneDenied: "Mikrofonen nekades",
+  microphoneDisconnected: "Mikrofonen kopplades från",
+  microphoneUnavailable: "Mikrofonen är inte tillgänglig",
+  retryMicrophone: "Försök med mikrofonen igen",
+  voicesNotice: "Mer än en röst hördes – registrerat i rapporten.",
+  microphoneEnded: "Mikrofonen slutade fungera innan testet var klart",
+  microphoneEndedNotice: "Mikrofonen kopplades från – registrerat i rapporten.",
+  microphoneDeniedRetry: "Mikrofonen nekades. Tillåt mikrofonen eller försök igen.",
+  noMicrophone: "Ingen mikrofon hittades, eller så används den av en annan app.",
+  voicesHeard: (n) => `${n} olika röster hördes`,
+  voiceEpisode: (v, sec) => `${v} olika röster i ungefär ${sec} s`,
+  voicesTitle: (n) => `Mer än en röst hördes (${n}×)`,
+  voicesDetail:
+    "Mikrofonen fångade tal med tydligt olika röster under testet. Det kan vara någon som hjälpte till, ett samtal eller en video eller radio som spelade: fråga om det innan du drar slutsatser.",
+  talkingTitle: (d) => `Tal hördes i sammanlagt ungefär ${d}`,
+  talkingDetail:
+    "Tal i sig bevisar ingenting: många läser eller tänker högt. Räknas inte mot poängen.",
+  microphoneStoppedTitle: "Mikrofonen bröts mitt i testet",
+  microphoneStoppedDetail:
+    "Mikrofonen slutade fungera under testet, så efter det lyssnades det inte efter röster.",
+  microphoneNotAllowedTitle: "Mikrofonen fick inte tillstånd",
+  microphoneNotAllowedDetail:
+    "Mikrofonkontrollen var påslagen, men webbläsaren fick inte använda mikrofonen, så inga röster lyssnades efter.",
+  talkingHeard: "Tal hört",
+  voiceLog: (n) => `Hörda röster (${n})`,
+  textMicrophone: (talk, eps) =>
+    `Mikrofon: tal i ${talk}, mer än en röst ${eps}× (lyssnat lokalt i webbläsaren, inget ljud inspelat eller skickat)`,
+  textVoiceLog: "Mer än en röst (inget ljud sparat):",
+
   events: {
     tab_switch: "Bytte flik i webbläsaren",
     window_blur: "Fokus lämnade testfönstret",
@@ -113,6 +147,8 @@ export const sv: IntegrityText = {
     camera_blocked: "Kamerakontroll: linsen täckt eller mörk",
     camera_looking_away: "Kamerakontroll: huvudet vänt bort från skärmen",
     camera_stream_stopped: "Kameran kopplades från under testet",
+    voice_several: "Mikrofon: mer än en röst hördes",
+    microphone_stopped: "Mikrofonen kopplades från under testet",
   },
   verdicts: {
     high: "Hög tillförlitlighet",

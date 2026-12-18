@@ -46,7 +46,7 @@ export const fr: IntegrityText = {
   showCamera: "Afficher la caméra",
   retryCamera: "Réessayer la caméra",
   enterFullscreen: "Plein écran",
-  monitoringOn: "Surveillance locale par webcam active (navigateur uniquement, pas de son)",
+  monitoringOn: "Surveillance locale par webcam active (navigateur uniquement)",
   monitoringOnHelp:
     "Les images sont vérifiées sur votre appareil et jamais envoyées. Seules les images signalées apparaissent temporairement dans le rapport final.",
   noteMouseOnly:
@@ -103,6 +103,40 @@ export const fr: IntegrityText = {
   headSideways: "Tête tournée sur le côté, hors de l'écran",
   allClear: "Une personne face à l'écran (vérifié dans le navigateur).",
 
+  microphone: "Écouter d'autres voix (micro, sur cet appareil)",
+  microphoneHelp:
+    "Le navigateur écoute le micro pour repérer la parole et plus d'une voix. Aucun son n'est enregistré, conservé ni envoyé : seul le moment où des voix ont été entendues figure dans le rapport. Les voix d'une vidéo ou de la radio lui semblent identiques, et deux voix de hauteur très proche peuvent compter pour une.",
+  startingMicrophone: "Démarrage du micro…",
+  microphoneOn: (f) => `Micro actif${f > 0 ? ` · plusieurs voix entendues ${f}×` : ""}`,
+  microphoneDenied: "Accès au micro refusé",
+  microphoneDisconnected: "Micro déconnecté",
+  microphoneUnavailable: "Micro indisponible",
+  retryMicrophone: "Réessayer le micro",
+  voicesNotice: "Plus d'une voix a été entendue : consigné dans le rapport d'intégrité.",
+  microphoneEnded: "Le micro s'est arrêté avant la fin du test",
+  microphoneEndedNotice: "Micro déconnecté : consigné dans le rapport d'intégrité.",
+  microphoneDeniedRetry: "Accès au micro refusé. Autorisez le micro ou réessayez.",
+  noMicrophone: "Aucun micro détecté, ou une autre application l'utilise.",
+  voicesHeard: (n) => `${n} voix différentes entendues`,
+  voiceEpisode: (v, sec) => `${v} voix différentes pendant environ ${sec} s`,
+  voicesTitle: (n) => `Plus d'une voix entendue (${n}×)`,
+  voicesDetail:
+    "Le micro a capté des paroles de voix nettement différentes pendant le test. Il peut s'agir d'une aide, d'un appel, ou d'une vidéo ou d'une radio en fond : posez la question avant de conclure.",
+  talkingTitle: (d) => `Paroles entendues pendant environ ${d} au total`,
+  talkingDetail:
+    "Parler ne prouve rien en soi : beaucoup de gens lisent ou réfléchissent à voix haute. N'est pas déduit du score.",
+  microphoneStoppedTitle: "Micro interrompu en cours de test",
+  microphoneStoppedDetail:
+    "Le micro s'est arrêté pendant le test ; les voix n'ont plus été écoutées ensuite.",
+  microphoneNotAllowedTitle: "L'accès au micro n'a pas été accordé",
+  microphoneNotAllowedDetail:
+    "L'écoute par micro était activée, mais le navigateur n'a pas eu accès au micro, si bien qu'aucune voix n'a été écoutée.",
+  talkingHeard: "Paroles entendues",
+  voiceLog: (n) => `Voix entendues (${n})`,
+  textMicrophone: (talk, eps) =>
+    `Micro : paroles pendant ${talk}, plus d'une voix ${eps}× (écouté localement dans le navigateur, aucun son enregistré ni envoyé)`,
+  textVoiceLog: "Plus d'une voix (aucun son conservé) :",
+
   events: {
     tab_switch: "Changement d'onglet du navigateur",
     window_blur: "Le focus a quitté la fenêtre du test",
@@ -121,6 +155,8 @@ export const fr: IntegrityText = {
     camera_blocked: "Caméra : objectif masqué ou sombre",
     camera_looking_away: "Caméra : tête détournée de l'écran",
     camera_stream_stopped: "Caméra déconnectée pendant le test",
+    voice_several: "Micro : plus d'une voix entendue",
+    microphone_stopped: "Micro déconnecté pendant le test",
   },
   verdicts: {
     high: "Intégrité élevée",

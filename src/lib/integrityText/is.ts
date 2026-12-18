@@ -41,7 +41,7 @@ export const is: IntegrityText = {
   showCamera: "Sýna myndavél",
   retryCamera: "Reyna myndavélina aftur",
   enterFullscreen: "Allur skjárinn",
-  monitoringOn: "Staðbundin myndavélarvöktun virk (aðeins í vafra, ekkert hljóð)",
+  monitoringOn: "Staðbundin myndavélarvöktun virk (aðeins í vafra)",
   monitoringOnHelp:
     "Myndirnar eru skoðaðar í tækinu þínu og aldrei sendar. Aðeins merktar myndir birtast tímabundið í skýrslunni í lokin.",
   noteMouseOnly:
@@ -95,6 +95,40 @@ export const is: IntegrityText = {
   headSideways: "Höfðinu er snúið til hliðar, frá skjánum",
   allClear: "Einn einstaklingur horfir á skjáinn (skoðað í vafranum).",
 
+  microphone: "Hlusta eftir öðrum röddum (hljóðnemi, í þessu tæki)",
+  microphoneHelp:
+    "Vafrinn hlustar á hljóðnemann eftir tali og eftir fleiri en einni rödd. Ekkert hljóð er tekið upp, geymt eða sent: aðeins hvenær raddir heyrðust fer í skýrsluna. Raddir úr myndbandi eða útvarpi hljóma eins, og tvær raddir með nær sömu tónhæð geta talist ein.",
+  startingMicrophone: "Ræsir hljóðnemann…",
+  microphoneOn: (f) => `Hljóðnemi á${f > 0 ? ` · fleiri raddir heyrðust ${f}×` : ""}`,
+  microphoneDenied: "Aðgangi að hljóðnema hafnað",
+  microphoneDisconnected: "Hljóðneminn aftengdist",
+  microphoneUnavailable: "Hljóðnemi ekki tiltækur",
+  retryMicrophone: "Reyna hljóðnemann aftur",
+  voicesNotice: "Fleiri en ein rödd heyrðist – skráð í áreiðanleikaskýrsluna.",
+  microphoneEnded: "Hljóðneminn hætti að virka áður en prófinu lauk",
+  microphoneEndedNotice: "Hljóðneminn aftengdist – skráð í áreiðanleikaskýrsluna.",
+  microphoneDeniedRetry: "Aðgangi að hljóðnema var hafnað. Leyfðu hljóðnemann eða reyndu aftur.",
+  noMicrophone: "Enginn hljóðnemi fannst, eða annað forrit notar hann.",
+  voicesHeard: (n) => `${n} ólíkar raddir heyrðust`,
+  voiceEpisode: (v, sec) => `${v} ólíkar raddir í um ${sec} s`,
+  voicesTitle: (n) => `Fleiri en ein rödd heyrðist (${n}×)`,
+  voicesDetail:
+    "Hljóðneminn nam tal með greinilega ólíkum röddum á meðan prófinu stóð. Það getur verið einhver að hjálpa, símtal eða myndband eða útvarp í gangi: spurðu út í það áður en þú dregur ályktanir.",
+  talkingTitle: (d) => `Tal heyrðist samtals í um ${d}`,
+  talkingDetail:
+    "Tal eitt og sér sannar ekkert: margir lesa eða hugsa upphátt. Dregur ekki úr einkunn.",
+  microphoneStoppedTitle: "Hljóðneminn rofnaði í miðju prófi",
+  microphoneStoppedDetail:
+    "Hljóðneminn hætti að virka á meðan prófinu stóð, svo ekki var hlustað eftir röddum eftir það.",
+  microphoneNotAllowedTitle: "Hljóðneminn fékk ekki leyfi",
+  microphoneNotAllowedDetail:
+    "Kveikt var á hljóðnemaskoðun en vafrinn fékk ekki aðgang að hljóðnemanum svo ekki var hlustað eftir röddum.",
+  talkingHeard: "Tal heyrðist",
+  voiceLog: (n) => `Raddir sem heyrðust (${n})`,
+  textMicrophone: (talk, eps) =>
+    `Hljóðnemi: tal í ${talk}, fleiri en ein rödd ${eps}× (hlustað staðbundið í vafranum, ekkert hljóð tekið upp né sent)`,
+  textVoiceLog: "Fleiri en ein rödd (ekkert hljóð geymt):",
+
   events: {
     tab_switch: "Skipti um flipa í vafranum",
     window_blur: "Fókus fór úr prófglugganum",
@@ -113,6 +147,8 @@ export const is: IntegrityText = {
     camera_blocked: "Myndavélarskoðun: linsa hulin eða dimm",
     camera_looking_away: "Myndavélarskoðun: höfði snúið frá skjánum",
     camera_stream_stopped: "Myndavélin aftengdist á meðan prófinu stóð",
+    voice_several: "Hljóðnemi: fleiri en ein rödd heyrðist",
+    microphone_stopped: "Hljóðneminn aftengdist á meðan prófinu stóð",
   },
   verdicts: {
     high: "Mikill áreiðanleiki",

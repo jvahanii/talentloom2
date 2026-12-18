@@ -3,6 +3,7 @@
  * and computes a transparent integrity report for recruiters. */
 import { SCAN_MS, SLOWED_FROM_MS } from "./cameraWatch";
 import { en as INTEGRITY_EN } from "./integrityText/en";
+import type { VoiceSummary } from "./voiceWatch";
 import type { IntegrityText } from "./integrityText/types";
 
 export type IntegrityEventType =
@@ -22,7 +23,9 @@ export type IntegrityEventType =
   | "camera_no_person"
   | "camera_blocked"
   | "camera_looking_away"
-  | "camera_stream_stopped";
+  | "camera_stream_stopped"
+  | "voice_several"
+  | "microphone_stopped";
 
 export interface IntegrityEvent {
   id: string;
@@ -99,6 +102,11 @@ export interface IntegritySettings {
    * a second person, leaving the frame, looking away or a covered lens.
    */
   cameraMonitoring: boolean;
+  /**
+   * Listen to the microphone, on the device, for more than one voice. Optional,
+   * so settings saved before it existed still read as off.
+   */
+  microphoneMonitoring?: boolean;
 }
 
 export const DEFAULT_INTEGRITY_SETTINGS: IntegritySettings = {
@@ -106,6 +114,7 @@ export const DEFAULT_INTEGRITY_SETTINGS: IntegritySettings = {
   mouseOnly: true,
   requireFullscreen: true,
   cameraMonitoring: false,
+  microphoneMonitoring: false,
 };
 
 export interface IntegritySnapshot {
@@ -119,6 +128,7 @@ export interface IntegritySnapshot {
   questions: QuestionBehavior[];
   cameraChecks?: CameraCheckRecord[];
   cameraSummary?: CameraSummary;
+  voiceSummary?: VoiceSummary;
 }
 
 export type IntegrityVerdict = "high" | "medium" | "low";
@@ -143,11 +153,15 @@ export interface IntegrityReport {
   cameraFlagCount: number;
   cameraChecks: CameraCheckRecord[];
   cameraSummary?: CameraSummary;
+  voiceSummary?: VoiceSummary;
   flags: IntegrityFlag[];
   events: IntegrityEvent[];
   questions: QuestionBehavior[];
   counts: Record<IntegrityEventType, number>;
 }
+
+/** Talking heard for this long in all is mentioned in the report. */
+export const TALKING_NOTED_MS = 20_000;
 
 /** The events' names in English; the report takes them from its IntegrityText. */
 export const EVENT_LABELS: Record<IntegrityEventType, string> = INTEGRITY_EN.events;
@@ -195,6 +209,8 @@ function emptyCounts(): Record<IntegrityEventType, number> {
     camera_blocked: 0,
     camera_looking_away: 0,
     camera_stream_stopped: 0,
+    voice_several: 0,
+    microphone_stopped: 0,
   };
 }
 
@@ -435,6 +451,49 @@ export function evaluateIntegrity(
     });
   }
 
+  // 10. Microphone findings
+  if (counts.voice_several > 0) {
+    penalty += Math.min(45, counts.voice_several * 25);
+    flags.push({
+      id: "voice-several",
+      severity: "critical",
+      title: t.voicesTitle(counts.voice_several),
+      detail: t.voicesDetail,
+    });
+  }
+
+  if (counts.microphone_stopped > 0) {
+    penalty += 20;
+    flags.push({
+      id: "microphone-stopped",
+      severity: "warning",
+      title: t.microphoneStoppedTitle,
+      detail: t.microphoneStoppedDetail,
+    });
+  }
+
+  const voice = snapshot.voiceSummary;
+  if (voice?.enabled && !voice.permissionGranted) {
+    penalty += 15;
+    flags.push({
+      id: "microphone-denied",
+      severity: "warning",
+      title: t.microphoneNotAllowedTitle,
+      detail: t.microphoneNotAllowedDetail,
+    });
+  }
+
+  // Talking alone is no proof of anything (some read aloud), but a reviewer
+  // should know of it when there was much of it: no penalty.
+  if (voice?.enabled && voice.talkMs >= TALKING_NOTED_MS) {
+    flags.push({
+      id: "voice-talking",
+      severity: "info",
+      title: t.talkingTitle(formatShortDuration(voice.talkMs)),
+      detail: t.talkingDetail,
+    });
+  }
+
   // The checks slowed down on a busy computer: the reviewer should know the
   // camera was watched less closely. Not the candidate's doing, so no penalty.
   const longest = snapshot.cameraSummary?.longestIntervalMs ?? 0;
@@ -473,11 +532,18 @@ export function evaluateIntegrity(
     cameraFlagCount,
     cameraChecks: snapshot.cameraChecks ?? [],
     cameraSummary: snapshot.cameraSummary,
+    voiceSummary: snapshot.voiceSummary,
     flags,
     events: snapshot.events,
     questions: snapshot.questions,
     counts,
   };
+}
+
+/** "2 voices for about 40 s (about 110 Hz, 215 Hz)": pitches help tell the voices apart. */
+export function voiceEpisodeText(t: IntegrityText, ep: VoiceSummary["episodes"][number]): string {
+  const seconds = Math.max(1, Math.round(ep.durationMs / 1000));
+  return `${t.voiceEpisode(ep.voices, seconds)} (${ep.pitchesHz.map((hz) => `~${hz} Hz`).join(", ")})`;
 }
 
 function isHarderGroup(group?: string): boolean {
@@ -514,6 +580,15 @@ export function formatIntegrityReportText(
     );
   }
 
+  if (snapshot.voiceSummary?.enabled) {
+    lines.push(
+      t.textMicrophone(
+        formatShortDuration(snapshot.voiceSummary.talkMs),
+        snapshot.voiceSummary.episodes.length,
+      ),
+    );
+  }
+
   if (report.flags.length > 0) {
     lines.push("", t.textFindings);
     for (const f of report.flags) {
@@ -533,6 +608,14 @@ export function formatIntegrityReportText(
             ? t.statusError
             : t.statusOk;
       lines.push(`- ${formatElapsed(c.atMs)} · ${c.questionLabel} [${tag}]: ${c.reason}`);
+    }
+  }
+
+  const episodes = report.voiceSummary?.episodes ?? [];
+  if (episodes.length > 0) {
+    lines.push("", t.textVoiceLog);
+    for (const ep of episodes.slice(0, 30)) {
+      lines.push(`- ${formatElapsed(ep.atMs)} · ${ep.questionLabel}: ${voiceEpisodeText(t, ep)}`);
     }
   }
 

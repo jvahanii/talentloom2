@@ -39,7 +39,7 @@ export const fi: IntegrityText = {
   showCamera: "Näytä kamera",
   retryCamera: "Yritä kameraa uudelleen",
   enterFullscreen: "Koko näyttö",
-  monitoringOn: "Paikallinen kameravalvonta päällä (vain selaimessa, ei ääntä)",
+  monitoringOn: "Paikallinen kameravalvonta päällä (vain selaimessa)",
   monitoringOnHelp:
     "Kuvat tarkistetaan laitteellasi eikä niitä lähetetä minnekään. Vain merkityt otokset näkyvät hetken lopun raportissa.",
   noteMouseOnly:
@@ -93,6 +93,40 @@ export const fi: IntegrityText = {
   headSideways: "Pää on kääntynyt sivulle, pois näytöltä",
   allClear: "Yksi henkilö katsoo näyttöä (tarkistettu selaimessa).",
 
+  microphone: "Kuuntele muita ääniä (mikrofoni, tällä laitteella)",
+  microphoneHelp:
+    "Selain kuuntelee mikrofonia puheen ja useamman kuin yhden äänen varalta. Ääntä ei tallenneta, säilytetä eikä lähetetä: raporttiin menee vain se, milloin ääniä kuului. Videon tai radion ääni kuulostaa sille samalta kuin ihmisen, ja kaksi korkeudeltaan hyvin lähellä olevaa ääntä voi mennä yhdeksi.",
+  startingMicrophone: "Käynnistetään mikrofonia…",
+  microphoneOn: (f) => `Mikrofoni päällä${f > 0 ? ` · useita ääniä kuultu ${f}×` : ""}`,
+  microphoneDenied: "Mikrofonin käyttö estetty",
+  microphoneDisconnected: "Mikrofoni irrotettu",
+  microphoneUnavailable: "Mikrofoni ei ole käytettävissä",
+  retryMicrophone: "Yritä mikrofonia uudelleen",
+  voicesNotice: "Kuului useampi kuin yksi ääni – kirjattu luotettavuusraporttiin.",
+  microphoneEnded: "Mikrofoni lakkasi toimimasta ennen testin loppua",
+  microphoneEndedNotice: "Mikrofoni irtosi – kirjattu luotettavuusraporttiin.",
+  microphoneDeniedRetry: "Mikrofonin käyttö estettiin. Salli mikrofoni tai yritä uudelleen.",
+  noMicrophone: "Mikrofonia ei löytynyt, tai jokin toinen sovellus käyttää sitä.",
+  voicesHeard: (n) => `Kuului ${n} eri ääntä`,
+  voiceEpisode: (v, sec) => `${v} eri ääntä noin ${sec} s ajan`,
+  voicesTitle: (n) => `Kuului useampi kuin yksi ääni (${n}×)`,
+  voicesDetail:
+    "Mikrofoni kuuli testin aikana puhetta selvästi eri äänillä. Kyse voi olla auttajasta, puhelusta tai taustalla soivasta videosta tai radiosta: kysy asiasta ennen johtopäätöksiä.",
+  talkingTitle: (d) => `Puhetta kuului yhteensä noin ${d}`,
+  talkingDetail:
+    "Pelkkä puhe ei todista mitään: moni lukee tai ajattelee ääneen. Ei vaikuta pisteisiin.",
+  microphoneStoppedTitle: "Mikrofoni katkesi kesken testin",
+  microphoneStoppedDetail:
+    "Mikrofoni lakkasi toimimasta testin aikana, joten ääniä ei sen jälkeen kuunneltu.",
+  microphoneNotAllowedTitle: "Mikrofoni ei saanut lupaa",
+  microphoneNotAllowedDetail:
+    "Mikrofonitarkistus oli päällä, mutta selain ei saanut käyttää mikrofonia, joten ääniä ei kuunneltu.",
+  talkingHeard: "Puhetta kuultu",
+  voiceLog: (n) => `Kuullut äänet (${n})`,
+  textMicrophone: (talk, eps) =>
+    `Mikrofoni: puhetta ${talk}, useampi ääni ${eps}× (kuunneltu paikallisesti selaimessa, ääntä ei tallennettu eikä lähetetty)`,
+  textVoiceLog: "Useampi kuin yksi ääni (ääntä ei säilytetty):",
+
   events: {
     tab_switch: "Vaihtoi selaimen välilehteä",
     window_blur: "Huomio siirtyi pois testi-ikkunasta",
@@ -111,6 +145,8 @@ export const fi: IntegrityText = {
     camera_blocked: "Kameratarkistus: linssi peitetty tai pimeä",
     camera_looking_away: "Kameratarkistus: pää käännetty pois näytöltä",
     camera_stream_stopped: "Kamera irtosi testin aikana",
+    voice_several: "Mikrofoni: useampi kuin yksi ääni",
+    microphone_stopped: "Mikrofoni irtosi testin aikana",
   },
   verdicts: {
     high: "Luotettava suoritus",

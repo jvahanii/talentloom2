@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useCameraProctor, type CameraMonitorState } from "@/components/aptitude/useCameraProctor";
+import { useVoiceProctor, type VoiceMonitorState } from "@/components/aptitude/useVoiceProctor";
 import { INTEGRITY_EN, type IntegrityText } from "@/lib/integrityText";
 import {
   type IntegrityEvent,
@@ -30,6 +31,7 @@ export interface IntegrityMonitor {
   focusLossCount: number;
   lastNotice: string | null;
   camera: CameraMonitorState;
+  voice: VoiceMonitorState;
   enterFullscreen: () => Promise<void>;
   resumeFromShield: (skipFullscreen?: boolean) => void;
   /** Finalizes all timings and returns a snapshot for the Results screen. */
@@ -167,6 +169,14 @@ export function useIntegrityMonitor({
 
   const cameraProctor = useCameraProctor({
     enabled: enabled && settings.cameraMonitoring,
+    startedAtRef,
+    currentQuestionRef: currentRef,
+    onFlagEvent: pushEvent,
+    text,
+  });
+
+  const voiceProctor = useVoiceProctor({
+    enabled: enabled && settings.microphoneMonitoring === true,
     startedAtRef,
     currentQuestionRef: currentRef,
     onFlagEvent: pushEvent,
@@ -440,6 +450,9 @@ export function useIntegrityMonitor({
       }
 
       const cameraResult = settings.cameraMonitoring ? cameraProctor.stopAndCollect() : null;
+      const voiceSummary = settings.microphoneMonitoring
+        ? voiceProctor.stopAndCollect()
+        : undefined;
       const questions = [...questionsRef.current.values()].sort((a, b) => a.index - b.index);
 
       return {
@@ -453,9 +466,10 @@ export function useIntegrityMonitor({
         questions,
         cameraChecks: cameraResult?.checks,
         cameraSummary: cameraResult?.summary,
+        voiceSummary,
       };
     },
-    [testName, settings, fullscreenSupported, ensureQuestion, cameraProctor],
+    [testName, settings, fullscreenSupported, ensureQuestion, cameraProctor, voiceProctor],
   );
 
   return {
@@ -470,6 +484,7 @@ export function useIntegrityMonitor({
     focusLossCount,
     lastNotice,
     camera: cameraProctor.state,
+    voice: voiceProctor.state,
     enterFullscreen,
     resumeFromShield,
     finalize,

@@ -417,3 +417,66 @@ describe("localCameraAnalyzer", () => {
     ok(text.includes("Camera checks slowed down"), text);
   });
 });
+
+describe("microphone findings", () => {
+  const mic = { ...DEFAULT_INTEGRITY_SETTINGS, enabled: true, microphoneMonitoring: true };
+  const voiceEvent = {
+    id: "v1",
+    type: "voice_several" as const,
+    atMs: 40_000,
+    questionIndex: 1,
+    questionLabel: "Puzzle 2",
+    detail: "2 different voices heard",
+  };
+
+  test("several voices count against the score and are listed with their pitches", () => {
+    const snap = baseSnapshot({
+      settings: mic,
+      events: [voiceEvent],
+      voiceSummary: {
+        enabled: true,
+        permissionGranted: true,
+        talkMs: 9_000,
+        episodes: [
+          {
+            atMs: 40_000,
+            durationMs: 38_000,
+            voices: 2,
+            pitchesHz: [112, 214],
+            questionIndex: 1,
+            questionLabel: "Puzzle 2",
+          },
+        ],
+      },
+    });
+    const report = evaluateIntegrity(snap);
+    const flag = report.flags.find((f) => f.id === "voice-several");
+    ok(flag && flag.severity === "critical");
+    ok(report.score <= 75, String(report.score));
+    // Under 20 s of talking: not mentioned on its own.
+    ok(!report.flags.some((f) => f.id === "voice-talking"));
+    const text = formatIntegrityReportText(snap, report);
+    ok(text.includes("2 different voices for about 38 s (~112 Hz, ~214 Hz)"), text);
+    ok(text.includes("Microphone: talking heard for 9s"), text);
+  });
+
+  test("talking alone is mentioned but costs nothing; a refused microphone does", () => {
+    const talking = evaluateIntegrity(
+      baseSnapshot({
+        settings: mic,
+        voiceSummary: { enabled: true, permissionGranted: true, talkMs: 45_000, episodes: [] },
+      }),
+    );
+    strictEqual(talking.score, 100);
+    ok(talking.flags.some((f) => f.id === "voice-talking" && f.severity === "info"));
+
+    const refused = evaluateIntegrity(
+      baseSnapshot({
+        settings: mic,
+        voiceSummary: { enabled: true, permissionGranted: false, talkMs: 0, episodes: [] },
+      }),
+    );
+    ok(refused.flags.some((f) => f.id === "microphone-denied"));
+    ok(refused.score < 100);
+  });
+});

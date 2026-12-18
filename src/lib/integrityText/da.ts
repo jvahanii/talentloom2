@@ -41,7 +41,7 @@ export const da: IntegrityText = {
   showCamera: "Vis kameraet",
   retryCamera: "Prøv kameraet igen",
   enterFullscreen: "Fuld skærm",
-  monitoringOn: "Lokal kameraovervågning slået til (kun i browseren, ingen lyd)",
+  monitoringOn: "Lokal kameraovervågning slået til (kun i browseren)",
   monitoringOnHelp:
     "Billederne tjekkes på din enhed og uploades aldrig. Kun markerede billeder vises kortvarigt i rapporten til sidst.",
   noteMouseOnly:
@@ -95,6 +95,40 @@ export const da: IntegrityText = {
   headSideways: "Hovedet er vendt til siden, væk fra skærmen",
   allClear: "Én person ser mod skærmen (tjekket i browseren).",
 
+  microphone: "Lyt efter andre stemmer (mikrofon, på denne enhed)",
+  microphoneHelp:
+    "Browseren lytter til mikrofonen efter tale og efter mere end én stemme. Ingen lyd optages, gemmes eller sendes: kun hvornår der blev hørt stemmer, kommer med i rapporten. Stemmer fra en video eller radio lyder ens, og to stemmer med næsten samme tonehøjde kan tælle som én.",
+  startingMicrophone: "Starter mikrofonen…",
+  microphoneOn: (f) => `Mikrofon tændt${f > 0 ? ` · flere stemmer hørt ${f}×` : ""}`,
+  microphoneDenied: "Mikrofonen blev afvist",
+  microphoneDisconnected: "Mikrofonen blev afbrudt",
+  microphoneUnavailable: "Mikrofonen er ikke tilgængelig",
+  retryMicrophone: "Prøv mikrofonen igen",
+  voicesNotice: "Der blev hørt mere end én stemme – registreret i rapporten.",
+  microphoneEnded: "Mikrofonen holdt op med at virke, før testen var færdig",
+  microphoneEndedNotice: "Mikrofonen blev afbrudt – registreret i rapporten.",
+  microphoneDeniedRetry: "Mikrofonen blev afvist. Giv adgang, eller prøv igen.",
+  noMicrophone: "Der blev ikke fundet nogen mikrofon, eller en anden app bruger den.",
+  voicesHeard: (n) => `${n} forskellige stemmer hørt`,
+  voiceEpisode: (v, sec) => `${v} forskellige stemmer i cirka ${sec} s`,
+  voicesTitle: (n) => `Mere end én stemme hørt (${n}×)`,
+  voicesDetail:
+    "Mikrofonen opfangede tale med tydeligt forskellige stemmer under testen. Det kan være nogen, der hjalp, et opkald eller en video eller radio, der spillede: spørg ind til det, før du drager konklusioner.",
+  talkingTitle: (d) => `Tale hørt i alt cirka ${d}`,
+  talkingDetail:
+    "Tale alene beviser intet: mange læser eller tænker højt. Tæller ikke imod scoren.",
+  microphoneStoppedTitle: "Mikrofonen stoppede midt i testen",
+  microphoneStoppedDetail:
+    "Mikrofonen holdt op med at virke under testen, så der blev ikke lyttet efter stemmer derefter.",
+  microphoneNotAllowedTitle: "Mikrofonen fik ikke tilladelse",
+  microphoneNotAllowedDetail:
+    "Mikrofontjek var slået til, men browseren fik ikke lov at bruge mikrofonen, så der blev ikke lyttet efter stemmer.",
+  talkingHeard: "Tale hørt",
+  voiceLog: (n) => `Hørte stemmer (${n})`,
+  textMicrophone: (talk, eps) =>
+    `Mikrofon: tale i ${talk}, mere end én stemme ${eps}× (lyttet lokalt i browseren, ingen lyd optaget eller sendt)`,
+  textVoiceLog: "Mere end én stemme (ingen lyd gemt):",
+
   events: {
     tab_switch: "Skiftede fane i browseren",
     window_blur: "Fokus forlod testvinduet",
@@ -113,6 +147,8 @@ export const da: IntegrityText = {
     camera_blocked: "Kameratjek: linsen dækket eller mørk",
     camera_looking_away: "Kameratjek: hovedet vendt væk fra skærmen",
     camera_stream_stopped: "Kameraet blev afbrudt under testen",
+    voice_several: "Mikrofon: mere end én stemme hørt",
+    microphone_stopped: "Mikrofonen blev afbrudt under testen",
   },
   verdicts: {
     high: "Høj troværdighed",
