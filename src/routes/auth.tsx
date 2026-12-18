@@ -139,7 +139,7 @@ function AuthPage() {
             {invited
               ? "Enter your email to sign in, or to create your account if you're new to Talentloom."
               : mode === "signin"
-                ? "For recruiters and candidates alike. New here? Enter your email and we'll create your account."
+                ? "One sign-in for your organisation, job applications and surveys. New here? Enter your email and we'll create your account."
                 : "Skills and multilearning, surveys, hiring with aptitude tests, org charts and pay, people and access rights, and work and vacations, free for your whole organisation."}
           </p>
 
@@ -163,7 +163,7 @@ function AuthPage() {
           </div>
 
           <p className="mt-4 text-center text-sm text-muted-foreground">
-            {mode === "signin" ? "Hiring?" : "Already have an account?"}{" "}
+            {mode === "signin" ? "Setting up Talentloom at work?" : "Already have an account?"}{" "}
             <button
               className="font-medium text-teal-700 hover:underline"
               onClick={() => {
