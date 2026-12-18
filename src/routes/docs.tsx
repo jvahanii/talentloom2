@@ -5,6 +5,9 @@ import { toast } from "sonner";
 import loomLogo from "@/assets/kawaii-loom-logo.png";
 import {
   Search,
+  ArrowUpDown,
+  CheckCircle2,
+  CircleHelp,
   ChevronDown,
   FileText,
   Send,
@@ -451,9 +454,21 @@ function Docs() {
                   icon: Activity,
                   text: (
                     <>
-                      You don't need an organisation to use <a href="#pulse">Pulse surveys</a>.
-                      Without one, the menu shows only Surveys and Settings, plus a link to create
-                      an organisation when you want one.
+                      You don't need an organisation to use <a href="#pulse">Pulse surveys</a> or
+                      the <a href="#aptitude">aptitude tests</a>. Without one, the menu shows only
+                      Surveys, Aptitude tests and Settings, plus a link to create an organisation
+                      when you want one.
+                    </>
+                  ),
+                },
+                {
+                  icon: CircleHelp,
+                  text: (
+                    <>
+                      Select <strong>Guide</strong> at the top of any page in the app to open this
+                      guide in a new tab, at the part about that page; your work stays open. The
+                      guide's contents run beside it on wide screens and open from{" "}
+                      <strong>Contents</strong> at the top on phones.
                     </>
                   ),
                 },
@@ -2081,9 +2096,13 @@ function Docs() {
               <Link to="/aptitude" className="font-medium text-primary hover:underline">
                 Aptitude
               </Link>{" "}
-              in the top menu, or Aptitude tests in the app's side menu, to practise or run
-              supervised assessments. Every test is free, works without sign-in, and generates a
-              fresh set of questions each time.
+              in the top menu to practise. Every test is free, works without sign-in, and generates
+              a fresh set of questions each time. In the app, <strong>Aptitude tests</strong> in the
+              side menu has two tabs: <strong>Test packages</strong>, to send tests to candidates
+              (see <a href="#test-packages">Test packages for candidates</a>), and{" "}
+              <strong>Practice tests</strong>, to take each test yourself. Signed in, the test pages
+              have an <strong>Open menu</strong> tab on the left edge (at the bottom on phones) that
+              opens the app's side menu, to get back to your work.
             </p>
 
             <Topic id="aptitude-tests" title="The tests">
@@ -2131,6 +2150,17 @@ function Docs() {
                         own rule: they repeat, come in runs, go there and back, grow a run at a time
                         or go with another feature; pick the one or two figures that come next from
                         eight choices, with every answer explained).
+                      </>
+                    ),
+                  },
+                  {
+                    icon: Info,
+                    text: (
+                      <>
+                        Every test can be ended early with the button at its top,{" "}
+                        <strong>Finish</strong> (<strong>End test</strong> on Matrigma and the
+                        personality questionnaire): it asks first, then shows the results of what
+                        was answered.
                       </>
                     ),
                   },
@@ -2202,6 +2232,19 @@ function Docs() {
                         <strong>Request fullscreen mode</strong> enters fullscreen when the test
                         starts and shields the screen if fullscreen is exited to another window or
                         split screen.
+                      </>
+                    ),
+                  },
+                  {
+                    icon: Camera,
+                    text: (
+                      <>
+                        The browser asks for the camera or microphone as soon as its check is
+                        ticked, before the test: its question takes the focus from the page, which
+                        during a test would count as leaving it. The camera opens its preview, and
+                        the microphone says whether it was allowed, with{" "}
+                        <strong>Retry microphone</strong> if not. Should the browser still ask
+                        during the test, its first 30 seconds don't count as leaving the window.
                       </>
                     ),
                   },
@@ -2385,10 +2428,12 @@ function Docs() {
                         <strong>Test packages</strong> tab select <strong>New</strong>. (The{" "}
                         <strong>Practice tests</strong> tab lets you take each test yourself.) Name
                         the package, choose the position it is for (or none), set the deadline
-                        everyone must finish by (or none), and tick the tests. For each test set how
-                        many questions it has, a time limit or none, and whether anti-cheat is on,
-                        with full screen, mouse-only answering, the webcam check and listening for
-                        other voices.
+                        everyone must finish by (or none; a new package suggests a week from today),
+                        and choose the tests. A new package starts with every test chosen and every
+                        anti-cheat check on; untick what you don't need. For each test set how many
+                        questions it has, a time limit or none, and whether anti-cheat is on, with
+                        full screen, mouse-only answering, the webcam check and listening for other
+                        voices.
                       </>
                     ),
                   },
@@ -2413,7 +2458,10 @@ function Docs() {
                         taken once, in one go: leaving its page before the end asks first, and a
                         test that is left, closed or reloaded is interrupted. It can't be continued
                         or taken again, and the results show it as interrupted. After the deadline,
-                        tests can't be started.
+                        tests can't be started. A test with the webcam check or listening for voices
+                        asks for the camera or microphone as its start page opens, and Start waits
+                        until they are allowed; a computer with no camera or microphone may still
+                        start, and the results say it was missing.
                       </>
                     ),
                   },
@@ -2421,13 +2469,37 @@ function Docs() {
                     icon: BarChart3,
                     text: (
                       <>
-                        The list under <strong>People</strong> shows how far each person has got and
-                        a chip per test, coloured by its integrity verdict. Open a name for the
-                        score by level or text, the time used, the personality profile, and the
-                        integrity report with its findings. Webcam pictures are never saved: only
-                        what the checks found. When a person has done all the tests, they see a
-                        summary of their scores, times and personality profile on their link's page.
-                        Nothing is emailed.
+                        The list under <strong>People</strong> has a column for each test: the
+                        percentage right, or for the personality questionnaire <em>done</em> (or how
+                        many statements were answered, if it was ended early), coloured by the
+                        test's integrity verdict. Open a name for the score by level or text, the
+                        time used, the personality profile, and the integrity report with its
+                        findings. Webcam pictures are never saved: only what the checks found.
+                      </>
+                    ),
+                  },
+                  {
+                    icon: ArrowUpDown,
+                    text: (
+                      <>
+                        Select a column's heading to sort by it, and again to turn the order round:
+                        name, Overall, each test, status or deadline. People with nothing in the
+                        column come last either way. <strong>Overall</strong> is the mean percentage
+                        right over the scored tests a person has taken, each test weighing the same;
+                        an interrupted test counts as 0 %, as it can't be taken again. With it are
+                        the person's place among the people of the package (#2/5), how many tests
+                        are behind them, and the weakest integrity verdict when it isn't high.
+                      </>
+                    ),
+                  },
+                  {
+                    icon: CheckCircle2,
+                    text: (
+                      <>
+                        When a person has taken all the tests, they see a summary on their link's
+                        page: each test's result and time, the personality profile, and the average
+                        of the scored tests (counted like Overall). The integrity verdicts and their
+                        place aren't shown to them. Nothing is emailed.
                       </>
                     ),
                   },
