@@ -38,7 +38,36 @@ function AptitudeTests() {
           end.
         </p>
 
-        <ul className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <section className="mt-8 flex flex-col gap-4 rounded-[14px] border border-[#e86fa6]/50 bg-[#e86fa6]/10 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div className="max-w-2xl">
+            <h2 className="font-sans text-xl font-semibold tracking-tight">
+              Use these tests in real assessments
+            </h2>
+            <p className={`mt-2 leading-relaxed ${MUTED}`}>
+              With a free account, send the tests to candidates by personal link and compare their
+              results.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-3">
+            <Link
+              to="/auth"
+              search={{ mode: "signup" }}
+              className="inline-flex items-center gap-2 rounded-[10px] border border-[#e86fa6] bg-primary px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-[#ff8bbb]"
+            >
+              Create a free account
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+            <Link
+              to="/docs"
+              hash="test-packages"
+              className="text-sm font-semibold text-foreground/70 underline-offset-4 hover:text-foreground hover:underline"
+            >
+              How it works
+            </Link>
+          </div>
+        </section>
+
+        <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {PRACTICE_TESTS.map((t) => (
             <li
               key={t.name}
@@ -78,37 +107,6 @@ function AptitudeTests() {
             </li>
           ))}
         </ul>
-
-        <section className="mt-14 rounded-[14px] border border-[#e86fa6]/50 bg-[#e86fa6]/10 p-6 sm:p-8">
-          <p className={LABEL}>For employers and recruiters</p>
-          <h2 className="mt-3 font-sans text-2xl leading-tight font-semibold tracking-tight sm:text-3xl">
-            Use these tests in real assessments
-          </h2>
-          <p className={`mt-4 max-w-3xl leading-relaxed ${MUTED}`}>
-            Create a free Talentloom account and send the tests to your candidates as a test
-            package. Choose the tests, their length, time limit and anti-cheat checks, and give each
-            person a personal link. They need no account, take each test once in one go, and don't
-            see the answers. You see everyone's scores, times, personality profiles and integrity
-            reports side by side, for a position or on their own.
-          </p>
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <Link
-              to="/auth"
-              search={{ mode: "signup" }}
-              className="inline-flex items-center gap-2 rounded-[10px] border border-[#e86fa6] bg-primary px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-[#ff8bbb]"
-            >
-              Create a free account
-              <ArrowRight className="h-4 w-4" aria-hidden />
-            </Link>
-            <Link
-              to="/docs"
-              hash="test-packages"
-              className="inline-flex items-center gap-2 rounded-[10px] border border-foreground/25 px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-foreground/5"
-            >
-              How test packages work
-            </Link>
-          </div>
-        </section>
 
         <p
           className={`mt-12 max-w-2xl rounded-[12px] border border-border bg-card px-4 py-3 text-sm leading-relaxed ${MUTED}`}
