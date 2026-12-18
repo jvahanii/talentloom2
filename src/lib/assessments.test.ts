@@ -14,8 +14,6 @@ import {
   allSettled,
   parseAssignmentSearch,
   personOverall,
-  placeAmong,
-  placeLabel,
   ranks,
   testSortValue,
   pickSpread,
@@ -290,26 +288,6 @@ describe("test packages", () => {
       ]),
     );
     deepStrictEqual(Object.fromEntries(places), { a: 2, b: 1, c: 2, e: 4 });
-  });
-
-  test("the evaluator's report tells the person's overall place", () => {
-    const overalls = new Map<string, number | null>([
-      ["a", 40],
-      ["b", 75],
-      ["c", null],
-      ["d", 40],
-    ]);
-    const p = placeAmong(overalls, "d", { invited: 4, finished: 3 });
-    deepStrictEqual(p, { place: 2, of: 3, invited: 4, finished: 3 });
-    strictEqual(
-      placeLabel(p!),
-      "Overall place: 2 of 3 with results so far (4 invited, 3 finished)",
-    );
-    strictEqual(placeAmong(overalls, "c", { invited: 4, finished: 3 }), null);
-    strictEqual(
-      placeLabel({ place: 1, of: 1, invited: 3, finished: 1 }),
-      "Overall place: the only one with results so far (3 invited, 1 finished)",
-    );
   });
 
   test("the people list's overall matches the report's average", () => {

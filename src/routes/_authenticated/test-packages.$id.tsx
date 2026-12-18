@@ -92,8 +92,8 @@ function PackagePage() {
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const refresh = () => qc.invalidateQueries({ queryKey: packageKey(id) });
-  // People who left their last test and never came back are completed (and
-  // their report sent) here, so the list doesn't wait on them.
+  // People who left their last test and never came back are completed here,
+  // so the list doesn't wait on them.
   useEffect(() => {
     let live = true;
     settleAssessmentPackage({ data: { packageId: id } })
@@ -426,7 +426,7 @@ function InviteForm({
                   onChange={(e) =>
                     setRows(rows.map((x, j) => (j === i ? { ...x, email: e.target.value } : x)))
                   }
-                  placeholder="Email (for their results)"
+                  placeholder="Email (optional)"
                   aria-label={`Person ${i + 1}: email`}
                   className={`min-w-0 flex-[1.3] ${INPUT}`}
                 />

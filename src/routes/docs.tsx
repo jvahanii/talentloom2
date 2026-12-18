@@ -2420,10 +2420,9 @@ function Docs() {
                         a chip per test, coloured by its integrity verdict. Open a name for the
                         score by level or text, the time used, the personality profile, and the
                         integrity report with its findings. Webcam pictures are never saved: only
-                        what the checks found. When a person has done all the tests, a summary
-                        report is emailed to them (their scores, times and personality profile) and
-                        to whoever invited them (the same with the integrity verdicts and a link to
-                        the package); the person also sees their summary on their link's page.
+                        what the checks found. When a person has done all the tests, they see a
+                        summary of their scores, times and personality profile on their link's page.
+                        Nothing is emailed.
                       </>
                     ),
                   },

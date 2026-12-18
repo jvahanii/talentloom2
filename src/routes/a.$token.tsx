@@ -78,9 +78,7 @@ function PackagePage() {
             </h1>
             <p className={`mt-5 text-lg leading-relaxed ${MUTED}`}>
               {data.completed
-                ? `You have taken all the tests of ${data.packageName}. Your results have been sent to ${data.orgName}${
-                    data.reportEmailed ? ", and this summary to your email" : ""
-                  }.`
+                ? `You have taken all the tests of ${data.packageName}. Your results have been sent to ${data.orgName}.`
                 : `${data.orgName} asks you to take ${
                     data.tests.length === 1 ? "this test" : `these ${data.tests.length} tests`
                   } (${data.packageName}). Take them in any order, one at a time.`}
@@ -189,8 +187,7 @@ function PackagePage() {
             )}
             {!data.completed && (
               <p className={`mt-8 text-sm ${MUTED}`}>
-                When every test is done, you will see a summary of your results here, and by email
-                if {data.orgName} has your address.
+                When every test is done, you will see a summary of your results here.
               </p>
             )}
           </>
