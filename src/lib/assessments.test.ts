@@ -12,6 +12,9 @@ import {
   RUN_STALE_MS,
   allSettled,
   parseAssignmentSearch,
+  personOverall,
+  ranks,
+  testSortValue,
   pickSpread,
   testStatus,
 } from "./assessments";
@@ -216,5 +219,67 @@ describe("test packages", () => {
     strictEqual(s.lines[1].finished, false);
     ok(s.lines[1].result.startsWith("Interrupted"));
     strictEqual(s.averagePercent, 50);
+  });
+
+  test("a person's overall is the mean of their scored tests, interrupted ones as 0", () => {
+    const now = Date.parse("2026-12-18T12:00:00Z");
+    const tests = [
+      defaultPackageTest("matrigma"),
+      defaultPackageTest("number-series"),
+      defaultPackageTest("cognitive"),
+      defaultPackageTest("personality"),
+    ];
+    const base = {
+      started_at: "2026-12-18T11:00:00Z",
+      answered: 10,
+      used_ms: 1000,
+      out_of_time: false,
+      details: null,
+      integrity: null,
+    };
+    const results = [
+      {
+        ...base,
+        item_index: 0,
+        finished_at: "2026-12-18T11:10:00Z",
+        score: 8,
+        total: 10,
+        integrity: { verdict: "medium" } as never,
+      },
+      {
+        ...base,
+        item_index: 1,
+        finished_at: null,
+        interrupted_at: "2026-12-18T11:20:00Z",
+        score: null,
+        total: null,
+      },
+      { ...base, item_index: 3, finished_at: "2026-12-18T11:30:00Z", score: null, total: 20 },
+    ];
+    const o = personOverall(tests, results, now);
+    strictEqual(o.percent, 40); // (80 + 0) / 2; cognitive not taken, personality unscored
+    strictEqual(o.done, 2);
+    strictEqual(o.interrupted, 1);
+    strictEqual(o.total, 4);
+    strictEqual(o.worstVerdict, "medium");
+    strictEqual(personOverall(tests, [], now).percent, null);
+
+    strictEqual(testSortValue(results[0], now), 80);
+    strictEqual(testSortValue(results[1], now), -1);
+    strictEqual(testSortValue(results[2], now), 50); // 10 of 20 statements answered
+    strictEqual(testSortValue(undefined, now), null);
+  });
+
+  test("equal overall percentages share a place", () => {
+    const places = ranks(
+      new Map([
+        ["a", 70],
+        ["b", 90],
+        ["c", 70],
+        ["d", null],
+        ["e", 10],
+      ]),
+    );
+    deepStrictEqual(Object.fromEntries(places), { a: 2, b: 1, c: 2, e: 4 });
   });
 });

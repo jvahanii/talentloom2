@@ -2,7 +2,10 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useState } from "react";
 import {
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
+  ArrowUpDown,
   ChevronDown,
   ChevronRight,
   Copy,
@@ -20,7 +23,11 @@ import {
   TESTS,
   effectiveDeadline,
   minutesLabel,
+  personOverall,
+  ranks,
+  testSortValue,
   testStatus,
+  type PersonOverall,
   type PackageTest,
 } from "@/lib/assessments";
 import {
@@ -554,6 +561,52 @@ function People({
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [removing, setRemoving] = useState<PackageInvite | null>(null);
   const [dating, setDating] = useState<PackageInvite | null>(null);
+  const [sort, setSort] = useState<Sort | null>(null);
+
+  const now = Date.now();
+  const rows = invites.map((inv) => {
+    const mine = results.filter((r) => r.invite_id === inv.id);
+    const deadline = effectiveDeadline(inv, pkg);
+    return {
+      inv,
+      mine,
+      deadline,
+      status: statusOf(inv, deadline, mine, tests.length),
+      overall: personOverall(tests, mine, now),
+    };
+  });
+  const place = ranks(new Map(rows.map((r) => [r.inv.id, r.overall.percent])));
+  const ranked = place.size;
+  const valueOf = (row: (typeof rows)[number], key: SortKey): number | string | null => {
+    if (key === "name") return row.inv.name.toLocaleLowerCase();
+    if (key === "status") return progressValue(row.inv, row.mine, now);
+    if (key === "deadline") return row.deadline ? new Date(row.deadline).getTime() : null;
+    if (key === "overall") return row.overall.percent;
+    return testSortValue(
+      row.mine.find((r) => r.item_index === key),
+      now,
+    );
+  };
+  const sorted = sort
+    ? [...rows].sort((a, b) => compare(valueOf(a, sort.key), valueOf(b, sort.key), sort.dir))
+    : rows;
+  const sortBy = (key: SortKey) =>
+    setSort(
+      sort?.key === key
+        ? { key, dir: sort.dir === "asc" ? "desc" : "asc" }
+        : // Names and deadlines from the first, results and progress from the best.
+          { key, dir: key === "name" || key === "deadline" ? "asc" : "desc" },
+    );
+  const header = (key: SortKey, label: React.ReactNode, title?: string) => (
+    <SortHeader
+      key={String(key)}
+      label={label}
+      title={title}
+      sort={sort}
+      sortKey={key}
+      onSort={sortBy}
+    />
+  );
 
   const copy = async (inv: PackageInvite) => {
     try {
@@ -590,20 +643,30 @@ function People({
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                <th className="py-2 pr-3 font-medium">Name</th>
-                <th className="py-2 pr-3 font-medium">Status</th>
-                <th className="py-2 pr-3 font-medium">Deadline</th>
-                <th className="py-2 pr-3 font-medium">Results</th>
+                {header("name", "Name")}
+                {header(
+                  "overall",
+                  "Overall",
+                  "The mean percentage right over the scored tests taken, each test weighing the same; an interrupted test counts as 0 %. The place is among the people here.",
+                )}
+                {tests.map((t, i) =>
+                  header(
+                    i,
+                    TESTS[t.test].name.split(" ")[0],
+                    TESTS[t.test].scored
+                      ? `${TESTS[t.test].name}: percentage right`
+                      : `${TESTS[t.test].name}: statements answered`,
+                  ),
+                )}
+                {header("status", "Status")}
+                {header("deadline", "Deadline")}
                 <th className="py-2 font-medium">
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
             </thead>
             <tbody>
-              {invites.map((inv) => {
-                const mine = results.filter((r) => r.invite_id === inv.id);
-                const deadline = effectiveDeadline(inv, pkg);
-                const status = statusOf(inv, deadline, mine, tests.length);
+              {sorted.map(({ inv, mine, deadline, status, overall }) => {
                 const expanded = open.has(inv.id);
                 const toggle = () => {
                   const next = new Set(open);
@@ -636,6 +699,18 @@ function People({
                           </span>
                         </button>
                       </td>
+                      <td className="py-2 pr-3 whitespace-nowrap">
+                        <OverallCell
+                          overall={overall}
+                          place={place.get(inv.id) ?? null}
+                          of={ranked}
+                        />
+                      </td>
+                      {tests.map((t, i) => (
+                        <td key={i} className="py-2 pr-2 whitespace-nowrap">
+                          <ResultChip test={t} result={mine.find((r) => r.item_index === i)} />
+                        </td>
+                      ))}
                       <td className={`py-2 pr-3 ${status.tone}`}>{status.label}</td>
                       <td className="py-2 pr-3 whitespace-nowrap">
                         <button
@@ -653,9 +728,6 @@ function People({
                             <span className="ml-1 text-xs text-muted-foreground">(own)</span>
                           )}
                         </button>
-                      </td>
-                      <td className="py-2 pr-3">
-                        <ResultChips tests={tests} results={mine} />
                       </td>
                       <td className="py-2">
                         <div className="flex justify-end gap-1">
@@ -693,7 +765,7 @@ function People({
                     </tr>
                     {expanded && (
                       <tr className="border-b border-border/60">
-                        <td colSpan={5} className="py-3">
+                        <td colSpan={5 + tests.length} className="py-3">
                           <ResultDetails tests={tests} results={mine} />
                         </td>
                       </tr>
@@ -800,37 +872,140 @@ function DeadlineDialog({
 
 const pct = (score: number, total: number) => (total ? Math.round((100 * score) / total) : 0);
 
-/** One chip a test: its score, or how far it got. */
-function ResultChips({ tests, results }: { tests: PackageTest[]; results: PackageResult[] }) {
+/** A test's chip: its score, or how far it got, coloured by its integrity verdict. */
+function ResultChip({ test, result: r }: { test: PackageTest; result: PackageResult | undefined }) {
+  const status = testStatus(r);
+  const total = r?.total ?? 0;
+  const label = !r
+    ? "—"
+    : status === "interrupted"
+      ? "interrupted"
+      : status === "running"
+        ? "in progress"
+        : r.score !== null
+          ? `${pct(r.score, total)} %`
+          : (r.answered ?? 0) < total
+            ? `${r.answered}/${total}`
+            : "done";
+  const verdict = r?.integrity?.verdict;
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {tests.map((t, i) => {
-        const r = results.find((x) => x.item_index === i);
-        const name = TESTS[t.test].name;
-        const status = testStatus(r);
-        const label = !r
-          ? "—"
-          : status === "interrupted"
-            ? "interrupted"
-            : status === "running"
-              ? "in progress"
-              : r.score === null
-                ? "done"
-                : `${pct(r.score, r.total ?? 0)} %`;
-        const verdict = r?.integrity?.verdict;
-        return (
-          <span
-            key={i}
-            title={name}
-            className={`rounded-full border px-2 py-0.5 text-xs ${
-              verdict ? VERDICT_CLASS[verdict] : "border-border bg-muted text-foreground/80"
-            }`}
-          >
-            {name.split(" ")[0]} {label}
-          </span>
-        );
-      })}
+    <span
+      title={
+        r?.integrity
+          ? `${TESTS[test.test].name} · integrity ${r.integrity.score}/100, ${r.integrity.verdictLabel}`
+          : TESTS[test.test].name
+      }
+      className={`rounded-full border px-2 py-0.5 text-xs tabular-nums ${
+        verdict ? VERDICT_CLASS[verdict] : "border-border bg-muted text-foreground/80"
+      }`}
+    >
+      {label}
+    </span>
+  );
+}
+
+/** A person's overall percentage, their place among the people, and how many tests are behind them. */
+function OverallCell({
+  overall,
+  place,
+  of,
+}: {
+  overall: PersonOverall;
+  place: number | null;
+  of: number;
+}) {
+  if (overall.percent === null) {
+    return (
+      <span className="text-muted-foreground">
+        —
+        <span className="block text-xs">
+          {overall.done}/{overall.total} tests
+        </span>
+      </span>
+    );
+  }
+  return (
+    <div>
+      <span className="text-base font-semibold tabular-nums">{overall.percent} %</span>
+      {place !== null && of > 1 && (
+        <span className="ml-1.5 text-xs text-muted-foreground" title={`Place ${place} of ${of}`}>
+          #{place}/{of}
+        </span>
+      )}
+      <span className="block text-xs text-muted-foreground">
+        {overall.done}/{overall.total} tests
+        {overall.interrupted > 0 && ` · ${overall.interrupted} interrupted`}
+      </span>
+      {overall.worstVerdict && overall.worstVerdict !== "high" && (
+        <span
+          className={`mt-1 inline-block rounded-full border px-1.5 py-px text-[0.7rem] ${
+            VERDICT_CLASS[overall.worstVerdict]
+          }`}
+          title="The weakest integrity verdict of the tests"
+        >
+          Integrity {overall.worstVerdict}
+        </span>
+      )}
     </div>
+  );
+}
+
+/* ---------- Sorting the people ---------- */
+
+/** A column: a test by its place in the package, or one of the others. */
+type SortKey = "name" | "overall" | "status" | "deadline" | number;
+type Sort = { key: SortKey; dir: "asc" | "desc" };
+
+/** How far a person has got, as a number: higher is further. */
+function progressValue(inv: PackageInvite, results: PackageResult[], now: number): number {
+  if (inv.completed_at) return 100;
+  const behind = results.filter((r) => {
+    const s = testStatus(r, now);
+    return s === "done" || s === "interrupted";
+  }).length;
+  return behind + (results.length ? 0.5 : inv.opened_at ? 0.2 : inv.emailed_at ? 0.1 : 0);
+}
+
+/** Missing values always come last, whichever way the column is sorted. */
+function compare(a: number | string | null, b: number | string | null, dir: "asc" | "desc") {
+  if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
+  const d =
+    typeof a === "string" && typeof b === "string" ? a.localeCompare(b) : Number(a) - Number(b);
+  return dir === "asc" ? d : -d;
+}
+
+function SortHeader({
+  label,
+  title,
+  sort,
+  sortKey,
+  onSort,
+}: {
+  label: React.ReactNode;
+  title?: string;
+  sort: Sort | null;
+  sortKey: SortKey;
+  onSort: (key: SortKey) => void;
+}) {
+  const active = sort?.key === sortKey;
+  const Icon = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
+  return (
+    <th
+      className="py-2 pr-3 font-medium whitespace-nowrap"
+      aria-sort={!active ? "none" : sort.dir === "asc" ? "ascending" : "descending"}
+    >
+      <button
+        type="button"
+        onClick={() => onSort(sortKey)}
+        title={title}
+        className={`inline-flex items-center gap-1 hover:text-foreground ${
+          active ? "text-foreground" : ""
+        }`}
+      >
+        {label}
+        <Icon className={`h-3 w-3 ${active ? "" : "opacity-40"}`} aria-hidden />
+      </button>
+    </th>
   );
 }
 

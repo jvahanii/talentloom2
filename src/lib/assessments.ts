@@ -444,3 +444,83 @@ export function buildSummary(
       : null,
   };
 }
+
+/* ---------- Comparing people in a package ---------- */
+
+/** A result as the people list has it: the summary's facts and the run's state. */
+export type PersonResult = SummarySource & RunState;
+
+const VERDICT_RANK = { high: 0, medium: 1, low: 2 } as const;
+
+export interface PersonOverall {
+  /**
+   * The mean percentage right over the scored tests that are behind the
+   * person, each test weighing the same; an interrupted test counts as 0 %,
+   * as it can't be taken again. Null until a scored test is done.
+   */
+  percent: number | null;
+  /** Tests done, and interrupted, of `total`. */
+  done: number;
+  interrupted: number;
+  total: number;
+  /** The weakest integrity verdict of the tests done with anti-cheat. */
+  worstVerdict: StoredIntegrity["verdict"] | null;
+}
+
+export function personOverall(
+  tests: PackageTest[],
+  results: PersonResult[],
+  now = Date.now(),
+): PersonOverall {
+  const percents: number[] = [];
+  let done = 0;
+  let interrupted = 0;
+  let worst: StoredIntegrity["verdict"] | null = null;
+  tests.forEach((t, i) => {
+    const r = results.find((x) => x.item_index === i);
+    const status = testStatus(r, now);
+    if (status === "done" && r) {
+      done += 1;
+      if (r.score !== null) percents.push(r.total ? (100 * r.score) / r.total : 0);
+      const v = r.integrity?.verdict;
+      if (v && (worst === null || VERDICT_RANK[v] > VERDICT_RANK[worst])) worst = v;
+    } else if (status === "interrupted") {
+      interrupted += 1;
+      if (TESTS[t.test].scored) percents.push(0);
+    }
+  });
+  return {
+    percent: percents.length
+      ? Math.round(percents.reduce((a, b) => a + b, 0) / percents.length)
+      : null,
+    done,
+    interrupted,
+    total: tests.length,
+    worstVerdict: worst,
+  };
+}
+
+/**
+ * One test's result as a number to sort by: the percentage right, or for a
+ * questionnaire the share of statements answered; -1 for interrupted, so it
+ * comes after every result; null when there is nothing yet.
+ */
+export function testSortValue(r: PersonResult | undefined, now = Date.now()): number | null {
+  const status = testStatus(r, now);
+  if (status === "interrupted") return -1;
+  if (status !== "done" || !r) return null;
+  const total = r.total ?? 0;
+  if (r.score !== null) return total ? (100 * r.score) / total : 0;
+  return total ? (100 * Math.min(r.answered ?? 0, total)) / total : 0;
+}
+
+/**
+ * The places of people by their overall percentage, best first: equal
+ * percentages share a place (1, 2, 2, 4). People without one get none.
+ */
+export function ranks(percents: Map<string, number | null>): Map<string, number> {
+  const scored = [...percents].filter((e): e is [string, number] => e[1] !== null);
+  const out = new Map<string, number>();
+  for (const [id, p] of scored) out.set(id, 1 + scored.filter(([, q]) => q > p).length);
+  return out;
+}
