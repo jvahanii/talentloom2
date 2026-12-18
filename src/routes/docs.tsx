@@ -2078,9 +2078,9 @@ function Docs() {
               <Link to="/aptitude" className="font-medium text-primary hover:underline">
                 Aptitude
               </Link>{" "}
-              in the top menu, or Aptitude tests in the app's side menu (it opens in a new tab), to
-              practise or run supervised assessments. Every test is free, works without sign-in, and
-              generates a fresh set of questions each time.
+              in the top menu, or Aptitude tests in the app's side menu, to practise or run
+              supervised assessments. Every test is free, works without sign-in, and generates a
+              fresh set of questions each time.
             </p>
 
             <Topic id="aptitude-tests" title="The five tests">

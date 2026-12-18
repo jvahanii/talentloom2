@@ -1,10 +1,55 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
-import { LogOut } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { LogOut, PanelLeftOpen } from "lucide-react";
 import { clerkSignOut } from "@/lib/clerk";
 import { useSession } from "@/lib/auth";
 import { PENDING_INVITE_KEY } from "@/routes/invite.$token";
 import loomLogo from "@/assets/kawaii-loom-logo.png";
+
+// The app's side menu; loaded only for a signed-in person who opens it.
+const loadAppMenu = () => import("@/components/AppMenuDrawer");
+const AppMenuDrawer = lazy(loadAppMenu);
+
+/**
+ * For a signed-in person: a button that opens the app's side menu as a drawer,
+ * closed until they open it, so they can get back to their work.
+ */
+function AppMenuButton() {
+  const { user, loading } = useSession();
+  const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  if (loading || !user) return null;
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        onPointerEnter={() => void loadAppMenu()}
+        onFocus={() => void loadAppMenu()}
+        onClick={() => {
+          setMounted(true);
+          setOpen(true);
+        }}
+        className="-ml-1 shrink-0 rounded-[8px] p-1.5 text-foreground/70 transition-colors hover:bg-secondary hover:text-foreground"
+        title="Talentloom menu"
+        aria-label="Open the Talentloom menu"
+        aria-expanded={open}
+      >
+        <PanelLeftOpen className="h-5 w-5" />
+      </button>
+      {mounted && (
+        <Suspense fallback={null}>
+          <AppMenuDrawer
+            open={open}
+            onOpenChange={setOpen}
+            onClosed={() => button.current?.focus()}
+          />
+        </Suspense>
+      )}
+    </>
+  );
+}
 
 const NAV_LINK =
   "rounded-[8px] px-2 py-1 text-sm font-medium text-foreground/70 transition-colors hover:text-foreground";
@@ -66,21 +111,26 @@ function HeaderActions() {
 /**
  * Header and footer for the public pages. `plain` gives the page a solid
  * background instead of the app's polka-dot one (used by the landing page).
+ * `appMenu` lets a signed-in person open the app's side menu from the header
+ * (the aptitude tests).
  */
 export function MarketingShell({
   children,
   badge,
   plain = false,
+  appMenu = false,
 }: {
   children: ReactNode;
   badge?: ReactNode;
   plain?: boolean;
+  appMenu?: boolean;
 }) {
   return (
     <div className={`flex min-h-screen flex-col ${plain ? "bg-background" : ""}`}>
       <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-sm">
         <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
+            {appMenu && <AppMenuButton />}
             <Link to="/" className="flex items-center gap-2 rounded-[8px]">
               <img src={loomLogo} alt="" width={512} height={512} className="h-8 w-8 shrink-0" />
               <span className="text-lg font-semibold tracking-tight">Talentloom</span>

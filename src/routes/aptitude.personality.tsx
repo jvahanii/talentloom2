@@ -78,7 +78,7 @@ function PersonalityTest() {
     window.scrollTo({ top: 0 });
   };
   return (
-    <MarketingShell plain>
+    <MarketingShell plain appMenu>
       {run ? (
         <Questionnaire
           key={run.key}

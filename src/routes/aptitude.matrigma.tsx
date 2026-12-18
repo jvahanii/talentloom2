@@ -132,7 +132,7 @@ function MatrigmaTest() {
   };
 
   return (
-    <MarketingShell plain>
+    <MarketingShell plain appMenu>
       {!run ? (
         <Intro
           timed={timed}

@@ -20,7 +20,6 @@ import {
   Wallet,
   CircleHelp,
   Brain,
-  ArrowUpRight,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/app-client";
@@ -51,9 +50,9 @@ import {
 
 // `org: true` items only make sense inside an organisation. Everyone sees the same
 // menu; each page shows only what the person may see. Import and Export are
-// Admins' tabs on the Candidates page. `newTab` items are public pages outside
-// the app (they have no way back into it), so they open in a new tab.
-const NAV: { to: string; label: string; icon: typeof Users; org: boolean; newTab?: boolean }[] = [
+// Admins' tabs on the Candidates page. The aptitude tests are public pages; this
+// menu opens from their header for a signed-in person, to get back.
+const NAV: { to: string; label: string; icon: typeof Users; org: boolean }[] = [
   { to: "/pipeline", label: "Candidate flow", icon: KanbanSquare, org: true },
   { to: "/candidates", label: "Candidates", icon: Users, org: true },
   { to: "/requisitions", label: "Positions", icon: Briefcase, org: true },
@@ -65,13 +64,13 @@ const NAV: { to: string; label: string; icon: typeof Users; org: boolean; newTab
   { to: "/career-paths", label: "Career paths", icon: TrendingUp, org: true },
   { to: "/compensation", label: "Compensation", icon: Wallet, org: true },
   { to: "/surveys", label: "Surveys", icon: Activity, org: false },
-  { to: "/aptitude", label: "Aptitude tests", icon: Brain, org: false, newTab: true },
+  { to: "/aptitude", label: "Aptitude tests", icon: Brain, org: false },
   { to: "/settings", label: "Settings", icon: Settings, org: false },
 ];
 
 const under = (pathname: string, to: string) => pathname === to || pathname.startsWith(to + "/");
 
-function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { orgs, loaded } = useOrg();
   const noOrganisation = loaded && orgs.length === 0;
@@ -99,27 +98,6 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
         </Link>
       )}
       {items.map((item) => {
-        if (item.newTab) {
-          return (
-            <a
-              key={item.to}
-              href={item.to}
-              target="_blank"
-              rel="noopener"
-              onClick={onNavigate}
-              title={`${item.label} (opens in a new tab)`}
-              className="group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted-foreground transition hover:bg-secondary hover:text-foreground"
-            >
-              <item.icon className="h-4 w-4" />
-              {item.label}
-              <span className="sr-only">(opens in a new tab)</span>
-              <ArrowUpRight
-                aria-hidden
-                className="ml-auto h-3.5 w-3.5 opacity-50 group-hover:opacity-100"
-              />
-            </a>
-          );
-        }
         const active = under(pathname, item.to);
         return (
           <Link
@@ -141,7 +119,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-function NavUser({ user, fullName }: { user: AppUser | null; fullName?: string | null }) {
+export function NavUser({ user, fullName }: { user: AppUser | null; fullName?: string | null }) {
   if (!user) return null;
   return (
     <div className="mt-auto flex items-center gap-2 border-t border-border px-2 pt-3">

@@ -107,7 +107,7 @@ function NumberSeriesTest() {
   };
 
   return (
-    <MarketingShell plain>
+    <MarketingShell plain appMenu>
       {run ? (
         <ChoiceTest
           key={run.key}

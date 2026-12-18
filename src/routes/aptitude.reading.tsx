@@ -91,7 +91,7 @@ function ReadingTest() {
   };
 
   return (
-    <MarketingShell plain>
+    <MarketingShell plain appMenu>
       {run ? (
         <div lang={run.lang}>
           <ChoiceTest

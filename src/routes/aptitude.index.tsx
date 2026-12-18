@@ -83,7 +83,7 @@ const TESTS: Test[] = [
 
 function AptitudeTests() {
   return (
-    <MarketingShell plain>
+    <MarketingShell plain appMenu>
       <section className="mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-20">
         <p className={LABEL}>Aptitude</p>
         <h1 className="mt-4 font-sans text-4xl leading-[1.1] font-semibold tracking-tight sm:text-5xl">

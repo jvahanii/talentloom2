@@ -122,7 +122,7 @@ function PracticeTest() {
   };
 
   return (
-    <MarketingShell plain>
+    <MarketingShell plain appMenu>
       {!run ? (
         <Intro
           timer={timer}
