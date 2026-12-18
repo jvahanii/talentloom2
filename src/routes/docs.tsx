@@ -2083,7 +2083,7 @@ function Docs() {
               fresh set of questions each time.
             </p>
 
-            <Topic id="aptitude-tests" title="The five tests">
+            <Topic id="aptitude-tests" title="The tests">
               <StepList
                 steps={[
                   {
@@ -2115,6 +2115,16 @@ function Docs() {
                         <strong>Personality</strong> lets you choose any length from 1 to 200
                         statements, shows your profile across five broad traits with no right or
                         wrong answers, and is available in 9 languages.
+                      </>
+                    ),
+                  },
+                  {
+                    icon: Brain,
+                    text: (
+                      <>
+                        <strong>Kiemurajono</strong> (20 winding rows of figures whose shape,
+                        colour, size and dot each repeat in their own cycle; pick the one or two
+                        figures that come next from eight choices, with every answer explained).
                       </>
                     ),
                   },

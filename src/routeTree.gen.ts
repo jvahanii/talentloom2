@@ -40,6 +40,7 @@ import { Route as ApplyIndexRouteImport } from './routes/apply.index'
 import { Route as ApplyOrgIdRouteImport } from './routes/apply.$orgId'
 import { Route as AptitudeIndexRouteImport } from './routes/aptitude.index'
 import { Route as AptitudeCognitiveRouteImport } from './routes/aptitude.cognitive'
+import { Route as AptitudeKiemurajonoRouteImport } from './routes/aptitude.kiemurajono'
 import { Route as AptitudeMatrigmaRouteImport } from './routes/aptitude.matrigma'
 import { Route as AptitudeMensaRouteImport } from './routes/aptitude.mensa'
 import { Route as AptitudeNumberSeriesRouteImport } from './routes/aptitude.number-series'
@@ -214,6 +215,11 @@ const AptitudeCognitiveRoute = AptitudeCognitiveRouteImport.update({
   path: '/aptitude/cognitive',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AptitudeKiemurajonoRoute = AptitudeKiemurajonoRouteImport.update({
+  id: '/aptitude/kiemurajono',
+  path: '/aptitude/kiemurajono',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AptitudeMatrigmaRoute = AptitudeMatrigmaRouteImport.update({
   id: '/aptitude/matrigma',
   path: '/aptitude/matrigma',
@@ -317,6 +323,7 @@ export interface FileRoutesByFullPath {
   '/api/import-job-ads': typeof ApiImportJobAdsRoute
   '/apply/$orgId': typeof ApplyOrgIdRoute
   '/aptitude/cognitive': typeof AptitudeCognitiveRoute
+  '/aptitude/kiemurajono': typeof AptitudeKiemurajonoRoute
   '/aptitude/matrigma': typeof AptitudeMatrigmaRoute
   '/aptitude/mensa': typeof AptitudeMensaRoute
   '/aptitude/number-series': typeof AptitudeNumberSeriesRoute
@@ -362,6 +369,7 @@ export interface FileRoutesByTo {
   '/api/import-job-ads': typeof ApiImportJobAdsRoute
   '/apply/$orgId': typeof ApplyOrgIdRoute
   '/aptitude/cognitive': typeof AptitudeCognitiveRoute
+  '/aptitude/kiemurajono': typeof AptitudeKiemurajonoRoute
   '/aptitude/matrigma': typeof AptitudeMatrigmaRoute
   '/aptitude/mensa': typeof AptitudeMensaRoute
   '/aptitude/number-series': typeof AptitudeNumberSeriesRoute
@@ -410,6 +418,7 @@ export interface FileRoutesById {
   '/api/import-job-ads': typeof ApiImportJobAdsRoute
   '/apply/$orgId': typeof ApplyOrgIdRoute
   '/aptitude/cognitive': typeof AptitudeCognitiveRoute
+  '/aptitude/kiemurajono': typeof AptitudeKiemurajonoRoute
   '/aptitude/matrigma': typeof AptitudeMatrigmaRoute
   '/aptitude/mensa': typeof AptitudeMensaRoute
   '/aptitude/number-series': typeof AptitudeNumberSeriesRoute
@@ -458,6 +467,7 @@ export interface FileRouteTypes {
     | '/api/import-job-ads'
     | '/apply/$orgId'
     | '/aptitude/cognitive'
+    | '/aptitude/kiemurajono'
     | '/aptitude/matrigma'
     | '/aptitude/mensa'
     | '/aptitude/number-series'
@@ -503,6 +513,7 @@ export interface FileRouteTypes {
     | '/api/import-job-ads'
     | '/apply/$orgId'
     | '/aptitude/cognitive'
+    | '/aptitude/kiemurajono'
     | '/aptitude/matrigma'
     | '/aptitude/mensa'
     | '/aptitude/number-series'
@@ -550,6 +561,7 @@ export interface FileRouteTypes {
     | '/api/import-job-ads'
     | '/apply/$orgId'
     | '/aptitude/cognitive'
+    | '/aptitude/kiemurajono'
     | '/aptitude/matrigma'
     | '/aptitude/mensa'
     | '/aptitude/number-series'
@@ -581,6 +593,7 @@ export interface RootRouteChildren {
   VersionDotjsonRoute: typeof VersionDotjsonRoute
   ApiImportJobAdsRoute: typeof ApiImportJobAdsRoute
   AptitudeCognitiveRoute: typeof AptitudeCognitiveRoute
+  AptitudeKiemurajonoRoute: typeof AptitudeKiemurajonoRoute
   AptitudeMatrigmaRoute: typeof AptitudeMatrigmaRoute
   AptitudeMensaRoute: typeof AptitudeMensaRoute
   AptitudeNumberSeriesRoute: typeof AptitudeNumberSeriesRoute
@@ -812,6 +825,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AptitudeCognitiveRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/aptitude/kiemurajono': {
+      id: '/aptitude/kiemurajono'
+      path: '/aptitude/kiemurajono'
+      fullPath: '/aptitude/kiemurajono'
+      preLoaderRoute: typeof AptitudeKiemurajonoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/aptitude/matrigma': {
       id: '/aptitude/matrigma'
       path: '/aptitude/matrigma'
@@ -991,6 +1011,7 @@ const rootRouteChildren: RootRouteChildren = {
   VersionDotjsonRoute: VersionDotjsonRoute,
   ApiImportJobAdsRoute: ApiImportJobAdsRoute,
   AptitudeCognitiveRoute: AptitudeCognitiveRoute,
+  AptitudeKiemurajonoRoute: AptitudeKiemurajonoRoute,
   AptitudeMatrigmaRoute: AptitudeMatrigmaRoute,
   AptitudeMensaRoute: AptitudeMensaRoute,
   AptitudeNumberSeriesRoute: AptitudeNumberSeriesRoute,

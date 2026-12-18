@@ -35,7 +35,8 @@ type Test = {
     | "/aptitude/number-series"
     | "/aptitude/reading"
     | "/aptitude/personality"
-    | "/aptitude/cognitive";
+    | "/aptitude/cognitive"
+    | "/aptitude/kiemurajono";
 };
 
 /** The tests, ready ones first. A test without `to` shows as coming soon. */
@@ -78,6 +79,9 @@ const TESTS: Test[] = [
   },
   {
     name: "Kiemurajono",
+    text: "A winding row of figures whose shape, colour, size and dot each repeat in a cycle of their own. Work out the cycles and pick the figures that come next.",
+    facts: ["20 puzzles", "One or two gaps", "8 choices", "Every answer explained"],
+    to: "/aptitude/kiemurajono",
   },
 ];
 
