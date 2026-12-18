@@ -415,8 +415,9 @@ function Docs() {
                   text: (
                     <>
                       Select <strong>Sign in</strong> and enter your email, or continue with Google.
-                      We email you a code to confirm it's you — there is no password. If the email
-                      is new, your account is created on the spot.
+                      Sign in with your password, or get a code by email instead. If the email is
+                      new, your account is created on the spot: choose a password and confirm the
+                      email with the code we send you.
                     </>
                   ),
                 },
@@ -424,8 +425,9 @@ function Docs() {
                   icon: Building2,
                   text: (
                     <>
-                      Hiring? Select <strong>Create organisation</strong> on the home page. After
-                      your account is created you name your organisation and become an Admin in it.
+                      Setting up Talentloom at work? Select <strong>Create organisation</strong> on
+                      the home page. After your account is created you name your organisation and
+                      become an Admin in it.
                     </>
                   ),
                 },

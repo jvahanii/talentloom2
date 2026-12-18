@@ -166,7 +166,7 @@ function Hero(org: Org) {
             </li>
             <li className="flex items-center gap-1.5">
               <Check className="h-4 w-4 text-[#e86fa6]" strokeWidth={3} aria-hidden />
-              No password: an email code or Google
+              Sign in with Google or email
             </li>
           </ul>
         </div>
@@ -615,7 +615,7 @@ const FAQ = [
   },
   {
     q: "What sign-in methods are supported?",
-    a: "Your email address, with a code we send you to confirm it's you (there is no password), or Continue with Google.",
+    a: "Continue with Google, or your email address and a password. A new account confirms its email with a code we send, and you can sign in with an emailed code instead of your password.",
   },
   {
     q: "Do you integrate with LinkedIn or job boards?",
@@ -670,8 +670,8 @@ function StartSection(org: Org) {
             Bring all of HR into one place
           </h2>
           <p className={`mt-4 max-w-2xl text-lg leading-relaxed ${MUTED}`}>
-            Talentloom is free. Sign in with an email code or Google, name your organisation and
-            invite your people.
+            Talentloom is free. Create an account with Google or your email, name your organisation
+            and invite your people.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-4 lg:col-span-5 lg:justify-end">
