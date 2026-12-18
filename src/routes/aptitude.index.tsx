@@ -79,6 +79,37 @@ function AptitudeTests() {
           ))}
         </ul>
 
+        <section className="mt-14 rounded-[14px] border border-[#e86fa6]/50 bg-[#e86fa6]/10 p-6 sm:p-8">
+          <p className={LABEL}>For employers and recruiters</p>
+          <h2 className="mt-3 font-sans text-2xl leading-tight font-semibold tracking-tight sm:text-3xl">
+            Use these tests in real assessments
+          </h2>
+          <p className={`mt-4 max-w-3xl leading-relaxed ${MUTED}`}>
+            Create a free Talentloom account and send the tests to your candidates as a test
+            package. Choose the tests, their length, time limit and anti-cheat checks, and give each
+            person a personal link. They need no account, take each test once in one go, and don't
+            see the answers. You see everyone's scores, times, personality profiles and integrity
+            reports side by side, for a position or on their own.
+          </p>
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <Link
+              to="/auth"
+              search={{ mode: "signup" }}
+              className="inline-flex items-center gap-2 rounded-[10px] border border-[#e86fa6] bg-primary px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-[#ff8bbb]"
+            >
+              Create a free account
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+            <Link
+              to="/docs"
+              hash="test-packages"
+              className="inline-flex items-center gap-2 rounded-[10px] border border-foreground/25 px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-foreground/5"
+            >
+              How test packages work
+            </Link>
+          </div>
+        </section>
+
         <p
           className={`mt-12 max-w-2xl rounded-[12px] border border-border bg-card px-4 py-3 text-sm leading-relaxed ${MUTED}`}
         >
