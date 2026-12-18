@@ -17,3 +17,22 @@ test("only paths on this site are accepted", () => {
   ];
   for (const value of bad) strictEqual(safeReturnPath(value), undefined);
 });
+
+test("tabs and line breaks can't lead to another site", () => {
+  // Browsers drop them from a URL, which turns these into "//evil.example".
+  for (const value of [
+    "/\t/evil.example",
+    "/\n/evil.example",
+    "/\r\n/evil.example",
+    "/\t\\evil.example",
+  ]) {
+    strictEqual(safeReturnPath(value), undefined);
+  }
+});
+
+test("a path keeps its search and hash, read as the browser reads it", () => {
+  strictEqual(safeReturnPath("/docs#skills"), "/docs#skills");
+  strictEqual(safeReturnPath("/test-packages?tab=practice"), "/test-packages?tab=practice");
+  strictEqual(safeReturnPath("/apply?q=a b"), "/apply?q=a%20b");
+  strictEqual(safeReturnPath("/sk\tills"), "/skills");
+});

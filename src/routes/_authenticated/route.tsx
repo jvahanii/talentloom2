@@ -92,9 +92,10 @@ export const Route = createFileRoute("/_authenticated")({
       throw redirect({ to: "/invite/$token", params: { token: waitingInvite } });
     }
 
-    // Enforce onboarding completion before entering the app.
+    // Enforce onboarding completion before entering the app. Onboarding ends on
+    // the page they were opening.
     if (!profile.onboardingCompleted && !skipsOnboarding) {
-      throw redirect({ to: "/onboarding" });
+      throw redirect({ to: "/onboarding", search: back });
     }
 
     return { userId: profile.id };

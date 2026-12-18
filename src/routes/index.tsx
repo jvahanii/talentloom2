@@ -54,9 +54,14 @@ const TINT = "bg-foreground/[0.025]";
 
 type SignedInRoute = "/skills" | "/pipeline" | "/org-chart" | "/work-and-vacations";
 
-/** Where a link to an organisation page goes: the page itself, or sign-up first. */
+/**
+ * Where a link to an organisation page goes: the page itself, or sign-up first,
+ * after which the new account names its organisation and lands on that page.
+ */
 function orgLink(hasOrganisation: boolean, to: SignedInRoute) {
-  return hasOrganisation ? { to } : { to: "/auth" as const, search: { mode: "signup" as const } };
+  return hasOrganisation
+    ? { to }
+    : { to: "/auth" as const, search: { mode: "signup" as const, redirect: to } };
 }
 
 /** A link into the app: its page for members, sign-up for everyone else. */

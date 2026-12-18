@@ -1,8 +1,9 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { LogOut, PanelLeftOpen } from "lucide-react";
 import { clerkSignOut } from "@/lib/clerk";
 import { useSession } from "@/lib/auth";
+import { signInReturnPath } from "@/lib/sign-in-return";
 import { PENDING_INVITE_KEY } from "@/routes/invite.$token";
 import loomLogo from "@/assets/kawaii-loom-logo.png";
 
@@ -59,6 +60,9 @@ const NAV_LINK =
 function HeaderActions() {
   const { user, loading } = useSession();
   const navigate = useNavigate();
+  // Signing in, or creating an account, on Aptitude, Find a job or the guide
+  // brings them back to this page.
+  const returnTo = useLocation({ select: (l) => signInReturnPath(l.pathname, l.searchStr) });
   const signedIn = !loading && Boolean(user);
   // Signed in with an invite link still unused in this tab (e.g. sign-in ended on a
   // public page): carry on to the invite, which joins the organisation.
@@ -76,6 +80,7 @@ function HeaderActions() {
     return (
       <Link
         to="/auth"
+        search={{ redirect: returnTo }}
         className="rounded-[10px] border border-foreground/20 bg-card px-3.5 py-1.5 text-sm font-semibold text-foreground transition-colors hover:border-foreground/50"
       >
         Sign in

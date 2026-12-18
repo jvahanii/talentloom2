@@ -8,22 +8,30 @@ import { STAGES, type Stage } from "@/lib/constants";
 import { ensureOrg } from "@/lib/org";
 import { PENDING_INVITE_KEY } from "@/routes/invite.$token";
 import { redeemInvite } from "@/lib/invite";
+import { safeReturnPath } from "@/lib/safe-return-path";
+import { isHiringPath } from "@/lib/sign-in-return";
 import { ArrowLeft, ArrowRight, Check, LogOut, Upload, Sparkles, Download } from "lucide-react";
 import { RequiredIndicator } from "@/components/ui/label";
 
 export const Route = createFileRoute("/onboarding")({
   ssr: false,
   head: () => ({ meta: [{ title: "Get started — Talentloom" }] }),
-  beforeLoad: async () => {
-    if (!(await hasClerkSession())) throw redirect({ to: "/auth" });
+  // The page in the app they were opening: onboarding ends there. Always set, so
+  // a rejected value can't pass through from the URL.
+  validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
+    redirect: safeReturnPath(search.redirect),
+  }),
+  beforeLoad: async ({ search }) => {
+    const back = { redirect: search.redirect };
+    if (!(await hasClerkSession())) throw redirect({ to: "/auth", search: back });
     const uid = await getMyProfileId();
-    if (!uid) throw redirect({ to: "/auth" });
+    if (!uid) throw redirect({ to: "/auth", search: back });
     const { data: p } = await supabase
       .from("profiles")
       .select("onboarding_completed_at")
       .eq("id", uid)
       .maybeSingle();
-    if (p?.onboarding_completed_at) throw redirect({ to: "/pipeline" });
+    if (p?.onboarding_completed_at) throw redirect({ href: search.redirect ?? "/pipeline" });
     return {};
   },
   component: Onboarding,
@@ -86,6 +94,11 @@ const EMPTY: ProfileState = {
 
 function Onboarding() {
   const navigate = useNavigate();
+  // Where they set out for: onboarding ends there (checked again: this site only).
+  const returnTo = safeReturnPath(Route.useSearch().redirect);
+  // Bringing in candidates (step 3) is for hiring. On the way to another part of
+  // Talentloom, naming the organisation is the last step.
+  const withData = !returnTo || isHiringPath(returnTo);
   const [uid, setUid] = useState<string | null>(null);
   const [orgId, setOrgId] = useState<string | null>(null);
   // Set when they already belong to an organisation (they came through an invite):
@@ -232,6 +245,10 @@ function Onboarding() {
       const id = await ensureOrg(uid, orgName);
       setOrgId(id);
     }
+    if (step === 2 && !withData) {
+      await complete({ seedSamples: false });
+      return;
+    }
     setStep(next);
   };
   const goBack = async () => {
@@ -267,7 +284,8 @@ function Onboarding() {
         /* ignore */
       }
       toast.success("You're all set");
-      navigate({ to: "/pipeline", replace: true });
+      // On to the part of Talentloom they set out for.
+      navigate({ href: returnTo ?? "/pipeline", replace: true });
     } catch (e) {
       const message =
         e instanceof Error
@@ -310,7 +328,7 @@ function Onboarding() {
       </header>
 
       <main className="mx-auto max-w-3xl px-4 pb-16 sm:px-6">
-        {!joined && <Progress step={step} />}
+        {!joined && <Progress step={step} withData={withData} />}
 
         <div className="glass-strong mt-6 rounded-3xl p-6 sm:p-8">
           {joined && (
@@ -382,10 +400,10 @@ function Onboarding() {
   );
 }
 
-function Progress({ step }: { step: number }) {
-  const items = ["Account type", "Organisation", "Bring in data"];
+function Progress({ step, withData }: { step: number; withData: boolean }) {
+  const items = ["Account type", "Organisation", ...(withData ? ["Bring in data"] : [])];
   return (
-    <div className="grid grid-cols-3 gap-2 sm:gap-4">
+    <div className={`grid gap-2 sm:gap-4 ${withData ? "grid-cols-3" : "grid-cols-2"}`}>
       {items.map((label, i) => {
         const n = i + 1;
         const done = n < step;

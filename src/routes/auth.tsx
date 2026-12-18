@@ -54,10 +54,11 @@ function AuthPage() {
   // Token of an invite link opened before signing in, if any.
   const [inviteToken, setInviteToken] = useState<string | null>(null);
   const invited = Boolean(inviteToken);
-  // Where Clerk goes after signing in or up. Set for sign-up too: someone new who
-  // picks Google on the sign-in form becomes a sign-up, and without its own
+  // Where Clerk goes after signing in or up: back where they set out from, when
+  // known, also after Google, which leaves this page. Set for sign-up too: someone
+  // new who picks Google on the sign-in form becomes a sign-up, and without its own
   // fallback Clerk sends them to the home page, leaving the invite unused.
-  const afterAuth = inviteToken ? `/invite/${inviteToken}` : "/pipeline";
+  const afterAuth = inviteToken ? `/invite/${inviteToken}` : (redirectTo ?? "/pipeline");
 
   useEffect(() => {
     if (searchMode !== "signup") return;
@@ -87,8 +88,9 @@ function AuthPage() {
       if (cancelled) return;
       await router.invalidate();
       if (cancelled) return;
-      // One sign-in for everyone: invites and new organisations go to the recruiter
-      // app; otherwise the server picks an organisation, Pulse surveys or open positions.
+      // One sign-in for everyone: invites go to the invite page, and anyone with a
+      // place to return to goes back there. Otherwise new organisations go to the
+      // app, and the server picks an organisation, Pulse surveys or open positions.
       let to: "/pipeline" | "/surveys" | "/apply" = "/pipeline";
       let joiningOrCreating = false;
       let pendingInvite: string | null = null;
@@ -104,8 +106,10 @@ function AuthPage() {
         navigate({ to: "/invite/$token", params: { token: pendingInvite }, replace: true });
         return;
       }
-      if (!joiningOrCreating && redirectTo) {
-        // Back to the page that asked them to sign in (e.g. Pulse surveys).
+      if (redirectTo) {
+        // Back where they set out from: the page that asked them to sign in (e.g.
+        // Pulse surveys), or the part they chose before creating their account. A
+        // new organisation is named on the way there (onboarding).
         window.location.replace(redirectTo);
         return;
       }

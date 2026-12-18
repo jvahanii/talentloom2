@@ -51,7 +51,7 @@ function AptitudeTests() {
           <div className="flex shrink-0 flex-wrap items-center gap-3">
             <Link
               to="/auth"
-              search={{ mode: "signup" }}
+              search={{ mode: "signup", redirect: "/test-packages" }}
               className="inline-flex items-center gap-2 rounded-[10px] border border-[#e86fa6] bg-primary px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-[#ff8bbb]"
             >
               Create a free account

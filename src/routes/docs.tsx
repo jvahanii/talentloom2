@@ -426,8 +426,11 @@ function Docs() {
                   text: (
                     <>
                       Setting up Talentloom at work? Select <strong>Create organisation</strong> on
-                      the home page. After your account is created you name your organisation and
-                      become an Admin in it.
+                      the home page, or a section's own link such as{" "}
+                      <strong>Try the org chart</strong>. After your account is created you name
+                      your organisation, become an Admin in it and land on the part you chose;{" "}
+                      <strong>Create organisation</strong> opens Skills. On the way to hiring you
+                      can also bring in candidates or sample data first.
                     </>
                   ),
                 },
@@ -445,10 +448,13 @@ function Docs() {
                   icon: UserRound,
                   text: (
                     <>
-                      After signing in you land where you belong: the organisation you last used, if
-                      you're in one; otherwise your surveys, if you have any; otherwise the job
-                      board to explore open positions. Brand-new accounts are first asked whether
-                      they're a recruiter or a candidate.
+                      Signing in brings you back to where you set out from: the aptitude tests, the
+                      job board, this guide or the page in the app you were opening. Creating your
+                      account does the same. From the home page you land where you belong: the
+                      organisation you last used, if you're in one; otherwise your surveys, if you
+                      have any; otherwise the job board to explore open positions. A new account
+                      made on the sign-in form is asked whether you're a recruiter or a candidate
+                      the first time it opens a part of the app that needs an organisation.
                     </>
                   ),
                 },
