@@ -587,9 +587,12 @@ function Docs() {
                   icon: KanbanSquare,
                   text: (
                     <>
-                      Use the <strong>Candidate flow</strong> board to filter candidates by position
-                      or source, add candidates, and move them through Applied, Screen, Interview,
-                      Offer, Hired, and Rejected.
+                      Open <strong>Candidates</strong> in the side menu. Its{" "}
+                      <strong>Candidate flow</strong> tab is a board to filter candidates by
+                      position or source, add candidates, and move them through Applied, Screen,
+                      Interview, Offer, Hired, and Rejected; the <strong>Candidates</strong> tab
+                      lists them all, and Admins have <strong>Import</strong> and{" "}
+                      <strong>Export</strong> tabs beside them.
                     </>
                   ),
                 },
@@ -2378,12 +2381,14 @@ function Docs() {
                     icon: ListChecks,
                     text: (
                       <>
-                        Open <strong>Test packages</strong> in the side menu and select{" "}
-                        <strong>New</strong>. Name the package, choose the position it is for (or
-                        none), set the deadline everyone must finish by (or none), and tick the
-                        tests. For each test set how many questions it has, a time limit or none,
-                        and whether anti-cheat is on, with full screen, mouse-only answering, the
-                        webcam check and listening for other voices.
+                        Open <strong>Aptitude tests</strong> in the side menu; on its{" "}
+                        <strong>Test packages</strong> tab select <strong>New</strong>. (The{" "}
+                        <strong>Practice tests</strong> tab lets you take each test yourself.) Name
+                        the package, choose the position it is for (or none), set the deadline
+                        everyone must finish by (or none), and tick the tests. For each test set how
+                        many questions it has, a time limit or none, and whether anti-cheat is on,
+                        with full screen, mouse-only answering, the webcam check and listening for
+                        other voices.
                       </>
                     ),
                   },

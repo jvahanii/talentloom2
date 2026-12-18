@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Plus, Star } from "lucide-react";
 import { NewCandidateDialog } from "@/components/NewCandidateDialog";
 import { useOrg } from "@/lib/org";
+import { CandidatesHeader } from "@/components/candidates/CandidatesHeader";
 
 export const Route = createFileRoute("/_authenticated/pipeline")({
   head: () => ({ meta: [{ title: "Candidate flow — Talentloom" }] }),
@@ -71,20 +72,17 @@ function Pipeline() {
 
   return (
     <div>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 sm:flex sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="font-display text-2xl font-bold sm:text-3xl">Candidate flow</h1>
-          <p className="text-sm text-muted-foreground">
-            Keep every candidate moving and every handoff clear.
-          </p>
-        </div>
-        <button
-          onClick={() => setOpen(true)}
-          className="btn-teal inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold"
-        >
-          <Plus className="h-4 w-4" /> <span className="hidden sm:inline">Add a candidate</span>
-        </button>
-      </div>
+      <CandidatesHeader
+        current="flow"
+        action={
+          <button
+            onClick={() => setOpen(true)}
+            className="btn-teal inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold"
+          >
+            <Plus className="h-4 w-4" /> <span className="hidden sm:inline">Add a candidate</span>
+          </button>
+        }
+      />
 
       <div className="glass mt-4 flex flex-wrap items-center gap-3 rounded-2xl p-3 text-sm">
         <label className="flex min-w-0 items-center gap-2">

@@ -1,16 +1,16 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/app-client";
 import { STAGE_LABEL, type Stage } from "@/lib/constants";
 import { useOrg } from "@/lib/org";
 import { useAccess } from "@/lib/access";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CandidatesHeader } from "@/components/candidates/CandidatesHeader";
 import { ImportCandidates } from "@/components/candidates/ImportCandidates";
 import { ExportData } from "@/components/candidates/ExportData";
 import { Search } from "lucide-react";
 
-/** The Candidates page's tabs; Import and Export are for Admins. */
+/** This page's tabs (with the candidate flow beside them); Import and Export are for Admins. */
 const TABS = ["list", "import", "export"] as const;
 type Tab = (typeof TABS)[number];
 
@@ -49,10 +49,7 @@ function CandidatesPage() {
   const { orgId } = useOrg();
   const { isAdmin, loading } = useAccess();
   const { tab: wanted } = Route.useSearch();
-  const navigate = useNavigate({ from: Route.fullPath });
   const tab: Tab = isAdmin && wanted ? wanted : "list";
-  const chooseTab = (next: string) =>
-    void navigate({ search: next === "list" ? {} : { tab: next as Tab }, replace: true });
   const [q, setQ] = useState("");
 
   const candidates = useQuery({
@@ -76,15 +73,6 @@ function CandidatesPage() {
       c.name.toLowerCase().includes(term) ||
       (c.email ?? "").toLowerCase().includes(term) ||
       (c.requisitions?.title ?? "").toLowerCase().includes(term),
-  );
-
-  const header = (
-    <div className="min-w-0">
-      <h1 className="font-display text-2xl font-bold sm:text-3xl">Candidates</h1>
-      <p className="text-sm text-muted-foreground">
-        One clear view of every person who could be your next great hire.
-      </p>
-    </div>
   );
 
   const list = (
@@ -150,32 +138,11 @@ function CandidatesPage() {
 
   // Others see the list only; an Admin's link to Import or Export waits for
   // their access to load.
-  if (!isAdmin) {
-    if (loading && wanted) return null;
-    return (
-      <div className="space-y-4">
-        {header}
-        {list}
-      </div>
-    );
-  }
+  if (!isAdmin && loading && wanted) return null;
   return (
     <div className="space-y-4">
-      {header}
-      <Tabs value={tab} onValueChange={chooseTab}>
-        <TabsList>
-          <TabsTrigger value="list">Candidates</TabsTrigger>
-          <TabsTrigger value="import">Import</TabsTrigger>
-          <TabsTrigger value="export">Export</TabsTrigger>
-        </TabsList>
-        <TabsContent value="list">{list}</TabsContent>
-        <TabsContent value="import">
-          <ImportCandidates />
-        </TabsContent>
-        <TabsContent value="export">
-          <ExportData />
-        </TabsContent>
-      </Tabs>
+      <CandidatesHeader current={tab} />
+      {tab === "import" ? <ImportCandidates /> : tab === "export" ? <ExportData /> : list}
     </div>
   );
 }

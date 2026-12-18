@@ -4,7 +4,6 @@ import {
   KanbanSquare,
   Users,
   Briefcase,
-  ClipboardCheck,
   Settings,
   BarChart3,
   LogOut,
@@ -50,14 +49,31 @@ import {
 } from "@/components/ui/select";
 
 // `org: true` items only make sense inside an organisation. Everyone sees the same
-// menu; each page shows only what the person may see. Import and Export are
-// Admins' tabs on the Candidates page. The aptitude tests are public pages; this
-// menu opens from their header for a signed-in person, to get back.
-const NAV: { to: string; label: string; icon: typeof Users; org: boolean }[] = [
-  { to: "/pipeline", label: "Candidate flow", icon: KanbanSquare, org: true },
-  { to: "/candidates", label: "Candidates", icon: Users, org: true },
+// menu; each page shows only what the person may see. An item stays lit on every
+// page of its part (`also`): Candidates has the candidate flow, the list and the
+// Admins' Import and Export as tabs; Aptitude tests has the test packages and the
+// practice tests, which are public pages whose header opens this menu for a
+// signed-in person, to get back. Without an organisation (`noOrgTo`) it opens the
+// public tests, as there are no packages to show.
+type NavItem = {
+  to: string;
+  label: string;
+  icon: typeof Users;
+  org: boolean;
+  also?: string[];
+  noOrgTo?: string;
+};
+const NAV: NavItem[] = [
+  { to: "/pipeline", label: "Candidates", icon: Users, org: true, also: ["/candidates"] },
   { to: "/requisitions", label: "Positions", icon: Briefcase, org: true },
-  { to: "/test-packages", label: "Test packages", icon: ClipboardCheck, org: true },
+  {
+    to: "/test-packages",
+    label: "Aptitude tests",
+    icon: Brain,
+    org: false,
+    also: ["/aptitude"],
+    noOrgTo: "/aptitude",
+  },
   { to: "/analytics", label: "Analytics", icon: BarChart3, org: true },
   { to: "/people", label: "People", icon: UsersRound, org: true },
   { to: "/org-chart", label: "Org chart & teams", icon: Workflow, org: true },
@@ -66,7 +82,6 @@ const NAV: { to: string; label: string; icon: typeof Users; org: boolean }[] = [
   { to: "/career-paths", label: "Career paths", icon: TrendingUp, org: true },
   { to: "/compensation", label: "Compensation", icon: Wallet, org: true },
   { to: "/surveys", label: "Surveys", icon: Activity, org: false },
-  { to: "/aptitude", label: "Aptitude tests", icon: Brain, org: false },
   { to: "/settings", label: "Settings", icon: Settings, org: false },
 ];
 
@@ -82,8 +97,10 @@ export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
     staleTime: Infinity,
     retry: false,
   });
-  const items = [
-    ...(noOrganisation ? NAV.filter((item) => !item.org) : NAV),
+  const items: NavItem[] = [
+    ...(noOrganisation
+      ? NAV.filter((item) => !item.org).map((item) => ({ ...item, to: item.noOrgTo ?? item.to }))
+      : NAV),
     ...(me?.superuser ? [{ to: "/admin", label: "Superuser", icon: ShieldCheck, org: false }] : []),
   ];
   return (
@@ -100,7 +117,7 @@ export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
         </Link>
       )}
       {items.map((item) => {
-        const active = under(pathname, item.to);
+        const active = [item.to, ...(item.also ?? [])].some((to) => under(pathname, to));
         return (
           <Link
             key={item.to}
@@ -141,6 +158,7 @@ const GUIDE_SECTIONS: [string, string][] = [
   ["/candidates", "recruiting"],
   ["/requisitions", "recruiting"],
   ["/test-packages", "test-packages"],
+  ["/aptitude", "test-packages"],
   ["/analytics", "recruiting"],
   ["/people", "organisations"],
   ["/org-chart", "org-chart"],
