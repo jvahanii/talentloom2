@@ -1,9 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
 import { MarketingShell } from "@/components/MarketingShell";
 import { toast } from "sonner";
 import loomLogo from "@/assets/kawaii-loom-logo.png";
 import {
   Search,
+  ChevronDown,
   FileText,
   Send,
   UserRound,
@@ -156,7 +158,8 @@ function Section({
 /** A titled group of steps inside a section; with an id it can be linked to. */
 function Topic({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) {
   return (
-    <div id={id} className="mt-6 scroll-mt-24">
+    // data-toc-title puts the topic in the contents.
+    <div id={id} data-toc-title={id ? title : undefined} className="mt-6 scroll-mt-24">
       <div className="flex items-center gap-1">
         <h3 className="font-display text-base font-semibold">{title}</h3>
         {id && <AnchorLink id={id} label={title} />}
@@ -194,10 +197,183 @@ const CONTENTS = [
   { id: "good-to-know", label: "Good to know" },
 ];
 
+type TocTopic = { id: string; title: string };
+type ReadingAt = { section: string | null; topic: string | null };
+
+// A heading counts as being read once its top passes this line (px from the top
+// of the window): below the sticky header, and past where a contents link lands.
+const READ_LINE = 120;
+
+/**
+ * The topics of each section, read from the page (every Topic with an id), and
+ * the section and topic being read, followed as the page scrolls.
+ */
+function useContents() {
+  const [topics, setTopics] = useState<Record<string, TocTopic[]>>({});
+  const [at, setAt] = useState<ReadingAt>({ section: null, topic: null });
+
+  useEffect(() => {
+    const found: Record<string, TocTopic[]> = {};
+    for (const c of CONTENTS) {
+      const el = document.getElementById(c.id);
+      found[c.id] = el
+        ? Array.from(el.querySelectorAll<HTMLElement>("[data-toc-title]")).map((t) => ({
+            id: t.id,
+            title: t.dataset.tocTitle ?? "",
+          }))
+        : [];
+    }
+    setTopics(found);
+
+    const passed = (id: string) => {
+      const el = document.getElementById(id);
+      return Boolean(el && el.getBoundingClientRect().top <= READ_LINE);
+    };
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      let section: string | null = null;
+      for (const c of CONTENTS) if (passed(c.id)) section = c.id;
+      // At the very end the last sections can't scroll up to the line: the last
+      // one whose heading is on screen is the one being read.
+      const atEnd =
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      if (atEnd) {
+        for (const c of CONTENTS) {
+          const el = document.getElementById(c.id);
+          if (el && el.getBoundingClientRect().top < window.innerHeight * 0.6) section = c.id;
+        }
+      }
+      let topic: string | null = null;
+      if (section) for (const t of found[section] ?? []) if (passed(t.id)) topic = t.id;
+      setAt((prev) =>
+        prev.section === section && prev.topic === topic ? prev : { section, topic },
+      );
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  return { topics, at };
+}
+
+/** Contents beside the guide on wide screens: stays in view, follows the reading. */
+function ContentsSidebar({ topics, at }: { topics: Record<string, TocTopic[]>; at: ReadingAt }) {
+  return (
+    <aside className="hidden lg:col-start-1 lg:row-span-3 lg:row-start-1 lg:block">
+      <nav
+        aria-label="Contents"
+        className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pb-6 pr-1"
+      >
+        <p className="px-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Contents
+        </p>
+        <ol className="mt-2 space-y-0.5 text-sm">
+          {CONTENTS.map((c) => {
+            const current = at.section === c.id;
+            const sub = topics[c.id] ?? [];
+            return (
+              <li key={c.id}>
+                <a
+                  href={`#${c.id}`}
+                  aria-current={current && !at.topic ? "location" : undefined}
+                  className={`block rounded-lg px-3 py-1.5 transition-colors ${
+                    current
+                      ? "bg-primary/15 font-semibold text-foreground"
+                      : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  }`}
+                >
+                  {c.label}
+                </a>
+                {current && sub.length > 0 && (
+                  <ol className="my-1 ml-4 space-y-0.5 border-l-2 border-border pl-2 text-xs">
+                    {sub.map((t) => (
+                      <li key={t.id}>
+                        <a
+                          href={`#${t.id}`}
+                          aria-current={at.topic === t.id ? "location" : undefined}
+                          className={`block rounded-md px-2 py-1 transition-colors ${
+                            at.topic === t.id
+                              ? "font-semibold text-primary"
+                              : "text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          {t.title}
+                        </a>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+    </aside>
+  );
+}
+
+/** Contents at the top of the guide on narrow screens: opens to every section and topic. */
+function ContentsList({ topics }: { topics: Record<string, TocTopic[]> }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  // Close after a jump, so the list isn't in the way on the way back up.
+  const close = () => {
+    if (ref.current) ref.current.open = false;
+  };
+  return (
+    <details ref={ref} className="glass group mt-6 rounded-3xl px-5 py-4 lg:hidden">
+      <summary className="cursor-pointer list-none font-display text-base font-semibold">
+        <span className="flex items-center justify-between gap-2">
+          Contents
+          <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" />
+        </span>
+      </summary>
+      <nav aria-label="Contents">
+        <ol className="mt-3 space-y-2 text-sm">
+          {CONTENTS.map((c) => (
+            <li key={c.id}>
+              <a href={`#${c.id}`} onClick={close} className="font-medium hover:text-primary">
+                {c.label}
+              </a>
+              {(topics[c.id] ?? []).length > 0 && (
+                <ol className="mt-1 ml-3 space-y-1 border-l-2 border-border pl-3 text-xs">
+                  {(topics[c.id] ?? []).map((t) => (
+                    <li key={t.id}>
+                      <a
+                        href={`#${t.id}`}
+                        onClick={close}
+                        className="text-muted-foreground hover:text-foreground"
+                      >
+                        {t.title}
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </li>
+          ))}
+        </ol>
+      </nav>
+    </details>
+  );
+}
+
 function Docs() {
+  const { topics, at } = useContents();
   return (
     <MarketingShell>
-      <article className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
+      {/* Wide screens: contents in a column of their own, beside the guide. */}
+      <article className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14 lg:grid lg:max-w-6xl lg:grid-cols-[13rem_minmax(0,48rem)] lg:justify-center lg:gap-x-10 lg:[&>*:not(aside)]:col-start-2">
+        <ContentsSidebar topics={topics} at={at} />
         {/* Hero */}
         <header className="glass-strong pop-in relative overflow-hidden rounded-3xl p-8 text-center sm:p-10">
           <div className="candy-stripes absolute inset-x-0 top-0 h-3" />
@@ -218,18 +394,9 @@ function Docs() {
             Everything you need to find a position, run a clear hiring process, organise and pay
             your people, follow them with Pulse, or run aptitude tests — explained step by step.
           </p>
-          <nav aria-label="Contents" className="mt-6 flex flex-wrap justify-center gap-2">
-            {CONTENTS.map((c) => (
-              <a
-                key={c.id}
-                href={`#${c.id}`}
-                className="rounded-full border-2 border-border bg-card px-3 py-1 text-xs font-medium hover:border-primary"
-              >
-                {c.label}
-              </a>
-            ))}
-          </nav>
         </header>
+
+        <ContentsList topics={topics} />
 
         <div className="mt-8 grid gap-6">
           <Section
