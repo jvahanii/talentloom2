@@ -620,7 +620,7 @@ const FAQ = [
   },
   {
     q: "What sign-in methods are supported?",
-    a: "Continue with Google, or your email address and a password. A new account confirms its email with a code we send, and you can sign in with an emailed code instead of your password.",
+    a: "Three: Continue with Google, your email address and a password, or just your email address with a code we send to it each time. A new account confirms its email with a code. A password is optional, and you can add one later with Forgot password?.",
   },
   {
     q: "Do you integrate with LinkedIn or job boards?",
