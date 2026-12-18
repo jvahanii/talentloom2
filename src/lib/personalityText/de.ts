@@ -45,6 +45,14 @@ export const de: PersonalityText = {
   nextPage: "Nächste Seite",
   seeProfile: "Mein Profil anzeigen",
   answerAll: "Beantworten Sie alle Aussagen auf der Seite, um weiterzugehen.",
+  endTest: "Beenden",
+  endTitle: "Fragebogen jetzt beenden?",
+  endBody: (answered, total) =>
+    `Sie haben ${answered} von ${total} Aussagen beantwortet. Das Profil wird daraus berechnet; der Rest bleibt unbeantwortet.`,
+  keepGoing: "Weitermachen",
+  endAndSee: "Beenden und Profil ansehen",
+  partialProfile: (answered, total) =>
+    `Sie haben vorzeitig beendet: Das Profil beruht auf den ${answered} von ${total} beantworteten Aussagen und ist daher weniger verlässlich.`,
 
   profileLabel: "Ihr Profil",
   profileTitle: "Fünf Eigenschaften",

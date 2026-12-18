@@ -377,10 +377,16 @@ export type TraitScore = {
   inconsistent: boolean;
 };
 
-/** Scores from answers 0–4 (Strongly disagree … Strongly agree), in the order of `items`. */
-export function scoreTraits(items: Item[], answers: number[]): TraitScore[] {
+/**
+ * Scores from answers 0–4 (Strongly disagree … Strongly agree), in the order
+ * of `items`; null for a statement left unanswered, which doesn't count.
+ */
+export function scoreTraits(items: Item[], answers: (number | null)[]): TraitScore[] {
   return TRAITS.map(({ id }) => {
-    const mine = items.map((it, i) => ({ it, a: answers[i] })).filter(({ it }) => it.trait === id);
+    // Unanswered statements (a questionnaire ended early) don't count.
+    const mine = items
+      .map((it, i) => ({ it, a: answers[i] }))
+      .filter((x): x is { it: Item; a: number } => x.it.trait === id && typeof x.a === "number");
     const toward = (x: { it: Item; a: number }) => (x.it.reversed ? 4 - x.a : x.a);
     const mean = (xs: { it: Item; a: number }[]) =>
       xs.reduce((s, x) => s + toward(x), 0) / Math.max(1, xs.length);

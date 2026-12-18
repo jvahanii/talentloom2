@@ -46,6 +46,14 @@ export const nb: PersonalityText = {
   nextPage: "Neste side",
   seeProfile: "Se profilen min",
   answerAll: "Svar på alle utsagnene på siden for å gå videre.",
+  endTest: "Avslutt",
+  endTitle: "Avslutte skjemaet nå?",
+  endBody: (answered, total) =>
+    `Du har svart på ${answered} av ${total} påstander. Profilen bygger på dem; resten blir stående ubesvart.`,
+  keepGoing: "Fortsett",
+  endAndSee: "Avslutt og se profilen min",
+  partialProfile: (answered, total) =>
+    `Du avsluttet tidlig: profilen bygger på de ${answered} av ${total} påstandene du svarte på, så den er mindre sikker.`,
 
   profileLabel: "Profilen din",
   profileTitle: "Fem egenskaper",

@@ -45,6 +45,14 @@ export const is: PersonalityText = {
   nextPage: "Næsta síða",
   seeProfile: "Sjá prófílinn minn",
   answerAll: "Svaraðu öllum fullyrðingum á síðunni til að halda áfram.",
+  endTest: "Ljúka",
+  endTitle: "Ljúka spurningalistanum núna?",
+  endBody: (answered, total) =>
+    `Þú hefur svarað ${answered} af ${total} fullyrðingum. Prófíllinn byggir á þeim; hinum er ósvarað.`,
+  keepGoing: "Halda áfram",
+  endAndSee: "Ljúka og sjá prófílinn minn",
+  partialProfile: (answered, total) =>
+    `Þú hættir snemma: prófíllinn byggir á þeim ${answered} af ${total} fullyrðingum sem þú svaraðir og er því óvissari.`,
 
   profileLabel: "Prófíllinn þinn",
   profileTitle: "Fimm eiginleikar",

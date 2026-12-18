@@ -78,6 +78,24 @@ describe("personality test", () => {
     }
   });
 
+  test("statements left unanswered when ending early don't count", () => {
+    const items = makePersonalityTest(4);
+    // The first half answered toward the trait, the rest skipped.
+    const half = Math.floor(items.length / 2);
+    const answers = items.map((i, k) => (k < half ? (i.reversed ? 0 : 4) : null));
+    const scores = scoreTraits(items, answers);
+    const answered = items.slice(0, half);
+    for (const s of scores) {
+      strictEqual(s.count, answered.filter((i) => i.trait === s.trait).length, s.trait);
+      strictEqual(s.score, s.count ? 100 : null, s.trait);
+    }
+    for (const s of scoreTraits(
+      items,
+      items.map(() => null),
+    ))
+      strictEqual(s.score, null);
+  });
+
   test("the middle answer everywhere scores 50", () => {
     const items = makePersonalityTest(4);
     for (const s of scoreTraits(

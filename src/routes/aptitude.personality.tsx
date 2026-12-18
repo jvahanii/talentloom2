@@ -10,6 +10,16 @@ import {
 } from "@/components/aptitude/Assignment";
 import { parseAssignmentSearch } from "@/lib/assessments";
 import { MarketingShell } from "@/components/MarketingShell";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Facts } from "@/components/aptitude/IntroParts";
 import {
   AntiCheatSetting,
@@ -114,7 +124,7 @@ function PersonalityTest() {
                     outOfTime: false,
                     details: {
                       lang,
-                      traits: scoreTraits(items, answers as number[]).map((s) => ({
+                      traits: scoreTraits(items, answers).map((s) => ({
                         trait: s.trait,
                         name: TRAITS.find((x) => x.id === s.trait)?.name ?? s.trait,
                         score: s.score,
@@ -352,6 +362,7 @@ function Questionnaire({
   const [answers, setAnswers] = useState<(number | null)[]>(() => items.map(() => null));
   const [page, setPage] = useState(0);
   const [done, setDone] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [integritySnapshot, setIntegritySnapshot] = useState<IntegritySnapshot | null>(null);
   const pages = Math.ceil(items.length / PAGE);
   const onPage = items.map((it, i) => ({ it, i })).slice(page * PAGE, page * PAGE + PAGE);
@@ -389,6 +400,7 @@ function Questionnaire({
       }));
       setIntegritySnapshot(monitor.finalize(outcomes));
     }
+    setConfirming(false);
     setFinishedAt(Date.now());
     setDone(true);
   };
@@ -400,7 +412,7 @@ function Questionnaire({
     return (
       <Profile
         items={items}
-        answers={answers as number[]}
+        answers={answers}
         integritySnapshot={integritySnapshot}
         lang={lang}
         t={t}
@@ -417,9 +429,14 @@ function Questionnaire({
     >
       <IntegrityStatusBar monitor={monitor} />
 
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="font-mono text-sm font-bold">{t.page(page + 1, pages)}</p>
-        <p className="text-sm text-foreground/60">{t.answered(answeredCount, items.length)}</p>
+        <div className="flex items-center gap-3">
+          <p className="text-sm text-foreground/60">{t.answered(answeredCount, items.length)}</p>
+          <button type="button" className={BTN_SECONDARY} onClick={() => setConfirming(true)}>
+            {t.endTest}
+          </button>
+        </div>
       </div>
       <div
         className="mt-3 h-1.5 overflow-hidden rounded-full bg-foreground/10"
@@ -511,6 +528,21 @@ function Questionnaire({
         </div>
         {!pageDone && <p className={`mt-3 text-right text-xs ${MUTED}`}>{t.answerAll}</p>}
       </IntegrityProtectedArea>
+
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent lang={lang}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t.endTitle}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t.endBody(answeredCount, items.length)}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t.keepGoing}</AlertDialogCancel>
+            <AlertDialogAction onClick={finish}>{t.endAndSee}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 }
@@ -524,13 +556,14 @@ function Profile({
   onRestart,
 }: {
   items: Item[];
-  answers: number[];
+  answers: (number | null)[];
   integritySnapshot: IntegritySnapshot | null;
   lang: Lang;
   t: PersonalityText;
   onRestart: () => void;
 }) {
   const scores = scoreTraits(items, answers);
+  const answeredCount = answers.filter((a) => a !== null).length;
   const inconsistent = scores.filter((s) => s.inconsistent);
   const band = (score: number) => (score < 40 ? "low" : score > 60 ? "high" : "middle");
   const list = new Intl.ListFormat(lang, { type: "conjunction" });
@@ -541,6 +574,11 @@ function Profile({
         {t.profileTitle}
       </h1>
       <p className={`mt-3 text-lg leading-relaxed ${MUTED}`}>{t.profileIntro}</p>
+      {answeredCount < items.length && (
+        <p className="mt-4 rounded-[12px] border border-[#e86fa6]/60 bg-primary/10 px-4 py-3 text-sm leading-relaxed">
+          {t.partialProfile(answeredCount, items.length)}
+        </p>
+      )}
 
       <ol className="mt-10 space-y-7">
         {scores.map((s) => {
@@ -599,7 +637,7 @@ function Profile({
       {integritySnapshot && (
         <IntegrityReportCard
           snapshot={integritySnapshot}
-          scoreSummary={INTEGRITY_TEXT[lang].statementsDone(items.length)}
+          scoreSummary={INTEGRITY_TEXT[lang].statementsDone(answeredCount)}
           text={INTEGRITY_TEXT[lang]}
         />
       )}

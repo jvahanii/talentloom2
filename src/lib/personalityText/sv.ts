@@ -45,6 +45,14 @@ export const sv: PersonalityText = {
   nextPage: "Nästa sida",
   seeProfile: "Visa min profil",
   answerAll: "Svara på alla påståenden på sidan för att gå vidare.",
+  endTest: "Avsluta",
+  endTitle: "Avsluta formuläret nu?",
+  endBody: (answered, total) =>
+    `Du har svarat på ${answered} av ${total} påståenden. Profilen bygger på dem; resten lämnas obesvarade.`,
+  keepGoing: "Fortsätt",
+  endAndSee: "Avsluta och se min profil",
+  partialProfile: (answered, total) =>
+    `Du avslutade i förtid: profilen bygger på de ${answered} av ${total} påståenden du svarade på, så den är mindre säker.`,
 
   profileLabel: "Din profil",
   profileTitle: "Fem egenskaper",

@@ -45,6 +45,14 @@ export const fi: PersonalityText = {
   nextPage: "Seuraava sivu",
   seeProfile: "Näytä profiilini",
   answerAll: "Vastaa kaikkiin sivun väittämiin jatkaaksesi.",
+  endTest: "Lopeta",
+  endTitle: "Lopetetaanko kysely nyt?",
+  endBody: (answered, total) =>
+    `Olet vastannut ${answered} väittämään ${total}:stä. Profiili lasketaan niistä; muut jäävät vastaamatta.`,
+  keepGoing: "Jatka",
+  endAndSee: "Lopeta ja näytä profiilini",
+  partialProfile: (answered, total) =>
+    `Lopetit kesken: profiili perustuu niihin ${answered} väittämään ${total}:stä, joihin vastasit, joten se on epävarmempi.`,
 
   profileLabel: "Profiilisi",
   profileTitle: "Viisi piirrettä",

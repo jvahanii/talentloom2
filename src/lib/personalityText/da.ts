@@ -45,6 +45,14 @@ export const da: PersonalityText = {
   nextPage: "Næste side",
   seeProfile: "Se min profil",
   answerAll: "Svar på alle udsagn på siden for at gå videre.",
+  endTest: "Afslut",
+  endTitle: "Afslut spørgeskemaet nu?",
+  endBody: (answered, total) =>
+    `Du har svaret på ${answered} af ${total} udsagn. Profilen bygger på dem; resten forbliver ubesvaret.`,
+  keepGoing: "Fortsæt",
+  endAndSee: "Afslut og se min profil",
+  partialProfile: (answered, total) =>
+    `Du afsluttede før tid: profilen bygger på de ${answered} af ${total} udsagn, du svarede på, så den er mindre sikker.`,
 
   profileLabel: "Din profil",
   profileTitle: "Fem træk",

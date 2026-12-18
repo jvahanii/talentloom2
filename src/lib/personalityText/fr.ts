@@ -45,6 +45,14 @@ export const fr: PersonalityText = {
   nextPage: "Page suivante",
   seeProfile: "Voir mon profil",
   answerAll: "Répondez à toutes les affirmations de la page pour continuer.",
+  endTest: "Terminer",
+  endTitle: "Terminer le questionnaire maintenant ?",
+  endBody: (answered, total) =>
+    `Vous avez répondu à ${answered} affirmations sur ${total}. Le profil sera établi à partir d’elles ; les autres restent sans réponse.`,
+  keepGoing: "Continuer",
+  endAndSee: "Terminer et voir mon profil",
+  partialProfile: (answered, total) =>
+    `Vous avez terminé plus tôt : ce profil repose sur les ${answered} affirmations sur ${total} auxquelles vous avez répondu, il est donc moins fiable.`,
 
   profileLabel: "Votre profil",
   profileTitle: "Cinq traits",

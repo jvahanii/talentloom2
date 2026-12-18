@@ -46,6 +46,14 @@ export const en: PersonalityText = {
   nextPage: "Next page",
   seeProfile: "See my profile",
   answerAll: "Answer every statement on the page to go on.",
+  endTest: "End test",
+  endTitle: "End the questionnaire now?",
+  endBody: (answered, total) =>
+    `You have answered ${answered} of ${total} statements. The profile will be built from them; the rest stay unanswered.`,
+  keepGoing: "Keep going",
+  endAndSee: "End and see my profile",
+  partialProfile: (answered, total) =>
+    `You ended early: this profile is built from the ${answered} of ${total} statements you answered, so it is less steady.`,
 
   profileLabel: "Your profile",
   profileTitle: "Five traits",

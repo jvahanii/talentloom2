@@ -35,6 +35,14 @@ export type PersonalityText = {
   nextPage: string;
   seeProfile: string;
   answerAll: string;
+  /** Ending before every statement is answered. */
+  endTest: string;
+  endTitle: string;
+  endBody: (answered: number, total: number) => string;
+  keepGoing: string;
+  endAndSee: string;
+  /** On a profile from a questionnaire ended early. */
+  partialProfile: (answered: number, total: number) => string;
 
   profileLabel: string;
   profileTitle: string;

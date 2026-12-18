@@ -2114,7 +2114,8 @@ function Docs() {
                       <>
                         <strong>Personality</strong> lets you choose any length from 1 to 200
                         statements, shows your profile across five broad traits with no right or
-                        wrong answers, and is available in 9 languages.
+                        wrong answers, and is available in 9 languages. Like the other tests, it can
+                        be ended early: the profile is then built from the statements answered.
                       </>
                     ),
                   },
