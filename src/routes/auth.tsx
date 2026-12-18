@@ -133,14 +133,14 @@ function AuthPage() {
               ? "You've been invited"
               : mode === "signin"
                 ? "Sign in to Talentloom"
-                : "Build a better hiring experience"}
+                : "All your HR in one place"}
           </h1>
           <p className="mt-1 text-center text-sm text-muted-foreground">
             {invited
               ? "Enter your email to sign in, or to create your account if you're new to Talentloom."
               : mode === "signin"
                 ? "For recruiters and candidates alike. New here? Enter your email and we'll create your account."
-                : "Create a calm, organised hiring experience that makes your company look as good as it is."}
+                : "Skills and multilearning, surveys, hiring with aptitude tests, org charts and pay, people and access rights, and work and vacations, free for your whole organisation."}
           </p>
 
           <div className="mt-6">
