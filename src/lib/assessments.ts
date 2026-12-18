@@ -152,7 +152,10 @@ export const PackageTestSchema = z
 
 export const PackageTestsSchema = z.array(PackageTestSchema).min(1).max(TEST_KEYS.length);
 
-/** A test of a package with its usual settings: full length, suggested time, anti-cheat on. */
+/**
+ * A test of a package with its usual settings: full length, suggested time,
+ * and every anti-cheat check on (full screen, mouse only, webcam, microphone).
+ */
 export function defaultPackageTest(test: TestKey): PackageTest {
   const info = TESTS[test];
   return {
@@ -163,8 +166,8 @@ export function defaultPackageTest(test: TestKey): PackageTest {
       enabled: true,
       mouseOnly: true,
       requireFullscreen: true,
-      cameraMonitoring: false,
-      microphoneMonitoring: false,
+      cameraMonitoring: true,
+      microphoneMonitoring: true,
     },
   };
 }
