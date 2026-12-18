@@ -58,6 +58,12 @@ import {
   Route as RouteIcon,
   UserCheck,
   Palmtree,
+  Brain,
+  Camera,
+  Maximize2,
+  MousePointerClick,
+  AlertTriangle,
+  Eye,
   type LucideIcon,
 } from "lucide-react";
 
@@ -68,7 +74,7 @@ export const Route = createFileRoute("/docs")({
       {
         name: "description",
         content:
-          "Learn how to find positions, run your hiring organisation, organise and pay your people, and follow them over time with Talentloom Pulse surveys.",
+          "Learn how to find positions, run your hiring organisation, organise and pay your people, follow them with Pulse surveys, and run aptitude tests with anti-cheat monitoring.",
       },
     ],
   }),
@@ -183,6 +189,7 @@ const CONTENTS = [
   { id: "careers", label: "Career paths" },
   { id: "compensation", label: "Compensation" },
   { id: "pulse", label: "Talentloom Pulse" },
+  { id: "aptitude", label: "Aptitude tests" },
   { id: "settings", label: "Settings" },
   { id: "good-to-know", label: "Good to know" },
 ];
@@ -209,7 +216,7 @@ function Docs() {
           </h1>
           <p className="mx-auto mt-3 max-w-md text-muted-foreground">
             Everything you need to find a position, run a clear hiring process, organise and pay
-            your people, or follow how they feel over time with Pulse — explained step by step.
+            your people, follow them with Pulse, or run aptitude tests — explained step by step.
           </p>
           <nav aria-label="Contents" className="mt-6 flex flex-wrap justify-center gap-2">
             {CONTENTS.map((c) => (
@@ -1893,6 +1900,229 @@ function Docs() {
             </Topic>
           </Section>
 
+          <Section
+            id="aptitude"
+            icon={Brain}
+            title="Aptitude tests"
+            blurb="Free practice tests with optional anti-cheat monitoring and local webcam checks."
+          >
+            <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+              Open{" "}
+              <Link to="/aptitude" className="font-medium text-primary hover:underline">
+                Aptitude
+              </Link>{" "}
+              in the top menu to practise or run supervised assessments. Every test is free, works
+              without sign-in, and generates a fresh set of questions each time.
+            </p>
+
+            <Topic id="aptitude-tests" title="The five tests">
+              <StepList
+                steps={[
+                  {
+                    icon: Brain,
+                    text: (
+                      <>
+                        <strong>Mensa</strong> (45 picture puzzles, six choices each, optional
+                        timer) and <strong>Matrigma</strong> (15 adaptive picture puzzles that get
+                        harder after right answers, with optional real-test limits of 12 minutes
+                        total and 60 seconds per puzzle).
+                      </>
+                    ),
+                  },
+                  {
+                    icon: Hash,
+                    text: (
+                      <>
+                        <strong>Number series</strong> (20 series where you find the next one or two
+                        numbers, with every rule explained at the end) and{" "}
+                        <strong>Reading comprehension</strong> (4 short texts and 16 true / false /
+                        can't tell statements, with explanations).
+                      </>
+                    ),
+                  },
+                  {
+                    icon: Globe,
+                    text: (
+                      <>
+                        <strong>Personality</strong> lets you choose any length from 1 to 200
+                        statements, shows your profile across five broad traits with no right or
+                        wrong answers, and is available in 9 languages.
+                      </>
+                    ),
+                  },
+                  {
+                    icon: Info,
+                    text: (
+                      <>
+                        These are independent practice tests created by Talentloom — they are not
+                        affiliated with Mensa, Assessio (Matrigma) or any other test maker, and they
+                        do not produce an official IQ score.
+                      </>
+                    ),
+                  },
+                ]}
+              />
+            </Topic>
+
+            <Topic id="aptitude-anticheat" title="Anti-cheat & integrity mode">
+              <StepList
+                steps={[
+                  {
+                    icon: ShieldCheck,
+                    text: (
+                      <>
+                        Before pressing Start on any test, tick{" "}
+                        <strong>Turn on anti-cheat monitoring</strong> inside{" "}
+                        <strong>Anti-cheat &amp; integrity mode</strong>. Answer hints such as{" "}
+                        <strong>Show the answer</strong> are hidden for the whole session, and a
+                        live status bar tracks the session above the test.
+                      </>
+                    ),
+                  },
+                  {
+                    icon: EyeOff,
+                    text: (
+                      <>
+                        The moment focus leaves the test window or you switch browser tabs, the
+                        question is blurred behind a <strong>Test paused — screen shielded</strong>{" "}
+                        overlay, and the focus loss and time away are logged.
+                      </>
+                    ),
+                  },
+                  {
+                    icon: Lock,
+                    text: (
+                      <>
+                        Copy, cut, paste, text selection, drag-and-drop, right-click menus and
+                        common screenshot or DevTools shortcuts are blocked. On{" "}
+                        <strong>Mensa</strong> and <strong>Matrigma</strong>, picture grids are also
+                        rendered onto a protected canvas rather than inspectable SVG elements.
+                      </>
+                    ),
+                  },
+                  {
+                    icon: MousePointerClick,
+                    text: (
+                      <>
+                        <strong>Mouse / touch only (disable keyboard shortcuts)</strong> blocks
+                        keyboard input during the test to add friction against shortcut tools.
+                        Untick it whenever keyboard navigation is needed for accessibility.
+                      </>
+                    ),
+                  },
+                  {
+                    icon: Maximize2,
+                    text: (
+                      <>
+                        <strong>Request fullscreen mode</strong> enters fullscreen when the test
+                        starts and shields the screen if fullscreen is exited to another window or
+                        split screen.
+                      </>
+                    ),
+                  },
+                ]}
+              />
+            </Topic>
+
+            <Topic id="aptitude-webcam" title="Local webcam check">
+              <StepList
+                steps={[
+                  {
+                    icon: Camera,
+                    text: (
+                      <>
+                        Inside anti-cheat mode, tick <strong>Local webcam check</strong> to turn on
+                        periodic video-only checks (no audio). Choose an interval of{" "}
+                        <strong>~20s</strong>, <strong>~30s</strong> or <strong>~45s</strong>{" "}
+                        (randomised slightly so checks aren't predictable), and use{" "}
+                        <strong>Test camera</strong> before starting to check framing and lighting.
+                      </>
+                    ),
+                  },
+                  {
+                    icon: Eye,
+                    text: (
+                      <>
+                        Detection runs 100% locally in your browser using MediaPipe — no images are
+                        ever uploaded to a server or sent to an external API. Each check looks for
+                        zero faces (left the frame), two or more faces (another person), a visible
+                        phone, a head turned sharply sideways or down, or a covered / very dark
+                        lens.
+                      </>
+                    ),
+                  },
+                  {
+                    icon: EyeOff,
+                    text: (
+                      <>
+                        During the test, a small mirrored preview confirms the camera is active;
+                        select <strong>Hide cam</strong> if you find it distracting (monitoring
+                        keeps running). Clean frames are discarded immediately in memory.
+                      </>
+                    ),
+                  },
+                ]}
+              />
+            </Topic>
+
+            <Topic id="aptitude-report" title="Integrity report and flagged snapshots">
+              <StepList
+                steps={[
+                  {
+                    icon: BarChart3,
+                    text: (
+                      <>
+                        Finishing an anti-cheat session displays an{" "}
+                        <strong>Integrity report</strong> with a score out of 100 and a verdict:{" "}
+                        <strong>High integrity</strong>, <strong>Review recommended</strong>, or{" "}
+                        <strong>Flagged — verify live</strong>, along with counters for focus
+                        losses, time away, blocked shortcuts and camera checks.
+                      </>
+                    ),
+                  },
+                  {
+                    icon: AlertTriangle,
+                    text: (
+                      <>
+                        The report highlights behavioural patterns such as leaving the window just
+                        before answering correctly, repeated long motionless pauses (which can
+                        indicate reading off a second screen or phone), and rapid guessing. Expand{" "}
+                        <strong>Camera checks</strong>, <strong>Event timeline</strong> or{" "}
+                        <strong>Per-question timing</strong> for the full breakdown.
+                      </>
+                    ),
+                  },
+                  {
+                    icon: Camera,
+                    text: (
+                      <>
+                        If any local webcam check was flagged, the{" "}
+                        <strong>Flagged snapshots</strong> gallery shows up to 12 compact thumbnails
+                        with the timestamp, question number and reason so a reviewer can tell a real
+                        concern from a false alarm (for instance low light or a background object).
+                        Click any thumbnail to inspect it larger, or select{" "}
+                        <strong>Clear snapshots</strong> to wipe them right away — they live only in
+                        browser memory and disappear when you leave or reload the page.
+                      </>
+                    ),
+                  },
+                  {
+                    icon: Copy,
+                    text: (
+                      <>
+                        Select <strong>Copy report</strong> to copy a plain-text summary (including
+                        the score, findings and timeline) for your hiring notes. Because no
+                        browser-based check can prevent every offline aid, follow up high-stakes
+                        hiring tests with a brief 3–5 minute live verification where the candidate
+                        talks through two fresh puzzles.
+                      </>
+                    ),
+                  },
+                ]}
+              />
+            </Topic>
+          </Section>
+
           <Section id="settings" icon={Settings2} title="Settings" blurb="Make Talentloom yours.">
             <StepList
               steps={[
@@ -1961,8 +2191,19 @@ function Docs() {
                 icon={ShieldCheck}
                 text={
                   <>
-                    The public job board, apply pages, and survey links work without sign-in.
-                    Recruiter tools need an organisation; application history needs an account.
+                    The public job board, apply pages, survey links, and aptitude tests work without
+                    sign-in. Recruiter tools need an organisation; application history needs an
+                    account.
+                  </>
+                }
+              />
+              <Fact
+                icon={Camera}
+                text={
+                  <>
+                    Aptitude webcam checks run entirely on your device in the browser (video only,
+                    no audio). Images are never uploaded or saved on a server, and flagged snapshots
+                    clear as soon as you leave the results page.
                   </>
                 }
               />
