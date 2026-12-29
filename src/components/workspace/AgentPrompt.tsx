@@ -12,9 +12,11 @@ export function AgentPrompt({
   const [value, setValue] = useState("");
   const ref = useRef<HTMLTextAreaElement>(null);
 
+  // Ready for typing at first and again after each answer (the box is disabled
+  // while the assistant works, which drops the focus).
   useEffect(() => {
-    ref.current?.focus();
-  }, []);
+    if (!busy) ref.current?.focus();
+  }, [busy]);
 
   useEffect(() => {
     const el = ref.current;
@@ -28,7 +30,6 @@ export function AgentPrompt({
     if (!v || busy) return;
     onSubmit(v);
     setValue("");
-    setTimeout(() => ref.current?.focus(), 0);
   };
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {

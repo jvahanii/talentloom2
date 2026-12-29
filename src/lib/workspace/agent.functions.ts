@@ -4,6 +4,7 @@ import { generateText, tool, stepCountIs, type ModelMessage } from "ai";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/app-auth-middleware";
 import { MAX_HISTORY_MESSAGES, MAX_MESSAGE_LENGTH } from "./history";
+import { sourceResults, titleMatches } from "./lookups";
 
 const HistoryMessage = z.object({
   role: z.enum(["user", "assistant"]),
@@ -163,9 +164,7 @@ export const askAgent = createServerFn({ method: "POST" })
             return { error: "lookup failed" };
           }
           const matches = (data ?? []).filter((c) =>
-            position_title
-              ? c.requisitions?.title?.toLowerCase().includes(position_title.toLowerCase())
-              : true,
+            position_title ? titleMatches(c.requisitions?.title, position_title) : true,
           );
           const rows = matches.slice(0, limit ?? DEFAULT_ROWS);
           return {
@@ -197,7 +196,8 @@ export const askAgent = createServerFn({ method: "POST" })
             .limit(limit ?? DEFAULT_ROWS);
           if (status) q = q.eq("status", status);
           if (department) q = q.ilike("department", `%${sanitizeFilterValue(department)}%`);
-          if (title_query) q = q.ilike("title", `%${sanitizeFilterValue(title_query)}%`);
+          if (title_query)
+            q = q.ilike("title", `%${sanitizeFilterValue(title_query).replace(/ /g, "%")}%`);
           const { data, error, count } = await q;
           if (error) {
             console.error(error);
@@ -229,9 +229,7 @@ export const askAgent = createServerFn({ method: "POST" })
             return { error: "lookup failed" };
           }
           const filtered = position_title
-            ? (data ?? []).filter((r) =>
-                r.requisitions?.title?.toLowerCase().includes(position_title.toLowerCase()),
-              )
+            ? (data ?? []).filter((r) => titleMatches(r.requisitions?.title, position_title))
             : (data ?? []);
           const counts: Record<string, number> = Object.fromEntries(STAGES.map((s) => [s, 0]));
           for (const r of filtered) counts[r.stage] = (counts[r.stage] ?? 0) + 1;
@@ -241,7 +239,7 @@ export const askAgent = createServerFn({ method: "POST" })
 
       source_breakdown: tool({
         description:
-          "Counts of candidates grouped by acquisition source (LinkedIn, referral, job board, etc.).",
+          "Candidates by source (LinkedIn, referral, job board, etc.): how many, how many got an offer, how many were hired, and the offer conversion in percent, best first. Use to compare sources.",
         inputSchema: z.object({}),
         execute: async () => {
           const { data, error } = await supabase
@@ -252,15 +250,7 @@ export const askAgent = createServerFn({ method: "POST" })
             console.error(error);
             return { error: "lookup failed" };
           }
-          const bySource: Record<string, { total: number; hired: number; offer: number }> = {};
-          for (const r of data ?? []) {
-            const s = r.source ?? "unknown";
-            bySource[s] ??= { total: 0, hired: 0, offer: 0 };
-            bySource[s].total += 1;
-            if (r.stage === "hired") bySource[s].hired += 1;
-            if (r.stage === "offer") bySource[s].offer += 1;
-          }
-          return { sources: bySource };
+          return { sources: sourceResults(data ?? []) };
         },
       }),
 
