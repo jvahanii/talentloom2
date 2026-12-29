@@ -75,7 +75,7 @@ export function Viewport({ turns }: { turns: ChatTurn[] }) {
               </ul>
 
               <p className="mt-5 text-xs text-muted-foreground">
-                Answers come from a language model (Google Gemini, through Lovable). Your question
+                Answers come from a language model (Google Gemini, through Vercel). Your question
                 and the records it looks up are sent there, including candidates' names, emails and
                 notes. It can be wrong, so check anything you'd act on or send. You can ask 50
                 questions a day.

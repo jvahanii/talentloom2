@@ -705,7 +705,7 @@ function Docs() {
                     text: (
                       <>
                         The answers are written by a language model, Google Gemini, reached through
-                        Lovable. Your question and the records it looks up are sent there, including
+                        Vercel. Your question and the records it looks up are sent there, including
                         candidates' names, email addresses and notes. Nothing is sent unless you
                         ask.
                       </>
