@@ -43,7 +43,7 @@ export function AgentPrompt({
       <div className="mx-auto max-w-3xl">
         <motion.div layout className="glass-strong flex items-end gap-2 rounded-2xl px-3 py-2.5">
           <label htmlFor="agent-prompt" className="sr-only">
-            Ask the agent
+            Ask the assistant
           </label>
           <textarea
             id="agent-prompt"
@@ -52,7 +52,8 @@ export function AgentPrompt({
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={onKey}
             rows={1}
-            placeholder={busy ? "Thinking…" : "Ask anything about your candidate flow…"}
+            maxLength={2000}
+            placeholder={busy ? "Thinking…" : "Ask about your candidates and positions…"}
             disabled={busy}
             className="flex-1 resize-none bg-transparent px-1 py-2 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none disabled:opacity-60"
           />

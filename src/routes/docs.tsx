@@ -64,6 +64,7 @@ import {
   UserCheck,
   Palmtree,
   Brain,
+  Bot,
   Camera,
   Maximize2,
   MousePointerClick,
@@ -662,6 +663,66 @@ function Docs() {
                 },
               ]}
             />
+
+            <Topic id="assistant" title="Ask the assistant">
+              <StepList
+                steps={[
+                  {
+                    icon: Bot,
+                    text: (
+                      <>
+                        Open <strong>Assistant</strong> in the side menu and ask about your
+                        recruiting in your own words, for example "Which positions are open, and who
+                        is furthest along on each?" or "Which source has brought the most hires?".
+                        Follow-up questions work: it remembers the conversation until you leave the
+                        page.
+                      </>
+                    ),
+                  },
+                  {
+                    icon: Search,
+                    text: (
+                      <>
+                        It looks up the answer in the organisation you have selected: candidates,
+                        positions, the candidate flow, sources, stage history, and time in stage. It
+                        takes at most eight look-ups in a row for one question, and says so if it
+                        can't find the answer.
+                      </>
+                    ),
+                  },
+                  {
+                    icon: Lock,
+                    text: (
+                      <>
+                        It has your access rights, so it finds only the candidates and positions you
+                        can open yourself. It can only read: it never changes a record or sends a
+                        message.
+                      </>
+                    ),
+                  },
+                  {
+                    icon: Globe,
+                    text: (
+                      <>
+                        The answers are written by a language model, Google Gemini, reached through
+                        Lovable. Your question and the records it looks up are sent there, including
+                        candidates' names, email addresses and notes. Nothing is sent unless you
+                        ask.
+                      </>
+                    ),
+                  },
+                  {
+                    icon: Info,
+                    text: (
+                      <>
+                        It can be wrong, so check anything you are going to act on. Each person can
+                        ask 50 questions a day.
+                      </>
+                    ),
+                  },
+                ]}
+              />
+            </Topic>
           </Section>
 
           <Section

@@ -4,12 +4,13 @@ import { LayoutGroup } from "framer-motion";
 import { Viewport, type ChatTurn } from "@/components/workspace/Viewport";
 import { AgentPrompt } from "@/components/workspace/AgentPrompt";
 import { askAgent } from "@/lib/workspace/agent.functions";
+import { chatHistory } from "@/lib/workspace/history";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { useOrg } from "@/lib/org";
 
 export const Route = createFileRoute("/_authenticated/workspace")({
-  head: () => ({ meta: [{ title: "Ask — Talentloom" }] }),
+  head: () => ({ meta: [{ title: "Assistant — Talentloom" }] }),
   component: Workspace,
 });
 
@@ -35,11 +36,8 @@ function Workspace() {
       ]);
       setBusy(true);
 
-      // Build history from prior turns (exclude the one we just added)
-      const history = turns.flatMap((t) => [
-        { role: "user" as const, content: t.utterance },
-        ...(t.reply ? [{ role: "assistant" as const, content: t.reply }] : []),
-      ]);
+      // The turns before the one we just added.
+      const history = chatHistory(turns);
 
       try {
         const out = await ask({ data: { utterance, history, org_id: orgId } });
@@ -50,7 +48,9 @@ function Workspace() {
         const msg = err instanceof Error ? err.message : "Something went wrong";
         toast.error(msg);
         setTurns((prev) =>
-          prev.map((t) => (t.id === turnId ? { ...t, reply: msg, pending: false } : t)),
+          prev.map((t) =>
+            t.id === turnId ? { ...t, reply: msg, pending: false, failed: true } : t,
+          ),
         );
       } finally {
         setBusy(false);
@@ -61,8 +61,10 @@ function Workspace() {
 
   return (
     <LayoutGroup>
-      <Viewport turns={turns} />
-      <AgentPrompt onSubmit={handleSubmit} busy={busy} />
+      <div className="flex min-h-[calc(100dvh-5rem)] flex-col md:min-h-[calc(100dvh-6rem)]">
+        <Viewport turns={turns} />
+        <AgentPrompt onSubmit={handleSubmit} busy={busy} />
+      </div>
     </LayoutGroup>
   );
 }

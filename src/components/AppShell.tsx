@@ -20,6 +20,7 @@ import {
   Wallet,
   CircleHelp,
   Brain,
+  Bot,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/app-client";
@@ -28,6 +29,7 @@ import { useSession, type AppUser } from "@/lib/auth";
 import { OrgProvider, useOrg } from "@/lib/org";
 import { OrgPicker } from "@/components/OrgPicker";
 import { amISuperuser } from "@/lib/admin.functions";
+import { assistantAvailable } from "@/lib/workspace/agent.functions";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -75,6 +77,7 @@ const NAV: NavItem[] = [
     noOrgTo: "/aptitude",
   },
   { to: "/analytics", label: "Analytics", icon: BarChart3, org: true },
+  { to: "/workspace", label: "Assistant", icon: Bot, org: true },
   { to: "/people", label: "People", icon: UsersRound, org: true },
   { to: "/org-chart", label: "Org chart & teams", icon: Workflow, org: true },
   { to: "/work-and-vacations", label: "Work and vacations", icon: CalendarDays, org: true },
@@ -97,10 +100,17 @@ export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
     staleTime: Infinity,
     retry: false,
   });
+  // The assistant needs a language model's key on the server.
+  const { data: assistant } = useQuery({
+    queryKey: ["assistant-available"],
+    queryFn: () => assistantAvailable(),
+    staleTime: Infinity,
+    retry: false,
+  });
   const items: NavItem[] = [
     ...(noOrganisation
       ? NAV.filter((item) => !item.org).map((item) => ({ ...item, to: item.noOrgTo ?? item.to }))
-      : NAV),
+      : NAV.filter((item) => item.to !== "/workspace" || assistant?.available)),
     ...(me?.superuser ? [{ to: "/admin", label: "Superuser", icon: ShieldCheck, org: false }] : []),
   ];
   return (
@@ -160,6 +170,7 @@ const GUIDE_SECTIONS: [string, string][] = [
   ["/test-packages", "test-packages"],
   ["/aptitude", "test-packages"],
   ["/analytics", "recruiting"],
+  ["/workspace", "assistant"],
   ["/people", "organisations"],
   ["/org-chart", "org-chart"],
   ["/work-and-vacations", "work"],

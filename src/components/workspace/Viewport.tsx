@@ -7,6 +7,7 @@ export type ChatTurn = {
   utterance: string;
   reply: string;
   pending: boolean;
+  failed?: boolean;
   createdAt: number;
 };
 
@@ -39,25 +40,26 @@ function ThinkingDots() {
 export function Viewport({ turns }: { turns: ChatTurn[] }) {
   const endRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    if (turns.length === 0) return;
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [turns.length, turns[turns.length - 1]?.reply]);
 
   return (
-    <div className="flex-1 overflow-y-auto px-3 sm:px-6">
+    <div className="flex-1 px-3 sm:px-6">
       <div className="mx-auto max-w-3xl py-6">
         {turns.length === 0 && (
           <motion.div
             layout
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="glass mt-16 rounded-3xl p-8 text-center"
+            className="glass rounded-3xl p-8 text-center sm:mt-8"
           >
             <div className="font-display text-3xl font-bold sm:text-4xl text-foreground">
-              Ask anything.
+              Ask about your recruiting
             </div>
             <p className="mt-3 text-sm text-muted-foreground">
-              Your organization's recruiting brain. Ask in plain English — I'll pull from your
-              candidate flow, positions, candidates, and stage history to answer.
+              The assistant answers from your organisation's candidates, positions and stage
+              history. It can only read, and it sees only what you're allowed to see.
             </p>
 
             <div className="mx-auto mt-6 max-w-xl text-left">
@@ -73,8 +75,10 @@ export function Viewport({ turns }: { turns: ChatTurn[] }) {
               </ul>
 
               <p className="mt-5 text-xs text-muted-foreground">
-                Answers are grounded in your data — you're still the reviewer. Double-check anything
-                you'd send to a candidate or hiring manager.
+                Answers come from a language model (Google Gemini, through Lovable). Your question
+                and the records it looks up are sent there, including candidates' names, emails and
+                notes. It can be wrong, so check anything you'd act on or send. You can ask 50
+                questions a day.
               </p>
             </div>
           </motion.div>
@@ -109,7 +113,7 @@ export function Viewport({ turns }: { turns: ChatTurn[] }) {
                 {turn.pending && !turn.reply ? (
                   <ThinkingDots />
                 ) : (
-                  <div className="prose prose-sm max-w-none text-foreground prose-headings:text-foreground prose-strong:text-foreground prose-a:text-[#FF5FA2] prose-code:text-foreground prose-code:bg-secondary prose-code:rounded prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none">
+                  <div className="prose prose-sm max-w-none space-y-2 text-sm leading-relaxed text-foreground [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 prose-headings:text-foreground prose-strong:text-foreground prose-a:text-[#FF5FA2] prose-code:text-foreground prose-code:bg-secondary prose-code:rounded prose-code:px-1 prose-code:py-0.5 prose-code:before:content-none prose-code:after:content-none">
                     <ReactMarkdown
                       disallowedElements={DISALLOWED_ELEMENTS}
                       unwrapDisallowed
