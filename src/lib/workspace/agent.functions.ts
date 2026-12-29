@@ -45,7 +45,7 @@ const MAX_ROWS = 100;
 // title or a candidate's name in a joined table).
 const SCAN_ROWS = 1000;
 
-const rowLimit = z.number().int().min(1).max(MAX_ROWS).nullable();
+const rowLimit = z.number().int().min(1).max(MAX_ROWS).nullish();
 
 const STAGES = ["applied", "screen", "interview", "offer", "hired", "rejected"] as const;
 
@@ -63,7 +63,9 @@ const SYSTEM = `You are Talentloom's recruiting assistant, used inside the app b
 You answer natural-language questions about the user's OWN recruiting data (candidates, positions, stage history) by calling the tools available to you. Always call the tools rather than guessing — you have no reliable knowledge of the user's data outside of them.
 
 How to work:
-- Call tools as needed to gather evidence before answering. Combine multiple tools when the question needs it (e.g. funnel_summary + list_candidates).
+- Every filter of a tool is optional: leave out the ones the question doesn't need. To see everything, call the tool without filters. Look things up straight away rather than asking the user for a title, department or name.
+- The stages in order are applied, screen, interview, offer, hired; rejected is outside that order. "Furthest along" means the latest stage reached. For "who is furthest along on each position", list the positions and all candidates, then compare.
+- Call tools as needed to gather evidence before answering. Combine multiple tools when the question needs it (e.g. list_positions + list_candidates).
 - If a question is ambiguous (e.g. "who is Ada?"), search first, then either answer or ask a clarifying question if truly needed.
 - Lists can be cut short: "total" is how many match, "returned" how many you were given. Say so when you show only part.
 - If the data doesn't contain the answer, say so plainly — do not invent candidates, roles, dates, or numbers.
@@ -123,23 +125,23 @@ export const askAgent = createServerFn({ method: "POST" })
     const tools = {
       list_candidates: tool({
         description:
-          "Search the user's candidates. Returns id, name, email, stage, source, rating, requisition title, notes, last_activity_at. Use for questions about people or who is at what stage.",
+          "List candidates, all of them unless you filter. Every filter is optional. Returns name, email, stage, source, rating, position title, notes, last_activity_at. Use for questions about people, who is at what stage, or who is furthest along.",
         inputSchema: z.object({
           name_query: z
             .string()
             .max(80)
-            .nullable()
+            .nullish()
             .describe("Partial name or email match (case-insensitive)."),
-          stage: z.enum(STAGES).nullable().describe("Filter by stage."),
-          source: z.string().max(80).nullable().describe("Filter by source, e.g. 'LinkedIn'."),
-          requisition_title: z
+          stage: z.enum(STAGES).nullish().describe("Filter by stage."),
+          source: z.string().max(80).nullish().describe("Filter by source, e.g. 'LinkedIn'."),
+          position_title: z
             .string()
             .max(80)
-            .nullable()
-            .describe("Filter candidates whose requisition title matches."),
+            .nullish()
+            .describe("Only candidates of the position whose title matches."),
           limit: rowLimit.describe("Max rows to return, default 25, at most 100."),
         }),
-        execute: async ({ name_query, stage, source, requisition_title, limit }) => {
+        execute: async ({ name_query, stage, source, position_title, limit }) => {
           let q = supabase
             .from("candidates")
             .select(
@@ -148,7 +150,7 @@ export const askAgent = createServerFn({ method: "POST" })
             )
             .eq("org_id", orgId)
             .order("last_activity_at", { ascending: false })
-            .limit(requisition_title ? SCAN_ROWS : (limit ?? DEFAULT_ROWS));
+            .limit(position_title ? SCAN_ROWS : (limit ?? DEFAULT_ROWS));
           if (stage) q = q.eq("stage", stage);
           if (source) q = q.ilike("source", `%${sanitizeFilterValue(source)}%`);
           if (name_query) {
@@ -161,26 +163,26 @@ export const askAgent = createServerFn({ method: "POST" })
             return { error: "lookup failed" };
           }
           const matches = (data ?? []).filter((c) =>
-            requisition_title
-              ? c.requisitions?.title?.toLowerCase().includes(requisition_title.toLowerCase())
+            position_title
+              ? c.requisitions?.title?.toLowerCase().includes(position_title.toLowerCase())
               : true,
           );
           const rows = matches.slice(0, limit ?? DEFAULT_ROWS);
           return {
-            total: requisition_title ? matches.length : (count ?? rows.length),
+            total: position_title ? matches.length : (count ?? rows.length),
             returned: rows.length,
             candidates: rows,
           };
         },
       }),
 
-      list_requisitions: tool({
+      list_positions: tool({
         description:
-          "Search the user's requisitions (open roles). Returns id, title, department, hiring_manager, status, target_start_date, notes.",
+          "List the organisation's positions, all of them unless you filter. Every filter is optional. Returns title, department, hiring_manager, status, target_start_date, notes.",
         inputSchema: z.object({
-          title_query: z.string().max(80).nullable(),
-          department: z.string().max(80).nullable(),
-          status: z.enum(["open", "on_hold", "closed", "filled"]).nullable(),
+          title_query: z.string().max(80).nullish(),
+          department: z.string().max(80).nullish(),
+          status: z.enum(["open", "on_hold", "closed", "filled"]).nullish(),
           limit: rowLimit,
         }),
         execute: async ({ title_query, department, status, limit }) => {
@@ -208,15 +210,15 @@ export const askAgent = createServerFn({ method: "POST" })
 
       funnel_summary: tool({
         description:
-          "Counts of candidates in each stage across the entire funnel. Use for 'how are we doing', 'funnel health', funnel questions.",
+          "Counts of candidates in each stage of the candidate flow, over all positions unless you name one. Use for 'how are we doing' and 'how does the flow look'.",
         inputSchema: z.object({
-          requisition_title: z
+          position_title: z
             .string()
             .max(80)
-            .nullable()
-            .describe("Optional: restrict to one requisition by title match."),
+            .nullish()
+            .describe("Optional: only the position whose title matches."),
         }),
-        execute: async ({ requisition_title }) => {
+        execute: async ({ position_title }) => {
           const q = supabase
             .from("candidates")
             .select("stage, requisitions(title)")
@@ -226,9 +228,9 @@ export const askAgent = createServerFn({ method: "POST" })
             console.error(error);
             return { error: "lookup failed" };
           }
-          const filtered = requisition_title
+          const filtered = position_title
             ? (data ?? []).filter((r) =>
-                r.requisitions?.title?.toLowerCase().includes(requisition_title.toLowerCase()),
+                r.requisitions?.title?.toLowerCase().includes(position_title.toLowerCase()),
               )
             : (data ?? []);
           const counts: Record<string, number> = Object.fromEntries(STAGES.map((s) => [s, 0]));
@@ -266,7 +268,7 @@ export const askAgent = createServerFn({ method: "POST" })
         description:
           "Recent stage transitions. Use to answer 'who moved recently', 'is anyone stuck', 'when did X change stage'.",
         inputSchema: z.object({
-          candidate_name: z.string().max(80).nullable(),
+          candidate_name: z.string().max(80).nullish(),
           limit: rowLimit,
         }),
         execute: async ({ candidate_name, limit }) => {
@@ -330,6 +332,9 @@ export const askAgent = createServerFn({ method: "POST" })
       const result = await generateText({
         // A plain model name goes through Vercel AI Gateway.
         model: MODEL,
+        temperature: 0,
+        // A little thinking lets this small model plan its look-ups.
+        providerOptions: { google: { thinkingConfig: { thinkingBudget: 1024 } } },
         system: SYSTEM,
         messages,
         tools,
