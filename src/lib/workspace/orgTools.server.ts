@@ -439,7 +439,7 @@ export function createOrgTools({ db, orgId, userId, today, surveys }: OrgToolsCo
           units: wanted.slice(0, MAX_ROWS).map((n) => ({
             name: n.role,
             part_of: boxName(n.parent_id),
-            head: holder(n.person_id, n.person_name),
+            head: holder(n.person_id, n.person_name) ?? "nobody",
             members: members
               .filter((m) => m.node_id === n.id)
               .map((m) => holder(m.person_id, m.person_name)),
@@ -448,7 +448,7 @@ export function createOrgTools({ db, orgId, userId, today, surveys }: OrgToolsCo
           roles_total: roles.length,
           roles: roles.slice(0, MAX_ROWS).map((n) => ({
             role: n.role,
-            held_by: holder(n.person_id, n.person_name),
+            held_by: holder(n.person_id, n.person_name) ?? "nobody",
             unit: boxName(n.unit_id),
             reports_to: boxName(n.parent_id),
             reports_to_person: n.parent_id
@@ -658,7 +658,7 @@ export function createOrgTools({ db, orgId, userId, today, surveys }: OrgToolsCo
     ),
 
     career_progress: lookup(
-      "Where people are on the career map, and which skills they still lack for the next steps or for a named step. Use for who is ready for a step and what someone should learn.",
+      "Where people are on the career map, and which skills they still lack for the next steps or for a named step. Closest to ready first. Readiness can't be told for a step that asks for no skills. Use for who is ready for a step and what someone should learn.",
       z.object({
         ...WHO,
         target_step: text("Compare with this step instead of each person's own next steps."),
@@ -689,6 +689,8 @@ export function createOrgTools({ db, orgId, userId, today, surveys }: OrgToolsCo
                   skills.get(p.id) ?? [],
                   c.skills.filter((k) => k.step_id === s.id),
                 );
+                if (!r.total)
+                  return { step: s.name, note: "asks for no skills yet, so readiness is unknown" };
                 return {
                   step: s.name,
                   skills_met: `${r.met} of ${r.total}`,
@@ -702,12 +704,9 @@ export function createOrgTools({ db, orgId, userId, today, surveys }: OrgToolsCo
             };
           })
           .filter((r) => r.step || targets || who.person);
-        if (targets)
-          rows.sort(
-            (a, b) =>
-              Math.max(0, ...b.compared_with.map((x) => x.percent)) -
-              Math.max(0, ...a.compared_with.map((x) => x.percent)),
-          );
+        const best = (r: (typeof rows)[0]) =>
+          Math.max(-1, ...r.compared_with.map((x) => x.percent ?? -1));
+        rows.sort((a, b) => best(b) - best(a));
         const shown = cut(rows, limit);
         return { total: rows.length, returned: shown.length, people: shown };
       },
@@ -1131,7 +1130,7 @@ export function createOrgTools({ db, orgId, userId, today, surveys }: OrgToolsCo
     ),
 
     aptitude_tests: lookup(
-      "Aptitude test packages: tests, deadline, how many were invited and finished; and, when a package or a person is named, each person's results by test, the personality profile and the integrity verdict.",
+      "Aptitude test packages: tests, deadline, how many were invited and finished, and each person's results by test, the average, the personality profile and the integrity verdict; best average first.",
       z.object({
         package: text("Only packages whose name or position matches."),
         person: text("Only this test taker."),
@@ -1151,10 +1150,9 @@ export function createOrgTools({ db, orgId, userId, today, surveys }: OrgToolsCo
             titleMatches(p.name, asked) ||
             titleMatches(titleOf.get(p.requisition_id ?? ""), asked),
         );
-        const opened =
-          asked || person
-            ? await Promise.all(chosen.slice(0, MAX_PACKAGES).map((p) => fetchPackage(p.id, db)))
-            : [];
+        const opened = await Promise.all(
+          chosen.slice(0, MAX_PACKAGES).map((p) => fetchPackage(p.id, db)),
+        );
         const rows = chosen
           .map((p) => {
             const full = opened.find((o) => o.pkg?.id === p.id);
@@ -1167,41 +1165,48 @@ export function createOrgTools({ db, orgId, userId, today, surveys }: OrgToolsCo
               invited: p.counts.invited,
               finished: p.counts.done,
               people: full
-                ? cut(takers, limit).map((i) => {
-                    const s = buildSummary(
-                      p.tests,
-                      full.results.filter((r) => r.invite_id === i.id) as SummarySource[],
-                      true,
-                    );
-                    return {
-                      name: i.name,
-                      finished_at: i.completed_at,
-                      average_percent_right: s.averagePercent,
-                      tests: s.lines.map((l) => ({
-                        test: l.name,
-                        result: l.result,
-                        percent_right: l.percent,
-                        time: l.time,
-                        traits: l.traits.length ? l.traits : undefined,
-                        integrity: l.integrity?.verdictLabel,
-                      })),
-                    };
-                  })
+                ? cut(
+                    takers
+                      .map((i) => {
+                        const s = buildSummary(
+                          p.tests,
+                          full.results.filter((r) => r.invite_id === i.id) as SummarySource[],
+                          true,
+                        );
+                        return {
+                          name: i.name,
+                          finished_at: i.completed_at,
+                          average_percent_right: s.averagePercent,
+                          tests: s.lines.map((l) => ({
+                            test: l.name,
+                            result: l.result,
+                            percent_right: l.percent,
+                            time: l.time,
+                            traits: l.traits.length ? l.traits : undefined,
+                            integrity: l.integrity?.verdictLabel,
+                          })),
+                        };
+                      })
+                      .sort(
+                        (x, y) => (y.average_percent_right ?? -1) - (x.average_percent_right ?? -1),
+                      ),
+                    limit,
+                  )
                 : undefined,
             };
           })
           .filter((r) => !person || r.people?.length);
         return {
           total: rows.length,
-          packages_opened: opened.length || undefined,
+          results_given_for: opened.length,
           packages: rows.slice(0, limit ?? DEFAULT_ROWS),
         };
       },
     ),
 
     surveys: lookup(
-      "Pulse surveys and interviews the user can open: status, rounds, number of answers; and, when one is named, the results by round: the averages of what is measured, each question's average and spread of answers, and written answers without names. Who answered what is never available.",
-      z.object({ title: text("Only surveys whose title matches; gives their results.") }),
+      "Pulse surveys and interviews the user can open: status, rounds, number of answers, and results by round of the named ones, or of the latest answered one when none is named: the averages of what is measured, each question's average and spread of answers, and written answers without names. Who answered what is never available.",
+      z.object({ title: text("Only surveys whose title matches.") }),
       async ({ title }) => {
         const [all, links] = await Promise.all([
           surveys.list(),
@@ -1215,13 +1220,19 @@ export function createOrgTools({ db, orgId, userId, today, surveys }: OrgToolsCo
           return orgs.includes(orgId) || (!orgs.length && s.mine);
         });
         const chosen = here.filter((s) => !title || titleMatches(s.title, title));
-        const results = title
-          ? await Promise.all(chosen.slice(0, MAX_SURVEYS).map((s) => surveys.results(s.id)))
-          : [];
+        // The list comes latest changed first.
+        const answered = title ? chosen : chosen.filter((s) => s.latestResponses > 0).slice(0, 1);
+        const results = new Map(
+          await Promise.all(
+            answered
+              .slice(0, MAX_SURVEYS)
+              .map(async (s) => [s.id, await surveys.results(s.id)] as const),
+          ),
+        );
         return {
           total: chosen.length,
-          surveys: chosen.slice(0, MAX_ROWS).map((s, i) => {
-            const r = results[i];
+          surveys: chosen.slice(0, MAX_ROWS).map((s) => {
+            const r = results.get(s.id);
             return {
               title: s.title,
               kind: s.kind,

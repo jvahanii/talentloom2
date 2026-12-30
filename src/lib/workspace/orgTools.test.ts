@@ -61,6 +61,21 @@ const pay = (id: string, user: string, amount: number, from: string): Row => ({
 });
 
 const tables: Record<string, Row[]> = {
+  career_tracks: [{ id: "f", org_id: "org", name: "Tech", position: 1 }],
+  career_steps: [
+    { id: "s1", org_id: "org", track_id: "f", name: "Junior", level: 1, currency: "EUR" },
+    { id: "s2", org_id: "org", track_id: "f", name: "Senior", level: 2, currency: "EUR" },
+    { id: "s3", org_id: "org", track_id: "f", name: "Principal", level: 3, currency: "EUR" },
+  ],
+  career_step_skills: [{ org_id: "org", step_id: "s2", skill: "SQL", min_level: 3 }],
+  career_assignments: [
+    { org_id: "org", person_id: "ann", step_id: "s2", since: "2026-01-01" },
+    { org_id: "org", person_id: "bo", step_id: "s1", since: "2026-01-01" },
+  ],
+  org_charts: [{ id: "c", org_id: "org", name: "Now", status: "active" }],
+  org_chart_nodes: [
+    { id: "u", org_id: "org", chart_id: "c", kind: "unit", role: "HR", parent_id: null },
+  ],
   org_teams: [
     {
       id: "t",
@@ -167,6 +182,20 @@ test("skills are matched by level and listed best first", async () => {
   );
   strictEqual((await run("people_skills", { skill: "sql", min_level: 3 })).total, 1);
   strictEqual((await run("skills_overview", {})).skills[0].average_level, 3);
+});
+
+test("a step that asks for no skills never counts as readiness", async () => {
+  const { people } = await tools().run("career_progress", {});
+  deepStrictEqual(
+    people.map((p: Row) => p.name),
+    ["Bo Berg", "Ann Boss"],
+  );
+  deepStrictEqual(people[0].compared_with[0].missing, ["SQL: needs Advanced, has Basic"]);
+  strictEqual(people[1].compared_with[0].percent, undefined);
+});
+
+test("a unit without a head says so", async () => {
+  strictEqual((await tools().run("org_chart", {})).units[0].head, "nobody");
 });
 
 test("an absence's note is given only when its person is asked for by name", async () => {

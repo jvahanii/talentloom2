@@ -74,6 +74,7 @@ How to work:
 - If a question is ambiguous (e.g. "who is Ada?"), search first, then either answer or ask a clarifying question if truly needed.
 - Lists can be cut short: "total" is how many match, "returned" how many you were given. Say so when you show only part.
 - Use the sums, averages and percentages the tools give; don't work them out yourself from a list.
+- An empty, null or "nobody" value means there is none recorded: say that, never fill in a likely name or figure.
 - If the data doesn't contain the answer, say so plainly — do not invent people, roles, dates, or numbers. You see only what the user is allowed to see, so something may exist that they can't open.
 - Never expose raw IDs. Refer to people and roles by name/title.
 
@@ -363,18 +364,36 @@ export const askAgent = createServerFn({ method: "POST" })
     ];
 
     try {
-      const result = await generateText({
+      const base = {
         // A plain model name goes through Vercel AI Gateway.
         model: MODEL,
         temperature: 0,
         // A little thinking lets this small model plan its look-ups.
         providerOptions: { google: { thinkingConfig: { thinkingBudget: 1024 } } },
         system: `${SYSTEM}\n\nToday is ${data.today}. The user's name in the records, on which "I", "me" and "my" depend: ${JSON.stringify(me?.full_name || me?.email || "unknown")}.`,
+      };
+      const result = await generateText({
+        ...base,
         messages,
         tools,
         stopWhen: stepCountIs(MAX_STEPS),
       });
-      return { reply: result.text || "I couldn't find an answer for that in your data." };
+      let reply = result.text;
+      if (!reply) {
+        // It looked things up but wrote nothing: ask once for the answer itself.
+        const found = await generateText({
+          ...base,
+          messages: [
+            ...messages,
+            ...result.responseMessages,
+            { role: "user", content: "Answer my question now from what you looked up." },
+          ],
+          tools,
+          toolChoice: "none",
+        });
+        reply = found.text;
+      }
+      return { reply: reply || "I couldn't find an answer for that in your data." };
     } catch (error) {
       console.error(error);
       throw new Error("The assistant couldn't answer just now. Please try again in a moment.");
