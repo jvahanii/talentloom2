@@ -16,18 +16,18 @@ export const Route = createFileRoute("/_authenticated/workspace")({
   component: WorkspacePage,
 });
 
-/** Superusers only: anyone else lands on the candidate flow. */
+/** Where the server has no language model, people land on the candidate flow. */
 function WorkspacePage() {
-  const { available, loading } = useAssistantAvailable();
+  const { available, dailyLimit, loading } = useAssistantAvailable();
   if (loading) return <p className="text-sm text-muted-foreground">Loading…</p>;
-  return available ? <Workspace /> : <Navigate to="/pipeline" replace />;
+  return available ? <Workspace dailyLimit={dailyLimit} /> : <Navigate to="/pipeline" replace />;
 }
 
 function makeId() {
   return "t_" + Math.random().toString(36).slice(2, 10);
 }
 
-function Workspace() {
+function Workspace({ dailyLimit }: { dailyLimit: number }) {
   const { orgId } = useOrg();
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [busy, setBusy] = useState(false);
@@ -73,7 +73,7 @@ function Workspace() {
   return (
     <LayoutGroup>
       <div className="flex min-h-[calc(100dvh-5rem)] flex-col md:min-h-[calc(100dvh-6rem)]">
-        <Viewport turns={turns} />
+        <Viewport turns={turns} dailyLimit={dailyLimit} />
         <AgentPrompt onSubmit={handleSubmit} busy={busy} />
       </div>
     </LayoutGroup>

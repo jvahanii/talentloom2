@@ -923,6 +923,8 @@ export function createOrgTools({ db, orgId, userId, today, surveys }: OrgToolsCo
                 company_result_percent: c.scope === "company" ? c.company_achievement : undefined,
               })),
               people_covered: covered.length,
+              // The total and the list leave these people out.
+              not_visible_to_the_user: covered.length - rows.length,
               total_payout: Object.fromEntries([...sums].map(([k, v]) => [k, round(v)])),
               people: cut(rows, limit).map((r) => ({
                 name: r.name,

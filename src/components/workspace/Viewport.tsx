@@ -37,7 +37,7 @@ function ThinkingDots() {
   );
 }
 
-export function Viewport({ turns }: { turns: ChatTurn[] }) {
+export function Viewport({ turns, dailyLimit }: { turns: ChatTurn[]; dailyLimit: number }) {
   const endRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (turns.length === 0) return;
@@ -81,7 +81,7 @@ export function Viewport({ turns }: { turns: ChatTurn[] }) {
                 and the records it looks up for it are sent there: names, emails and notes, and, if
                 you ask about them, salaries, absences and their kinds (sick leave too), test
                 results and survey answers. It can be wrong, so check anything you'd act on or send.
-                You can ask 50 questions a day.
+                You can ask {dailyLimit} questions a day.
               </p>
             </div>
           </motion.div>

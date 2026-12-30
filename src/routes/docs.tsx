@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { MarketingShell } from "@/components/MarketingShell";
-import { useAssistantAvailable } from "@/lib/workspace/useAssistantAvailable";
+import { DAILY_QUESTIONS, SUPERUSER_DAILY_QUESTIONS } from "@/lib/workspace/limits";
 import { toast } from "sonner";
 import loomLogo from "@/assets/kawaii-loom-logo.png";
 import {
@@ -211,10 +211,9 @@ const READ_LINE = 120;
 
 /**
  * The topics of each section, read from the page (every Topic with an id), and
- * the section and topic being read, followed as the page scrolls. Read again
- * when `shown` changes which topics there are.
+ * the section and topic being read, followed as the page scrolls.
  */
-function useContents(shown: boolean) {
+function useContents() {
   const [topics, setTopics] = useState<Record<string, TocTopic[]>>({});
   const [at, setAt] = useState<ReadingAt>({ section: null, topic: null });
 
@@ -267,7 +266,7 @@ function useContents(shown: boolean) {
       window.removeEventListener("resize", onScroll);
       if (frame) cancelAnimationFrame(frame);
     };
-  }, [shown]);
+  }, []);
 
   return { topics, at };
 }
@@ -374,15 +373,7 @@ function ContentsList({ topics }: { topics: Record<string, TocTopic[]> }) {
 }
 
 function Docs() {
-  // The assistant's topic is for those who have it. It appears after the page
-  // has loaded, so a link straight to it is followed then.
-  const assistant = useAssistantAvailable();
-  const { topics, at } = useContents(assistant.available);
-  useEffect(() => {
-    if (assistant.available && window.location.hash === "#assistant") {
-      document.getElementById("assistant")?.scrollIntoView();
-    }
-  }, [assistant.available]);
+  const { topics, at } = useContents();
   return (
     <MarketingShell>
       {/* Wide screens: contents in a column of their own, beside the guide. */}
@@ -674,73 +665,72 @@ function Docs() {
               ]}
             />
 
-            {assistant.available && (
-              <Topic id="assistant" title="Ask the assistant">
-                <StepList
-                  steps={[
-                    {
-                      icon: Bot,
-                      text: (
-                        <>
-                          Open <strong>Assistant</strong> in the side menu and ask about your
-                          organisation in your own words, for example "Which positions are open, and
-                          who is furthest along on each?", "Who is away next week?" or "Which
-                          strategic skills do too few people have?". Follow-up questions work: it
-                          remembers the conversation until you leave the page.
-                        </>
-                      ),
-                    },
-                    {
-                      icon: Search,
-                      text: (
-                        <>
-                          It looks up the answer in the organisation you have selected: candidates
-                          and positions, people and supervisors, teams, org charts, skills and how
-                          they have changed, career paths, salaries, bonuses, absences, vacation
-                          balances, holidays and aptitude tests. Surveys are those on your Surveys
-                          page, whichever organisation you have selected. It uses the same figures
-                          as the pages. It doesn't read attached files, such as CVs. It takes at most
-                          eight rounds of look-ups for one question, and says so if it can't find
-                          the answer.
-                        </>
-                      ),
-                    },
-                    {
-                      icon: Lock,
-                      text: (
-                        <>
-                          It has your access rights, so it finds only what you can open yourself.
-                          Survey answers stay without names. It can only read: it never changes a
-                          record or sends a message.
-                        </>
-                      ),
-                    },
-                    {
-                      icon: Globe,
-                      text: (
-                        <>
-                          The answers are written by a language model, Google Gemini, reached
-                          through Vercel. Your question and the records it looks up for it are sent
-                          there: names, email addresses and notes, and, if you ask about them,
-                          salaries, absences and their kinds (sick leave too), test results, and
-                          survey answers. The note on an absence is sent only when you ask about a
-                          person by name. Nothing is sent unless you ask.
-                        </>
-                      ),
-                    },
-                    {
-                      icon: Info,
-                      text: (
-                        <>
-                          It can be wrong, so check anything you are going to act on. Each person
-                          can ask 50 questions a day.
-                        </>
-                      ),
-                    },
-                  ]}
-                />
-              </Topic>
-            )}
+            <Topic id="assistant" title="Ask the assistant">
+              <StepList
+                steps={[
+                  {
+                    icon: Bot,
+                    text: (
+                      <>
+                        Open <strong>Assistant</strong> in the side menu and ask about your
+                        organisation in your own words, for example "Which positions are open, and
+                        who is furthest along on each?", "Who is away next week?" or "Which
+                        strategic skills do too few people have?". Follow-up questions work: it
+                        remembers the conversation until you leave the page.
+                      </>
+                    ),
+                  },
+                  {
+                    icon: Search,
+                    text: (
+                      <>
+                        It looks up the answer in the organisation you have selected: candidates and
+                        positions, people and supervisors, teams, org charts, skills and how they
+                        have changed, career paths, salaries, bonuses, absences, vacation balances,
+                        holidays and aptitude tests. Surveys are those on your Surveys page,
+                        whichever organisation you have selected. It uses the same figures as the
+                        pages. It doesn't read attached files, such as CVs. It takes at most eight
+                        rounds of look-ups for one question, and says so if it can't find the
+                        answer.
+                      </>
+                    ),
+                  },
+                  {
+                    icon: Lock,
+                    text: (
+                      <>
+                        It has your access rights, so it finds only what you can open yourself.
+                        Survey answers stay without names. It can only read: it never changes a
+                        record or sends a message.
+                      </>
+                    ),
+                  },
+                  {
+                    icon: Globe,
+                    text: (
+                      <>
+                        The answers are written by a language model, Google Gemini, reached through
+                        Vercel. Your question and the records it looks up for it are sent there:
+                        names, email addresses and notes, and, if you ask about them, salaries,
+                        absences and their kinds (sick leave too), test results, and survey answers.
+                        The note on an absence is sent only when you ask about a person by name.
+                        Nothing is sent unless you ask.
+                      </>
+                    ),
+                  },
+                  {
+                    icon: Info,
+                    text: (
+                      <>
+                        It can be wrong, so check anything you are going to act on. Each person can
+                        ask {DAILY_QUESTIONS} questions a day, and superusers{" "}
+                        {SUPERUSER_DAILY_QUESTIONS}.
+                      </>
+                    ),
+                  },
+                ]}
+              />
+            </Topic>
           </Section>
 
           <Section

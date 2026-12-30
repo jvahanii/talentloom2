@@ -100,7 +100,7 @@ export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
     staleTime: Infinity,
     retry: false,
   });
-  // Superusers only.
+  // Shown where the server can reach the language model.
   const assistant = useAssistantAvailable();
   const items: NavItem[] = [
     ...(noOrganisation
