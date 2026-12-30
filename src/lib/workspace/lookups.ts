@@ -35,3 +35,30 @@ export function sourceResults(rows: { source: string | null; stage: string }[]):
     }))
     .sort((a, b) => b.offer_conversion_percent - a.offer_conversion_percent || b.total - a.total);
 }
+
+const twoDecimals = (n: number) => Math.round(n * 100) / 100;
+
+/** The mean of some figures, to two decimals; null when there are none. */
+export function average(values: number[]): number | null {
+  return values.length ? twoDecimals(values.reduce((a, b) => a + b, 0) / values.length) : null;
+}
+
+/** The middle figure (of an even number, the mean of the middle two); null when there are none. */
+export function median(values: number[]): number | null {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return twoDecimals(
+    sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2,
+  );
+}
+
+/** A stored record without its ids, keys, time stamps and empty fields. */
+export function recordFields(row: Record<string, unknown> | null): Record<string, unknown> | null {
+  if (!row) return null;
+  return Object.fromEntries(
+    Object.entries(row).filter(
+      ([key, value]) => value !== null && !/(^|_)(id|by|at|key)$/.test(key) && key !== "tone",
+    ),
+  );
+}

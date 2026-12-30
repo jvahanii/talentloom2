@@ -20,8 +20,8 @@ const COLUMNS =
 
 export const chartSalaryPlansKey = (chartId: string | null) => ["org-chart-salary-plans", chartId];
 
-export async function fetchSalaryPlans(chartId: string): Promise<SalaryPlan[]> {
-  const { data, error } = await db
+export async function fetchSalaryPlans(chartId: string, client = db): Promise<SalaryPlan[]> {
+  const { data, error } = await client
     .from("org_chart_salary_plans")
     .select(COLUMNS)
     .eq("chart_id", chartId)

@@ -22,8 +22,8 @@ export type SupervisorRow = Edge & { from_chart: boolean };
 
 export const supervisorsKey = (orgId: string | null) => ["person-supervisors", orgId];
 
-export async function fetchSupervisors(orgId: string): Promise<SupervisorRow[]> {
-  const { data, error } = await db
+export async function fetchSupervisors(orgId: string, client = db): Promise<SupervisorRow[]> {
+  const { data, error } = await client
     .from("person_supervisors")
     .select("person_id, supervisor_id, from_chart")
     .eq("org_id", orgId)

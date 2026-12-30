@@ -17,8 +17,8 @@ export const teamsKey = (orgId: string | null) => ["org-teams", orgId];
 export const MAX_TEAM_NAME = 100;
 export const MAX_TEAM_DESCRIPTION = 1000;
 
-export async function fetchTeams(orgId: string): Promise<Team[]> {
-  const { data, error } = await db
+export async function fetchTeams(orgId: string, client = db): Promise<Team[]> {
+  const { data, error } = await client
     .from("org_teams")
     .select("id, name, description, org_team_members(user_id)")
     .eq("org_id", orgId)
@@ -97,8 +97,8 @@ function explainGroup(error: { code?: string; message: string }): Error {
   return new Error(error.message);
 }
 
-export async function fetchTeamGroups(orgId: string): Promise<TeamGroup[]> {
-  const { data, error } = await db
+export async function fetchTeamGroups(orgId: string, client = db): Promise<TeamGroup[]> {
+  const { data, error } = await client
     .from("org_team_groups")
     .select("id, name, description, org_team_group_links(team_id)")
     .eq("org_id", orgId)

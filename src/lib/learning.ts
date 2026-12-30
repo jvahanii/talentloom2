@@ -16,8 +16,8 @@ export const learningGroupsKey = (orgId: string | null) => ["learning-groups", o
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-export async function fetchLearningGroups(orgId: string): Promise<LearningGroup[]> {
-  const { data, error } = await db
+export async function fetchLearningGroups(orgId: string, client = db): Promise<LearningGroup[]> {
+  const { data, error } = await client
     .from("learning_groups")
     .select("id, topic, learning_group_members(user_id)")
     .eq("org_id", orgId)

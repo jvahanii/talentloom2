@@ -44,8 +44,8 @@ export type AuditFilter = {
   limit: number;
 };
 
-export async function fetchAudit(orgId: string, f: AuditFilter): Promise<AuditEntry[]> {
-  let q = db
+export async function fetchAudit(orgId: string, f: AuditFilter, client = db): Promise<AuditEntry[]> {
+  let q = client
     .from("work_audit_log")
     .select("id, table_name, row_key, person_id, action, changed_by, changed_at, old_row, new_row")
     .eq("org_id", orgId)

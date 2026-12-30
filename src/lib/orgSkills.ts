@@ -18,9 +18,9 @@ const db = supabase as any;
 
 export const orgSkillListKey = (orgId: string | null) => ["org-skill-list", orgId];
 
-export async function fetchOrgSkills(orgId: string): Promise<OrgSkill[]> {
-  const { root } = await fetchSkillSpace(orgId);
-  const { data, error } = await db
+export async function fetchOrgSkills(orgId: string, client = db): Promise<OrgSkill[]> {
+  const { root } = await fetchSkillSpace(orgId, false, client);
+  const { data, error } = await client
     .from("org_skills")
     .select("id, name, strategic")
     .eq("org_id", root)

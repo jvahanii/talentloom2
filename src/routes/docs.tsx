@@ -683,10 +683,10 @@ function Docs() {
                       text: (
                         <>
                           Open <strong>Assistant</strong> in the side menu and ask about your
-                          recruiting in your own words, for example "Which positions are open, and
-                          who is furthest along on each?" or "Which source has brought the most
-                          hires?". Follow-up questions work: it remembers the conversation until you
-                          leave the page.
+                          organisation in your own words, for example "Which positions are open, and
+                          who is furthest along on each?", "Who is away next week?" or "Which
+                          strategic skills do too few people have?". Follow-up questions work: it
+                          remembers the conversation until you leave the page.
                         </>
                       ),
                     },
@@ -694,10 +694,13 @@ function Docs() {
                       icon: Search,
                       text: (
                         <>
-                          It looks up the answer in the organisation you have selected: candidates,
-                          positions, the candidate flow, sources, stage history, and time in stage.
-                          It takes at most eight look-ups in a row for one question, and says so if
-                          it can't find the answer.
+                          It looks up the answer in the organisation you have selected: candidates
+                          and positions, people and supervisors, teams, org charts, skills and how
+                          they have changed, career paths, salaries, bonuses, absences, vacation
+                          balances, holidays, aptitude tests, and surveys. It uses the same figures
+                          as the pages. It doesn't read attached files, such as CVs. It takes at most
+                          eight rounds of look-ups for one question, and says so if it can't find
+                          the answer.
                         </>
                       ),
                     },
@@ -705,9 +708,9 @@ function Docs() {
                       icon: Lock,
                       text: (
                         <>
-                          It has your access rights, so it finds only the candidates and positions
-                          you can open yourself. It can only read: it never changes a record or
-                          sends a message.
+                          It has your access rights, so it finds only what you can open yourself.
+                          Survey answers stay without names. It can only read: it never changes a
+                          record or sends a message.
                         </>
                       ),
                     },
@@ -716,9 +719,11 @@ function Docs() {
                       text: (
                         <>
                           The answers are written by a language model, Google Gemini, reached
-                          through Vercel. Your question and the records it looks up are sent there,
-                          including candidates' names, email addresses and notes. Nothing is sent
-                          unless you ask.
+                          through Vercel. Your question and the records it looks up for it are sent
+                          there: names, email addresses and notes, and, if you ask about them,
+                          salaries, absences and their kinds (sick leave too), test results, and
+                          survey answers. The note on an absence is sent only when you ask about a
+                          person by name. Nothing is sent unless you ask.
                         </>
                       ),
                     },

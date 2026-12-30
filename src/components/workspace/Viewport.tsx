@@ -55,11 +55,12 @@ export function Viewport({ turns }: { turns: ChatTurn[] }) {
             className="glass rounded-3xl p-8 text-center sm:mt-8"
           >
             <div className="font-display text-3xl font-bold sm:text-4xl text-foreground">
-              Ask about your recruiting
+              Ask about your organisation
             </div>
             <p className="mt-3 text-sm text-muted-foreground">
-              The assistant answers from your organisation's candidates, positions and stage
-              history. It can only read, and it sees only what you're allowed to see.
+              The assistant answers from what you can open in Talentloom: recruiting, people, teams,
+              the org chart, skills, career paths, pay, absences, aptitude tests and surveys. It can
+              only read, and it sees only what you're allowed to see.
             </p>
 
             <div className="mx-auto mt-6 max-w-xl text-left">
@@ -67,18 +68,20 @@ export function Viewport({ turns }: { turns: ChatTurn[] }) {
                 Try asking
               </div>
               <ul className="mt-2 space-y-1.5 text-sm text-muted-foreground">
-                <li>· Who's stuck in interview for the Senior Engineer position?</li>
-                <li>· How's our candidate flow looking this week?</li>
-                <li>· Which source has the best offer conversion?</li>
-                <li>· Give me an update on Ava Thompson</li>
                 <li>· What positions are open and who's furthest along on each?</li>
+                <li>· Who is away next week, and which teams does it touch?</li>
+                <li>· Which strategic skills do too few people have?</li>
+                <li>· Who is closest to being ready for their next career step?</li>
+                <li>· What do salaries cost us a month in each unit?</li>
+                <li>· What changed in the latest survey round?</li>
               </ul>
 
               <p className="mt-5 text-xs text-muted-foreground">
                 Answers come from a language model (Google Gemini, through Vercel). Your question
-                and the records it looks up are sent there, including candidates' names, emails and
-                notes. It can be wrong, so check anything you'd act on or send. You can ask 50
-                questions a day.
+                and the records it looks up for it are sent there: names, emails and notes, and, if
+                you ask about them, salaries, absences and their kinds (sick leave too), test
+                results and survey answers. It can be wrong, so check anything you'd act on or send.
+                You can ask 50 questions a day.
               </p>
             </div>
           </motion.div>

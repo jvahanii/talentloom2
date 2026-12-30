@@ -80,8 +80,8 @@ export const STATUS_LABEL: Record<SchemeStatus, string> = {
 
 const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
-export async function fetchBonuses(orgId: string): Promise<Bonuses> {
-  const q = (table: string, cols: string) => db.from(table).select(cols).eq("org_id", orgId);
+export async function fetchBonuses(orgId: string, client = db): Promise<Bonuses> {
+  const q = (table: string, cols: string) => client.from(table).select(cols).eq("org_id", orgId);
   const [s, c, t, p, r] = await Promise.all([
     q(
       "bonus_schemes",
@@ -337,15 +337,15 @@ export const orgUnitsKey = (orgId: string | null) => ["bonus-org-units", orgId];
  * Every unit on the organisation's active org chart: only it is today's
  * organisation. Past and planned charts never change who a bonus covers.
  */
-export async function fetchOrgUnits(orgId: string): Promise<OrgUnit[]> {
+export async function fetchOrgUnits(orgId: string, client = db): Promise<OrgUnit[]> {
   const [c, u, m] = await Promise.all([
-    db.from("org_charts").select("id, name").eq("org_id", orgId).eq("status", "active"),
-    db
+    client.from("org_charts").select("id, name").eq("org_id", orgId).eq("status", "active"),
+    client
       .from("org_chart_nodes")
       .select("id, chart_id, parent_id, role, person_id")
       .eq("org_id", orgId)
       .eq("kind", "unit"),
-    db.from("org_chart_members").select("node_id, person_id").eq("org_id", orgId),
+    client.from("org_chart_members").select("node_id, person_id").eq("org_id", orgId),
   ]);
   for (const x of [c, u, m]) if (x.error) throw x.error;
   const charts = new Map(

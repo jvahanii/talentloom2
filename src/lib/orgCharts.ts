@@ -62,8 +62,8 @@ export const MAX_NOTE = 1000;
 export const chartsKey = (orgId: string | null) => ["org-charts", orgId];
 export const chartNodesKey = (chartId: string | null) => ["org-chart-nodes", chartId];
 
-export async function fetchCharts(orgId: string): Promise<OrgChart[]> {
-  const { data, error } = await db
+export async function fetchCharts(orgId: string, client = db): Promise<OrgChart[]> {
+  const { data, error } = await client
     .from("org_charts")
     .select("id, name, updated_at, status")
     .eq("org_id", orgId)
@@ -217,8 +217,8 @@ export type DottedLine = { id: string; role_id: string; reports_to_id: string };
 
 export const chartDottedKey = (chartId: string | null) => ["org-chart-dotted", chartId];
 
-export async function fetchDotted(chartId: string): Promise<DottedLine[]> {
-  const { data, error } = await db
+export async function fetchDotted(chartId: string, client = db): Promise<DottedLine[]> {
+  const { data, error } = await client
     .from("org_chart_dotted_lines")
     .select("id, role_id, reports_to_id")
     .eq("chart_id", chartId)
@@ -254,8 +254,8 @@ export async function setDotted(
   }
 }
 
-export async function fetchNodes(chartId: string): Promise<ChartNode[]> {
-  const { data, error } = await db
+export async function fetchNodes(chartId: string, client = db): Promise<ChartNode[]> {
+  const { data, error } = await client
     .from("org_chart_nodes")
     .select(
       "id, parent_id, kind, role, person_name, person_id, unit_id, note, position, created_at",
@@ -292,15 +292,15 @@ export type OrgPerson = { id: string; name: string; email: string | null };
 
 export const orgPeopleKey = (orgId: string | null) => ["org-chart-people", orgId];
 
-export async function fetchOrgPeople(orgId: string): Promise<OrgPerson[]> {
-  const { data: rows, error } = await supabase
+export async function fetchOrgPeople(orgId: string, client = db): Promise<OrgPerson[]> {
+  const { data: rows, error } = await client
     .from("organization_members")
     .select("user_id")
     .eq("org_id", orgId);
   if (error) throw error;
-  const ids = (rows ?? []).map((r) => r.user_id);
+  const ids = ((rows ?? []) as { user_id: string }[]).map((r) => r.user_id);
   if (!ids.length) return [];
-  const { data: profiles, error: pError } = await supabase
+  const { data: profiles, error: pError } = await client
     .from("profiles")
     .select("id, full_name, email")
     .in("id", ids);
@@ -347,8 +347,8 @@ export type NewMember = { person_id: string | null; person_name: string };
 
 export const chartMembersKey = (chartId: string | null) => ["org-chart-members", chartId];
 
-export async function fetchMembers(chartId: string): Promise<ChartMember[]> {
-  const { data, error } = await db
+export async function fetchMembers(chartId: string, client = db): Promise<ChartMember[]> {
+  const { data, error } = await client
     .from("org_chart_members")
     .select("id, node_id, person_id, person_name, position")
     .eq("chart_id", chartId)

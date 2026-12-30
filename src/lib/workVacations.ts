@@ -47,8 +47,8 @@ export const DEFAULT_SETTINGS: WorkSettings = {
 
 export const workSettingsKey = (orgId: string | null) => ["work-settings", orgId];
 
-export async function fetchWorkSettings(orgId: string): Promise<WorkSettings> {
-  const { data, error } = await db
+export async function fetchWorkSettings(orgId: string, client = db): Promise<WorkSettings> {
+  const { data, error } = await client
     .from("work_settings")
     .select("countries, work_days, hours_per_day, accrual_per_month, accrual_year_start")
     .eq("org_id", orgId)
@@ -90,8 +90,8 @@ export type DayOff = {
 
 export const daysOffKey = (orgId: string | null) => ["work-days-off", orgId];
 
-export async function fetchDaysOff(orgId: string): Promise<DayOff[]> {
-  const { data, error } = await db
+export async function fetchDaysOff(orgId: string, client = db): Promise<DayOff[]> {
+  const { data, error } = await client
     .from("work_days_off")
     .select("id, day, name, kind, every_year")
     .eq("org_id", orgId)
@@ -138,8 +138,8 @@ const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
  * vacation balance fields come back null for people the viewer may not see
  * (only the person, their supervisors and Admins may).
  */
-export async function fetchPersonSettings(orgId: string): Promise<PersonSettings[]> {
-  const { data, error } = await db
+export async function fetchPersonSettings(orgId: string, client = db): Promise<PersonSettings[]> {
+  const { data, error } = await client
     .from("work_person_settings_visible")
     .select(
       "person_id, country, work_days, hours_per_day, accrual_per_month, accrued_override, used_override",
@@ -190,8 +190,8 @@ export const absencesKey = (orgId: string | null) => ["work-absences", orgId];
  * Everyone's absences in the organisation, with kind and note: every member
  * sees them all (absences_visible).
  */
-export async function fetchAbsences(orgId: string): Promise<Absence[]> {
-  const { data, error } = await db
+export async function fetchAbsences(orgId: string, client = db): Promise<Absence[]> {
+  const { data, error } = await client
     .from("absences_visible")
     .select("id, person_id, kind, start_date, end_date, note, details_hidden")
     .eq("org_id", orgId)
@@ -313,8 +313,8 @@ export const customKindsKey = (orgId: string | null) => ["work-leave-kinds", org
 export const MAX_KIND_LABEL = 80;
 
 /** The organisation's own kinds of absence, removed ones included (absences keep their name). */
-export async function fetchCustomKinds(orgId: string): Promise<LeaveKind[]> {
-  const { data, error } = await db
+export async function fetchCustomKinds(orgId: string, client = db): Promise<LeaveKind[]> {
+  const { data, error } = await client
     .from("work_leave_kinds")
     .select("id, key, label, vacation, tone, archived")
     .eq("org_id", orgId)

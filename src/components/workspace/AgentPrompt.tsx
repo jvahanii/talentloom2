@@ -54,7 +54,7 @@ export function AgentPrompt({
             onKeyDown={onKey}
             rows={1}
             maxLength={2000}
-            placeholder={busy ? "Thinking…" : "Ask about your candidates and positions…"}
+            placeholder={busy ? "Thinking…" : "Ask about your people, recruiting or pay…"}
             disabled={busy}
             className="flex-1 resize-none bg-transparent px-1 py-2 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none disabled:opacity-60"
           />

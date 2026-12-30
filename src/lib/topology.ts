@@ -42,8 +42,8 @@ function spotOf(x: number | null, y: number | null, skills: number | null, work:
   return null;
 }
 
-export async function fetchTopology(orgId: string): Promise<TeamPlacement[]> {
-  const { data, error } = await db
+export async function fetchTopology(orgId: string, client = db): Promise<TeamPlacement[]> {
+  const { data, error } = await client
     .from("org_team_topology")
     .select("team_id, work, skills, target_work, target_skills, now_x, now_y, target_x, target_y")
     .eq("org_id", orgId);

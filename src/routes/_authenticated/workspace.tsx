@@ -9,6 +9,7 @@ import { chatHistory } from "@/lib/workspace/history";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { useOrg } from "@/lib/org";
+import { todayIsoDate } from "@/lib/salaries";
 
 export const Route = createFileRoute("/_authenticated/workspace")({
   head: () => ({ meta: [{ title: "Assistant — Talentloom" }] }),
@@ -48,7 +49,9 @@ function Workspace() {
       const history = chatHistory(turns);
 
       try {
-        const out = await ask({ data: { utterance, history, org_id: orgId } });
+        const out = await ask({
+          data: { utterance, history, org_id: orgId, today: todayIsoDate() },
+        });
         setTurns((prev) =>
           prev.map((t) => (t.id === turnId ? { ...t, reply: out.reply, pending: false } : t)),
         );

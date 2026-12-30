@@ -396,9 +396,9 @@ export function formatSignedCostTotals(
     .join(" · ");
 }
 
-export async function fetchOrgSalaries(orgId: string): Promise<SalaryEntry[]> {
-  if (useLocalFallback) return sortSalariesDesc(readLocal(orgId));
-  const { data, error } = await db
+export async function fetchOrgSalaries(orgId: string, client = db): Promise<SalaryEntry[]> {
+  if (useLocalFallback && client === db) return sortSalariesDesc(readLocal(orgId));
+  const { data, error } = await client
     .from(TABLE)
     .select(
       "id, org_id, user_id, amount, currency, period, effective_date, note, created_by, created_at",
@@ -407,7 +407,7 @@ export async function fetchOrgSalaries(orgId: string): Promise<SalaryEntry[]> {
     .order("effective_date", { ascending: false })
     .order("created_at", { ascending: false });
   if (error) {
-    if (isMissingTableError(error)) {
+    if (client === db && isMissingTableError(error)) {
       useLocalFallback = true;
       return sortSalariesDesc(readLocal(orgId));
     }

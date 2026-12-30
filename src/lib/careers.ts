@@ -49,8 +49,8 @@ export const careersKey = (orgId: string | null) => ["careers", orgId];
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
-export async function fetchCareers(orgId: string): Promise<Careers> {
-  const q = (table: string, cols: string) => db.from(table).select(cols).eq("org_id", orgId);
+export async function fetchCareers(orgId: string, client = db): Promise<Careers> {
+  const q = (table: string, cols: string) => client.from(table).select(cols).eq("org_id", orgId);
   const [l, t, s, k, m, a] = await Promise.all([
     q("career_levels", "rank, name, description").order("rank"),
     q("career_tracks", "id, name, description, position").order("position").order("created_at"),

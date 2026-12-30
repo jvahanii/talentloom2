@@ -26,17 +26,19 @@ const spaces = new Map<string, Promise<SkillSpace>>();
 
 /**
  * The organisation's skill space; remembered until forgetSkillSpaces(), or
- * asked again with `fresh` (level names can change while connected).
+ * asked again with `fresh` (level names can change while connected). With a
+ * client of its own (on the server) it is always asked, never remembered.
  */
-export function fetchSkillSpace(orgId: string, fresh = false): Promise<SkillSpace> {
-  let found = fresh ? undefined : spaces.get(orgId);
+export function fetchSkillSpace(orgId: string, fresh = false, client = db): Promise<SkillSpace> {
+  let found = fresh || client !== db ? undefined : spaces.get(orgId);
   if (!found) {
     found = (async () => {
-      const { data, error } = await db.rpc("get_skill_space", { _org: orgId });
+      const { data, error } = await client.rpc("get_skill_space", { _org: orgId });
       if (error) throw error;
       const d = (data ?? {}) as { root?: string; level_names?: unknown; orgs?: SkillSpace["orgs"] };
       return { root: d.root ?? orgId, levelNames: d.level_names ?? null, orgs: d.orgs ?? [] };
     })();
+    if (client !== db) return found;
     found.catch(() => spaces.delete(orgId));
     spaces.set(orgId, found);
   }
@@ -91,10 +93,11 @@ export type SkillHistoryPoint = {
 export async function fetchSkillHistory(
   orgId: string,
   userIds: string[],
+  client = db,
 ): Promise<SkillHistoryPoint[]> {
   if (!userIds.length) return [];
-  const { root } = await fetchSkillSpace(orgId);
-  const { data, error } = await db
+  const { root } = await fetchSkillSpace(orgId, false, client);
+  const { data, error } = await client
     .from("org_member_skill_history")
     .select("user_id, skill, level, removed, changed_at")
     .eq("org_id", root)
@@ -128,10 +131,11 @@ export async function fetchSkillHistory(
 export async function fetchMemberSkills(
   orgId: string,
   userIds?: string[],
+  client = db,
 ): Promise<Map<string, Skill[]>> {
   if (userIds && !userIds.length) return new Map();
-  const { root } = await fetchSkillSpace(orgId);
-  let query = db
+  const { root } = await fetchSkillSpace(orgId, false, client);
+  let query = client
     .from("member_skills_visible")
     .select("user_id, skill, level, position")
     .eq("org_id", root);

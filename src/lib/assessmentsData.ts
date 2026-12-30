@@ -66,8 +66,8 @@ function fail(error: { message: string } | null) {
   if (error) throw new Error(error.message);
 }
 
-export async function fetchPackages(orgId: string) {
-  const { data, error } = await db
+export async function fetchPackages(orgId: string, client = db) {
+  const { data, error } = await client
     .from("assessment_packages")
     .select("id, org_id, requisition_id, name, tests, deadline, created_by, created_at")
     .eq("org_id", orgId)
@@ -77,7 +77,7 @@ export async function fetchPackages(orgId: string) {
   const ids = packages.map((p) => p.id);
   const counts: Record<string, { invited: number; done: number }> = {};
   if (ids.length) {
-    const { data: inv, error: invError } = await db
+    const { data: inv, error: invError } = await client
       .from("assessment_invites")
       .select("package_id, completed_at")
       .in("package_id", ids);
@@ -91,14 +91,14 @@ export async function fetchPackages(orgId: string) {
   return packages.map((p) => ({ ...p, counts: counts[p.id] ?? { invited: 0, done: 0 } }));
 }
 
-export async function fetchPackage(id: string) {
+export async function fetchPackage(id: string, client = db) {
   const [{ data: pkg, error }, { data: invites, error: invError }] = await Promise.all([
-    db
+    client
       .from("assessment_packages")
       .select("id, org_id, requisition_id, name, tests, deadline, created_by, created_at")
       .eq("id", id)
       .maybeSingle(),
-    db
+    client
       .from("assessment_invites")
       .select(
         "id, package_id, candidate_id, name, email, token, deadline, emailed_at, opened_at, completed_at, report_sent_at, created_at",
@@ -111,7 +111,7 @@ export async function fetchPackage(id: string) {
   const inviteRows = (invites ?? []) as PackageInvite[];
   let results: PackageResult[] = [];
   if (inviteRows.length) {
-    const { data, error: resError } = await db
+    const { data, error: resError } = await client
       .from("assessment_results")
       .select(
         "id, invite_id, item_index, test_key, config, attempts, started_at, finished_at, interrupted_at, last_seen_at, score, total, answered, used_ms, out_of_time, details, integrity",
