@@ -130,7 +130,29 @@ function tools(userId = "ann", superuser = true) {
     orgId: "org",
     userId,
     today: "2026-12-07",
-    surveys: { list: async () => [], results: async () => Promise.reject(new Error("unused")) },
+    surveys: {
+      list: async () =>
+        [
+          ["draft", 0],
+          ["answered", 2],
+        ].map(([id, answers]) => ({
+          id: String(id),
+          title: String(id),
+          kind: "survey",
+          status: "open",
+          description: null,
+          roundCount: 1,
+          latestResponses: Number(answers),
+        })),
+      results: async () => ({
+        rounds: [{ id: "r", number: 1, opens_on: "2026-12-01", responses: 2 }],
+        questions: [],
+        people: [{ id: "me-0", label: "You", previous: null, latest: 4, delta: null }],
+        measures: [{ name: "Wellbeing", statements: 1, means: [4.256], delta: null }],
+        orgs: [],
+        orgId: null,
+      }),
+    },
   });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const run = async (name: keyof typeof made, input: object): Promise<any> =>
@@ -218,6 +240,14 @@ test("every look-up works without filters, writes nothing and gives no tokens", 
   strictEqual(tests.packages[0].people[0].name, "Tess Taker");
   ok(!JSON.stringify(tests).includes("secret-token"));
   deepStrictEqual(written, []);
+});
+
+test("without a title the latest answered survey gives its results, and no one's scores", async () => {
+  const out = await tools().run("surveys", {});
+  strictEqual(out.latest_answered_survey, "answered");
+  deepStrictEqual(out.surveys[0].results.measured[0].average_by_round, [4.26]);
+  strictEqual(out.surveys[1].results, undefined);
+  ok(!JSON.stringify(out).includes("You"));
 });
 
 test("small helpers", () => {

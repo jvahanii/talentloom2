@@ -697,7 +697,8 @@ function Docs() {
                           It looks up the answer in the organisation you have selected: candidates
                           and positions, people and supervisors, teams, org charts, skills and how
                           they have changed, career paths, salaries, bonuses, absences, vacation
-                          balances, holidays, aptitude tests, and surveys. It uses the same figures
+                          balances, holidays and aptitude tests. Surveys are those on your Surveys
+                          page, whichever organisation you have selected. It uses the same figures
                           as the pages. It doesn't read attached files, such as CVs. It takes at most
                           eight rounds of look-ups for one question, and says so if it can't find
                           the answer.

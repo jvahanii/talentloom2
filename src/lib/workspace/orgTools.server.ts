@@ -60,7 +60,6 @@ export type SurveyInfo = {
   description: string | null;
   roundCount: number;
   latestResponses: number;
-  mine: boolean;
 };
 
 export type OrgToolsContext = {
@@ -1226,18 +1225,9 @@ export function createOrgTools({ db, orgId, userId, today, surveys }: OrgToolsCo
       "Pulse surveys and interviews the user can open: status, rounds, number of answers, and results by round of the named ones, or of the latest answered one (latest_answered_survey, listed first) when none is named: the averages of what is measured, each question's average and spread of answers, and written answers without names. Who answered what is never available.",
       z.object({ title: text("Only surveys whose title matches.") }),
       async ({ title }) => {
-        const [all, links] = await Promise.all([
-          surveys.list(),
-          db.from("pulse_survey_orgs").select("survey_id, org_id"),
-        ]);
-        if (links.error) throw links.error;
-        const linked = (links.data ?? []) as { survey_id: string; org_id: string }[];
-        // This organisation's surveys, and the user's own that belong to none.
-        const here = all.filter((s) => {
-          const orgs = linked.filter((l) => l.survey_id === s.id).map((l) => l.org_id);
-          return orgs.includes(orgId) || (!orgs.length && s.mine);
-        });
-        const chosen = here.filter((s) => !title || titleMatches(s.title, title));
+        // As on the Surveys page: all the person can open, whichever organisation is selected.
+        const all = await surveys.list();
+        const chosen = all.filter((s) => !title || titleMatches(s.title, title));
         // The list comes latest changed first.
         const answered = title ? chosen : chosen.filter((s) => s.latestResponses > 0).slice(0, 1);
         const results = new Map(
