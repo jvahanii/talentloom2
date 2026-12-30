@@ -329,6 +329,8 @@ export type OrgUnit = {
   chart: string;
   parent_id: string | null;
   name: string;
+  /** The head's person id, when there is one from People. */
+  head: string | null;
   people: string[];
 };
 export const orgUnitsKey = (orgId: string | null) => ["bonus-org-units", orgId];
@@ -368,6 +370,7 @@ export async function fetchOrgUnits(orgId: string, client = db): Promise<OrgUnit
       chart: charts.get(x.chart_id) ?? "",
       parent_id: x.parent_id,
       name: x.role,
+      head: x.person_id,
       people: [
         ...new Set([
           ...(x.person_id ? [x.person_id] : []),

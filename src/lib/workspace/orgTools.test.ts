@@ -185,13 +185,14 @@ test("skills are matched by level and listed best first", async () => {
 });
 
 test("a step that asks for no skills never counts as readiness", async () => {
-  const { people } = await tools().run("career_progress", {});
+  const { people, readiness_unknown } = await tools().run("career_progress", {});
   deepStrictEqual(
     people.map((p: Row) => p.name),
-    ["Bo Berg", "Ann Boss"],
+    ["Bo Berg"],
   );
   deepStrictEqual(people[0].compared_with[0].missing, ["SQL: needs Advanced, has Basic"]);
-  strictEqual(people[1].compared_with[0].percent, undefined);
+  strictEqual(readiness_unknown[0].name, "Ann Boss");
+  strictEqual(readiness_unknown[0].why, "no skills have been set for Principal");
 });
 
 test("a unit without a head says so", async () => {

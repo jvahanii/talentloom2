@@ -329,7 +329,7 @@ export function createOrgTools({ db, orgId, userId, today, surveys }: OrgToolsCo
     ),
 
     list_people: lookup(
-      "The organisation's people: name, email, title, access rights, date joined, supervisors, direct reports, teams, units and career step. Use for who someone is, who leads whom, who is in a team or unit, and how many people there are.",
+      "The organisation's people: name, email, title, access rights, date joined, supervisors, direct reports, teams, units and career step. Use for who someone is, who supervises whom, who is in a team or unit, and how many people there are.",
       z.object({ ...WHO, limit: rowLimit }),
       async ({ limit, ...who }) => {
         const [found, nameOf, edges, t, u, c] = await Promise.all([
@@ -354,7 +354,9 @@ export function createOrgTools({ db, orgId, userId, today, surveys }: OrgToolsCo
             .filter((e) => e.supervisor_id === p.id)
             .map((e) => nameOf(e.person_id)),
           teams: t.filter((x) => x.members.includes(p.id)).map((x) => x.name),
-          units: u.filter((x) => x.people.includes(p.id)).map((x) => x.name),
+          units: u
+            .filter((x) => x.people.includes(p.id))
+            .map((x) => `${x.name} (${x.head === p.id ? "head" : "member, not head"})`),
           career_step:
             stepName.get(c.assignments.find((a) => a.person_id === p.id)?.step_id ?? "") ?? null,
         }));
@@ -399,7 +401,7 @@ export function createOrgTools({ db, orgId, userId, today, surveys }: OrgToolsCo
     ),
 
     org_chart: lookup(
-      "An org chart: its units (what each is part of, its head and members), its roles (who holds each and reports to whom), and pay changes planned on it. The active chart unless another is named; also lists every chart with its status (active, past, planned).",
+      "An org chart: its units (what each is part of, its head and members), its roles (who holds each and reports to whom), and pay changes planned on it. Use for who heads a unit. The active chart unless another is named; also lists every chart with its status (active, past, planned).",
       z.object({
         chart: text("Another chart by name. Leave out for the active one."),
         unit: text("Only units whose name matches, and the roles in them."),
@@ -707,8 +709,24 @@ export function createOrgTools({ db, orgId, userId, today, surveys }: OrgToolsCo
         const best = (r: (typeof rows)[0]) =>
           Math.max(-1, ...r.compared_with.map((x) => x.percent ?? -1));
         rows.sort((a, b) => best(b) - best(a));
-        const shown = cut(rows, limit);
-        return { total: rows.length, returned: shown.length, people: shown };
+        // Kept apart, so that "unknown" is never read as "nothing missing".
+        const known = rows.filter((r) => best(r) >= 0);
+        const shown = cut(known, limit);
+        return {
+          total: known.length,
+          returned: shown.length,
+          people: shown,
+          readiness_unknown: rows
+            .filter((r) => best(r) < 0)
+            .map((r) => ({
+              name: r.name,
+              step: r.step,
+              since: r.since,
+              why: r.compared_with.length
+                ? `no skills have been set for ${r.compared_with.map((x) => x.step).join(", ")}`
+                : "no next step on the map",
+            })),
+        };
       },
     ),
 
@@ -1205,7 +1223,7 @@ export function createOrgTools({ db, orgId, userId, today, surveys }: OrgToolsCo
     ),
 
     surveys: lookup(
-      "Pulse surveys and interviews the user can open: status, rounds, number of answers, and results by round of the named ones, or of the latest answered one when none is named: the averages of what is measured, each question's average and spread of answers, and written answers without names. Who answered what is never available.",
+      "Pulse surveys and interviews the user can open: status, rounds, number of answers, and results by round of the named ones, or of the latest answered one (latest_answered_survey, listed first) when none is named: the averages of what is measured, each question's average and spread of answers, and written answers without names. Who answered what is never available.",
       z.object({ title: text("Only surveys whose title matches.") }),
       async ({ title }) => {
         const [all, links] = await Promise.all([
@@ -1231,42 +1249,45 @@ export function createOrgTools({ db, orgId, userId, today, surveys }: OrgToolsCo
         );
         return {
           total: chosen.length,
-          surveys: chosen.slice(0, MAX_ROWS).map((s) => {
-            const r = results.get(s.id);
-            return {
-              title: s.title,
-              kind: s.kind,
-              status: s.status,
-              description: s.description,
-              rounds: s.roundCount,
-              answers_in_latest_round: s.latestResponses,
-              results: r && {
-                rounds: r.rounds.map((x) => ({
-                  round: x.number,
-                  opened: x.opens_on,
-                  answers: x.responses,
-                })),
-                measured: r.measures.map((m) => ({
-                  name: m.name,
-                  average_by_round: m.means.map((n) => n && round(n)),
-                  change_from_previous_round: m.delta && round(m.delta),
-                })),
-                questions: r.questions.map((q) => {
-                  const latest = q.stats[q.stats.length - 1];
-                  return {
-                    question: q.prompt,
-                    type: q.type,
-                    [q.type === "yesno" ? "yes_percent_by_round" : "average_by_round"]: q.stats.map(
-                      (x) => x.mean && round(x.mean),
-                    ),
-                    latest_round_answers: latest?.count ?? 0,
-                    latest_round_spread: latest?.distribution,
-                    latest_round_written_answers: latest?.texts.slice(0, MAX_TEXTS),
-                  };
-                }),
-              },
-            };
-          }),
+          latest_answered_survey: answered[0]?.title ?? "none",
+          // Those with results first.
+          surveys: [...answered, ...chosen.filter((s) => !answered.includes(s))]
+            .slice(0, MAX_ROWS)
+            .map((s) => {
+              const r = results.get(s.id);
+              return {
+                title: s.title,
+                kind: s.kind,
+                status: s.status,
+                description: s.description,
+                rounds: s.roundCount,
+                answers_in_latest_round: s.latestResponses,
+                results: r && {
+                  rounds: r.rounds.map((x) => ({
+                    round: x.number,
+                    opened: x.opens_on,
+                    answers: x.responses,
+                  })),
+                  measured: r.measures.map((m) => ({
+                    name: m.name,
+                    average_by_round: m.means.map((n) => n && round(n)),
+                    change_from_previous_round: m.delta && round(m.delta),
+                  })),
+                  questions: r.questions.map((q) => {
+                    const latest = q.stats[q.stats.length - 1];
+                    return {
+                      question: q.prompt,
+                      type: q.type,
+                      [q.type === "yesno" ? "yes_percent_by_round" : "average_by_round"]:
+                        q.stats.map((x) => x.mean && round(x.mean)),
+                      latest_round_answers: latest?.count ?? 0,
+                      latest_round_spread: latest?.distribution,
+                      latest_round_written_answers: latest?.texts.slice(0, MAX_TEXTS),
+                    };
+                  }),
+                },
+              };
+            }),
         };
       },
     ),
