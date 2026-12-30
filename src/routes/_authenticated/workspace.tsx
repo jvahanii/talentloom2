@@ -1,9 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { LayoutGroup } from "framer-motion";
 import { Viewport, type ChatTurn } from "@/components/workspace/Viewport";
 import { AgentPrompt } from "@/components/workspace/AgentPrompt";
 import { askAgent } from "@/lib/workspace/agent.functions";
+import { useAssistantAvailable } from "@/lib/workspace/useAssistantAvailable";
 import { chatHistory } from "@/lib/workspace/history";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -11,8 +12,15 @@ import { useOrg } from "@/lib/org";
 
 export const Route = createFileRoute("/_authenticated/workspace")({
   head: () => ({ meta: [{ title: "Assistant — Talentloom" }] }),
-  component: Workspace,
+  component: WorkspacePage,
 });
+
+/** Superusers only: anyone else lands on the candidate flow. */
+function WorkspacePage() {
+  const { available, loading } = useAssistantAvailable();
+  if (loading) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  return available ? <Workspace /> : <Navigate to="/pipeline" replace />;
+}
 
 function makeId() {
   return "t_" + Math.random().toString(36).slice(2, 10);

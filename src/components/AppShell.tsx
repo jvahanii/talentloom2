@@ -29,7 +29,7 @@ import { useSession, type AppUser } from "@/lib/auth";
 import { OrgProvider, useOrg } from "@/lib/org";
 import { OrgPicker } from "@/components/OrgPicker";
 import { amISuperuser } from "@/lib/admin.functions";
-import { assistantAvailable } from "@/lib/workspace/agent.functions";
+import { useAssistantAvailable } from "@/lib/workspace/useAssistantAvailable";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -100,17 +100,12 @@ export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
     staleTime: Infinity,
     retry: false,
   });
-  // The assistant needs a language model's key on the server.
-  const { data: assistant } = useQuery({
-    queryKey: ["assistant-available"],
-    queryFn: () => assistantAvailable(),
-    staleTime: Infinity,
-    retry: false,
-  });
+  // Superusers only.
+  const assistant = useAssistantAvailable();
   const items: NavItem[] = [
     ...(noOrganisation
       ? NAV.filter((item) => !item.org).map((item) => ({ ...item, to: item.noOrgTo ?? item.to }))
-      : NAV.filter((item) => item.to !== "/workspace" || assistant?.available)),
+      : NAV.filter((item) => item.to !== "/workspace" || assistant.available)),
     ...(me?.superuser ? [{ to: "/admin", label: "Superuser", icon: ShieldCheck, org: false }] : []),
   ];
   return (
