@@ -2210,6 +2210,17 @@ function Docs() {
                     ),
                   },
                   {
+                    icon: Clock3,
+                    text: (
+                      <>
+                        <strong>Cognitive assessment</strong> (50 quick questions that mix verbal,
+                        numerical and abstract reasoning, with an optional timer that suggests 12
+                        minutes: answer as many as you can and skip the ones that take too long;
+                        every answer is explained at the end).
+                      </>
+                    ),
+                  },
+                  {
                     icon: Globe,
                     text: (
                       <>
@@ -2248,8 +2259,9 @@ function Docs() {
                     text: (
                       <>
                         These are independent practice tests created by Talentloom — they are not
-                        affiliated with Mensa, Assessio (Matrigma) or any other test maker, and they
-                        do not produce an official IQ score.
+                        affiliated with Mensa, Assessio (Matrigma), The Predictive Index (cognitive
+                        assessment) or any other test maker, and they do not produce an official IQ
+                        score.
                       </>
                     ),
                   },
